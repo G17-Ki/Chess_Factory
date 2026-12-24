@@ -104,6 +104,23 @@ class SparringModel {
         private set
     private var startedAt = 0L
 
+    /** 本局陪练牵引用的局面键（每局加载一次）。 */
+    private var keysSeq = -1
+    private var weak: Set<Long> = emptySet()
+    private var traps: Set<Long> = emptySet()
+
+    suspend fun ensureKeys(graph: DataGraph, kb: KnowledgeBase?) {
+        if (keysSeq == seq) return
+        val s = seq
+        val engineSide = userSide.opponent
+        val rank = setup.rank
+        weak = weakKeys(graph)
+        traps = if (kb != null && setup.style == Style.TRAPPY) withContext(Dispatchers.IO) { trapKeys(kb, engineSide, rank) } else emptySet()
+        keysSeq = s
+    }
+
+    suspend fun opponentMove(player: HumanLikePlayer, onPlayed: (Position, Move) -> Unit) = opponentMove(player, weak, traps, onPlayed)
+
     // ---- 赛后
     var analysisProgress by mutableStateOf<Pair<Int, Int>?>(null)
     var report by mutableStateOf<GameReport?>(null)
@@ -248,6 +265,7 @@ class SparringModel {
             val t0 = System.currentTimeMillis()
             val params = HumanLikePlayer.Params(setup.rank, setup.style, weakKeys, trapKeys, useBook = true)
             val choice = withContext(Dispatchers.Default) { player.choose(pos.copy(), params) }
+            choice.search?.let { s -> eval = LiveEval(Fen.format(pos), redWinWdl(s), pos.sideToMove, s) }
             val want = SparLogic.thinkDelayMs(choice.complexity, pos.legalMoves().size, choice.reason == ChoiceReason.BOOK)
             val spent = System.currentTimeMillis() - t0
             if (spent < want) delay(want - spent)

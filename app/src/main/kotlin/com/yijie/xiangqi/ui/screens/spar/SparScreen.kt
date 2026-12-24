@@ -1,188 +1,136 @@
 package com.yijie.xiangqi.ui.screens.spar
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.yijie.xiangqi.audio.LocalGameFeedback
-import com.yijie.xiangqi.core.Side
-import com.yijie.xiangqi.core.TerminalStatus
-import com.yijie.xiangqi.engine.Wdl
-import com.yijie.xiangqi.training.Rank
-import com.yijie.xiangqi.training.sparring.HumanLikePlayer
-import com.yijie.xiangqi.ui.board.GameRecord
-import com.yijie.xiangqi.ui.board.MoveListStrip
-import com.yijie.xiangqi.ui.board.WdlBar
-import com.yijie.xiangqi.ui.board.XiangqiBoard
-import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardWithSidebar
-import com.yijie.xiangqi.ui.components.InfoLine
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Position
+import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
-import com.yijie.xiangqi.ui.components.ToolBar
-import com.yijie.xiangqi.ui.components.ToolButton
-import com.yijie.xiangqi.ui.icons.YiJieIcons
-import com.yijie.xiangqi.ui.screens.common.rememberPikafish
-import com.yijie.xiangqi.ui.screens.common.searcher
-import kotlinx.coroutines.delay
+import com.yijie.xiangqi.ui.nav.AppTab
+import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
+import com.yijie.xiangqi.ui.nav.LocalDataGraph
+import com.yijie.xiangqi.ui.nav.NavRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** 进阶实战的页面状态：切换底部 Tab 时保留（对局 / 题目 / 残局关卡都不丢）。 */
+class SparViewModel : ViewModel() {
+    var section by mutableIntStateOf(0)
+    val sparring = SparringModel()
+    val puzzles = PuzzleModel()
+    val endgames = EndgameModel()
+    var kb by mutableStateOf<KnowledgeBase?>(null)
+    var kbError by mutableStateOf<String?>(null)
+    /** 已读入设置中的陪练段位 / 风格。 */
+    var sparSettingsLoaded = false
+    /** 已播放终局音效的对局序号。 */
+    var announcedSeq = -1
+    var endgameAnnounced = -1
+
+    /** 写库类操作：放在 ViewModel 作用域，切页不中断。 */
+    fun persist(block: suspend () -> Unit): Job = viewModelScope.launch { block() }
+}
+
+/** 由 NavRequest.Spar 的 起始 FEN + UCI 序列 构造陪练设定（逐着经规则内核校验，遇非法着即截断）。 */
+internal fun setupFrom(req: NavRequest.Spar, fallback: SparSetup): SparSetup {
+    val start = runCatching { Fen.parse(req.startFen, strict = false) }.getOrNull()
+    val fen = if (start == null) Position.START_FEN else Fen.format(start)
+    val pos = Fen.parse(fen, strict = false)
+    val prefix = ArrayList<Move>()
+    for (u in req.moves) {
+        val m = Move.parseOrNull(u) ?: break
+        if (!pos.isLegal(m)) break
+        pos.makeMove(m)
+        prefix += m
+    }
+    return SparSetup(
+        startFen = if (start == null || fen == Fen.format(Fen.parse(Position.START_FEN, strict = false))) Position.START_FEN else fen,
+        prefix = prefix,
+        title = req.title,
+        source = req.source,
+        referenceLine = req.referenceLine.mapNotNull(Move::parseOrNull),
+        examId = req.examId,
+        userSide = req.userSide,
+        rank = req.rank ?: fallback.rank,
+        style = fallback.style,
+    )
+}
 
 /**
- * 进阶实战：与拟人化分段陪练（业5~业9，Pikafish Multi-PV + WDL）对弈。
- * 陪练思考时棋盘输入锁定；侧栏显示陪练搜索得到的胜和负概率。
+ * 进阶实战：①定式断点实战陪练 ②中局审局与战术专题 ③业9 必会实用残局。
  */
 @Composable
 fun SparScreen(modifier: Modifier = Modifier) {
-    val feedback = LocalGameFeedback.current
-    val engine = rememberPikafish()
-    val player = remember(engine) { HumanLikePlayer(engine.searcher()) }
-    var rank by rememberSaveable { mutableStateOf(Rank.L7) }
-    var userSide by rememberSaveable { mutableStateOf(Side.RED) }
-    var record by remember { mutableStateOf(GameRecord.of()) }
-    var gameId by remember { mutableIntStateOf(0) }
-    var thinking by remember { mutableStateOf(false) }
-    var wdl by remember { mutableStateOf<Wdl?>(null) }
-    var reason by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val boardState = rememberBoardState()
+    val vm: SparViewModel = viewModel()
+    val graph = LocalDataGraph.current
+    val context = LocalContext.current
+    val store = remember { SparProgressStore(context) }
+    val scope = rememberCoroutineScope()
 
-    val position = record.positionAt(record.size)
-    val terminal = position.terminalStatus()
-
-    LaunchedEffect(gameId, record.size, userSide) {
-        if (terminal != null || position.sideToMove == userSide) return@LaunchedEffect
-        thinking = true
-        error = null
-        try {
-            val started = System.currentTimeMillis()
-            val choice = player.choose(position.copy(), HumanLikePlayer.Params(rank))
-            val elapsed = System.currentTimeMillis() - started
-            if (elapsed < 450) delay(450 - elapsed)
-            choice.search?.redWdl()?.let { wdl = it }
-            reason = choice.reason.label
-            feedback.move(position, choice.move)
-            record = record.play(record.size, choice.move)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            error = t.message ?: "陪练引擎不可用"
-        } finally {
-            thinking = false
-        }
-    }
-
-    val statusText = when {
-        terminal == TerminalStatus.CHECKMATE -> if (position.sideToMove == userSide) "你被将死" else "绝杀取胜"
-        terminal == TerminalStatus.STALEMATE -> if (position.sideToMove == userSide) "你被困毙" else "困毙取胜"
-        thinking -> "${rank.label} 思考中…"
-        error != null -> "引擎异常"
-        else -> "轮到你走"
-    }
-
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        ScreenHeader("进阶实战", "拟人化陪练 · ${rank.label} · 你执${if (userSide == Side.RED) "红" else "黑"}") {
-            StatusPill(
-                statusText,
-                color = when {
-                    terminal != null && position.sideToMove != userSide -> MaterialTheme.colorScheme.tertiary
-                    terminal != null || error != null -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.primary
-                },
-            )
-        }
-        Row(
-            Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Rank.entries.forEach { r ->
-                FilterChip(
-                    selected = r == rank,
-                    onClick = { rank = r },
-                    label = { Text(r.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
+    LaunchedEffect(Unit) {
+        vm.puzzles.syncStore(store)
+        if (vm.kb == null) {
+            try {
+                vm.kb = graph.knowledge()
+                vm.kbError = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                vm.kbError = "知识库不可用：${t.message}"
             }
         }
-        BoardWithSidebar(
-            sidebar = { m -> WdlBar(wdl, m, userSide) },
-        ) { m ->
-            XiangqiBoard(
-                position = position,
-                modifier = m,
-                orientation = userSide,
-                lastMove = record.lastMoveAt(record.size),
-                selectableSide = userSide,
-                interactive = terminal == null,
-                inputLocked = thinking,
-                state = boardState,
-                onIllegalMove = { feedback.error() },
-                onMove = { mv ->
-                    feedback.move(position, mv)
-                    record = record.play(record.size, mv)
-                },
-            )
+    }
+
+    ConsumeNavRequests(AppTab.SPAR) { req ->
+        if (req is NavRequest.Spar) {
+            vm.section = 0
+            scope.launch {
+                val s = runCatching { graph.settings.current() }.getOrNull()
+                val base = SparSetup(rank = s?.sparringRank ?: vm.sparring.setup.rank, style = s?.sparringStyle ?: vm.sparring.setup.style)
+                vm.sparring.start(setupFrom(req, base))
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        MoveListStrip(
-            labels = (1..record.size).map { record.label(it) },
-            currentPly = record.size,
-            onSelectPly = {},
-        )
-        InfoLine(
-            text = error?.let { "陪练暂不可用：$it" } ?: reason?.let { "陪练上一手：$it" } ?: "选择段位后直接落子开局；执黑时陪练先行。",
-            accent = wdl?.let { w -> if (w.total > 0) "红胜率 ${(w.expectation * 100).toInt()}%" else null },
-        )
-        Spacer(Modifier.height(8.dp))
-        ToolBar {
-            ToolButton(
-                YiJieIcons.Undo, "悔棋",
-                onClick = {
-                    // 退回到己方待走的局面
-                    var target = record.size - 1
-                    while (target > 0 && record.positionAt(target).sideToMove != userSide) target--
-                    record = record.truncate(target.coerceAtLeast(0))
-                    gameId++
-                },
-                enabled = !thinking && record.size > 0,
-            )
-            ToolButton(YiJieIcons.Flip, if (userSide == Side.RED) "执黑" else "执红", onClick = {
-                userSide = userSide.opponent
-                record = GameRecord.of()
-                wdl = null
-                reason = null
-                gameId++
-            })
-            ToolButton(YiJieIcons.Restart, "新局", onClick = {
-                record = GameRecord.of()
-                wdl = null
-                reason = null
-                error = null
-                gameId++
-            })
+    }
+
+    Column(modifier.fillMaxSize()) {
+        val sp = vm.sparring
+        val (subtitle, pill) = when (vm.section) {
+            0 -> "定式断点实战陪练 · 拟人化业5~业9" to
+                if (sp.setup.isExam && sp.phase != SparringModel.Phase.SETUP) "考核局 · ${sp.setup.rank.label}" else sp.setup.rank.label + " · " + sp.setup.style.label
+            1 -> "中局审局与战术专题" to "等级分 ${vm.puzzles.rating}"
+            else -> "业9 必会实用残局 · 引擎防守通关" to "已通关 ${vm.endgames.stars.size}"
         }
-        Spacer(Modifier.height(12.dp))
+        ScreenHeader("进阶实战", subtitle) {
+            StatusPill(pill, color = MaterialTheme.colorScheme.primary)
+        }
+        SegmentedTabs(listOf("实战陪练", "战术专题", "残局通关"), vm.section, onSelect = { vm.section = it })
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+            when (vm.section) {
+                0 -> SparringPane(vm, Modifier.fillMaxSize())
+                1 -> PuzzlePane(vm, store, Modifier.fillMaxSize())
+                else -> EndgamePane(vm, store, Modifier.fillMaxSize())
+            }
+        }
     }
 }
