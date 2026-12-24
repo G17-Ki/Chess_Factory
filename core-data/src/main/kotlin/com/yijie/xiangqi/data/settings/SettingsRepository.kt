@@ -61,6 +61,8 @@ data class Settings(
     val volumeKeyStepping: Boolean = true,
     val showCoordinates: Boolean = true,
     val animateMoves: Boolean = true,
+    /** 棋子字形：true 繁体传统（帥仕相俥傌炮兵），false 简体。 */
+    val traditionalGlyphs: Boolean = true,
     val sparringRank: Rank = Rank.L5,
     val sparringStyle: Style = Style.SOLID,
     /** 用户自评 / 当前训练段位（决定遭遇率与套餐）。 */
@@ -112,6 +114,7 @@ class SettingsRepository(
             volumeKeyStepping = p[K.VOLUME_KEYS] ?: d.volumeKeyStepping,
             showCoordinates = p[K.COORDS] ?: d.showCoordinates,
             animateMoves = p[K.ANIMATE] ?: d.animateMoves,
+            traditionalGlyphs = p[K.GLYPHS] ?: d.traditionalGlyphs,
             sparringRank = enumOr(p[K.SPAR_RANK], d.sparringRank),
             sparringStyle = enumOr(p[K.SPAR_STYLE], d.sparringStyle),
             trainingRank = enumOr(p[K.TRAIN_RANK], d.trainingRank),
@@ -158,6 +161,7 @@ class SettingsRepository(
         p[K.VOLUME_KEYS] = s.volumeKeyStepping
         p[K.COORDS] = s.showCoordinates
         p[K.ANIMATE] = s.animateMoves
+        p[K.GLYPHS] = s.traditionalGlyphs
         p[K.SPAR_RANK] = s.sparringRank.name
         p[K.SPAR_STYLE] = s.sparringStyle.name
         p[K.TRAIN_RANK] = s.trainingRank.name
@@ -196,6 +200,7 @@ class SettingsRepository(
         val VOLUME_KEYS = booleanPreferencesKey("volume_key_stepping")
         val COORDS = booleanPreferencesKey("board_coordinates")
         val ANIMATE = booleanPreferencesKey("move_animation")
+        val GLYPHS = booleanPreferencesKey("traditional_glyphs")
         val SPAR_RANK = stringPreferencesKey("sparring_rank")
         val SPAR_STYLE = stringPreferencesKey("sparring_style")
         val TRAIN_RANK = stringPreferencesKey("training_rank")

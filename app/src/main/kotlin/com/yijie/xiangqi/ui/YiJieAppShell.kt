@@ -17,10 +17,6 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -29,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.AppTab
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.screens.mastery.MasteryScreen
 import com.yijie.xiangqi.ui.screens.openings.OpeningsScreen
 import com.yijie.xiangqi.ui.screens.spar.SparScreen
@@ -36,19 +34,20 @@ import com.yijie.xiangqi.ui.screens.study.StudyScreen
 import com.yijie.xiangqi.ui.screens.traps.TrapLabScreen
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 
-/** 底部导航五个一级页面。 */
-enum class AppTab(val label: String, val icon: () -> ImageVector) {
-    OPENINGS("开局背谱", { YiJieIcons.Openings }),
-    TRAPS("飞刀实验室", { YiJieIcons.Traps }),
-    STUDY("高速打谱", { YiJieIcons.Study }),
-    SPAR("进阶实战", { YiJieIcons.Spar }),
-    MASTERY("段位成长", { YiJieIcons.Mastery }),
-}
+private val AppTab.icon: ImageVector
+    get() = when (this) {
+        AppTab.OPENINGS -> YiJieIcons.Openings
+        AppTab.TRAPS -> YiJieIcons.Traps
+        AppTab.STUDY -> YiJieIcons.Study
+        AppTab.SPAR -> YiJieIcons.Spar
+        AppTab.MASTERY -> YiJieIcons.Mastery
+    }
 
 /** App 外壳：材质渐变背景 + 五页底部导航（页面间淡入淡出）。 */
 @Composable
-fun YiJieAppShell(initialTab: AppTab = AppTab.OPENINGS) {
-    var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
+fun YiJieAppShell() {
+    val nav = LocalAppNavigator.current
+    val tabIndex = nav.tab.ordinal
     val theme = LocalAppTheme.current
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -63,8 +62,8 @@ fun YiJieAppShell(initialTab: AppTab = AppTab.OPENINGS) {
                     AppTab.entries.forEach { tab ->
                         NavigationBarItem(
                             selected = tab.ordinal == tabIndex,
-                            onClick = { tabIndex = tab.ordinal },
-                            icon = { Icon(tab.icon(), contentDescription = tab.label) },
+                            onClick = { nav.select(tab) },
+                            icon = { Icon(tab.icon, contentDescription = tab.label) },
                             label = {
                                 Text(
                                     tab.label,

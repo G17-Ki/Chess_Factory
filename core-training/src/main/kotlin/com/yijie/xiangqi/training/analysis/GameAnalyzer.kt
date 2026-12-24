@@ -111,7 +111,7 @@ class GameAnalyzer(private val searcher: Searcher) {
         val k = minOf(2, p.legalMoves().size)
         val r: SearchResult = searcher.search(Fen.format(p), limit, k)
         val best = r.best ?: return NodeEval(0, 0.5, emptyList(), false)
-        return NodeEval(best.score.toCp(), winOf(best), r.lines, false)
+        return NodeEval(best.score.toCp(), humanWin(best), r.lines, false)
     }
 
     private fun build(startFen: String, positions: List<Position>, moves: List<Move>, evals: List<NodeEval>, explain: Boolean): GameReport {
@@ -163,6 +163,16 @@ class GameAnalyzer(private val searcher: Searcher) {
             pv.wdl?.let { if (it.total > 0) return it.expectation }
             pv.score.mate?.let { return if (it > 0) 1.0 else 0.0 }
             return cpToWin(pv.score.cp ?: 0)
+        }
+
+        /**
+         * 复盘用的“业余视角”胜率：cp 平滑逻辑映射（杀棋饱和到 0/1）。
+         * Pikafish 的 WDL 以顶级对弈为标定，开局 +90cp 就会给出很陡的胜率跳变，
+         * 用它给业5~业9 判徽章会把 70cp 的小亏判成“大漏”，且随搜索抖动跨档；cp 曲线更稳定、更贴近人类实战。
+         */
+        fun humanWin(pv: PvInfo): Double {
+            pv.score.mate?.let { return if (it > 0) 1.0 else 0.0 }
+            return cpToWin(clampCp(pv.score.cp ?: 0))
         }
 
         fun cpToWin(cp: Int): Double = 1.0 / (1.0 + exp(-cp / 220.0))

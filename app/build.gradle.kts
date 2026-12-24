@@ -54,6 +54,7 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(project(":core-data"))
     implementation(project(":engine-pikafish"))
     implementation(project(":core-training"))
 
