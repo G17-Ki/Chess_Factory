@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -217,10 +218,10 @@ internal fun WdlStrip(red: Int, draw: Int, black: Int, modifier: Modifier = Modi
     val redC = LocalBoardPalette.current.redInk
     Canvas(modifier.height(6.dp)) {
         val r = size.height / 2
-        val clipPath = androidx.compose.ui.graphics.Path().apply {
+        val pill = androidx.compose.ui.graphics.Path().apply {
             addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(r)))
         }
-        androidx.compose.ui.graphics.drawscope.clipPath(clipPath) {
+        clipPath(pill) {
             val rw = size.width * red / total
             val dw = size.width * draw / total
             drawRect(redC, size = Size(rw, size.height))
