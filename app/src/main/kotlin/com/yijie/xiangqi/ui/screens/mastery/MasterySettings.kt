@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -175,7 +176,7 @@ private fun NnueCard(s: Settings, onManagePacks: () -> Unit) {
     val graph = LocalDataGraph.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableStateOf(0) }
-    val packs = remember(refresh) { graph.packs.installed(PackType.NNUE) }
+    val packs by produceState(emptyList<com.yijie.xiangqi.data.download.InstalledPack>(), refresh) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { graph.packs.installed(PackType.NNUE) } }
     var status by remember { mutableStateOf<String?>(null) }
     var validating by remember { mutableStateOf<String?>(null) }
     val active = s.engine.nnuePath

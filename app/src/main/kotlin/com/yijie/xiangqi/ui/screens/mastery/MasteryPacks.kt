@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,7 +68,7 @@ internal fun PacksPage(settings: Settings) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
-    val installed = remember(refresh) { graph.packs.installed().sortedByDescending { it.installedAt } }
+    val installed by produceState(emptyList<InstalledPack>(), refresh) { value = withContext(Dispatchers.IO) { graph.packs.installed().sortedByDescending { it.installedAt } } }
     var task by remember { mutableStateOf<PackTask?>(null) }
     var progress by remember { mutableStateOf<DownloadProgress?>(null) }
     var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
