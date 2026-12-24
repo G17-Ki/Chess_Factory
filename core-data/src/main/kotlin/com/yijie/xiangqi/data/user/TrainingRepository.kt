@@ -300,4 +300,43 @@ class TrainingRepository(
 
     /** 把卡片包装为待作答题目（不镜像，优先级按当前时间计算）。 */
     fun reviewItemOf(card: CardEntity): ReviewItem = scheduler.item(card, scheduler.priority(card, clock.now()), false)
+
+    // ------------------------------------------------------------ 专项训练（进阶实战）
+
+    /**
+     * 取某来源条目（题目 / 残局）的正向卡片作答项，供专项闯关把结果写回 FSRS；
+     * 条目尚未建卡时返回 null（调用方先 [addPuzzles] / [addEndgames]）。
+     */
+    suspend fun reviewItemFor(source: String, sourceId: Long): ReviewItem? =
+        cards.bySource(source, sourceId).firstOrNull { !it.mirrored }?.let { scheduler.item(it, 0.0, false) }
+
+    /**
+     * 一键收入错题：把对局关键着（脱谱点 / 致命转折点等）写入错题本并生成错题卡进入 FSRS 队列。
+     * 同一局面同一错着只记一条（累加次数）；卡片已存在时不重复建卡。
+     */
+    suspend fun addMistakeCards(items: List<MistakeEntity>): MistakeCardsResult = tx.run {
+        val now = clock.now()
+        val f = CardFactory(Rank.L5)
+        var created = 0
+        var existing = 0
+        var skipped = 0
+        for (m in items) {
+            val id = recordMistake(m)
+            val card = f.fromMistake(m.copy(id = id), now)
+            if (card == null) { skipped++; continue }
+            val cardId = cards.insertAll(listOf(card)).firstOrNull() ?: -1L
+            if (cardId > 0) {
+                mistakes.linkCard(id, cardId)
+                created++
+            } else {
+                existing++
+            }
+        }
+        MistakeCardsResult(created, existing, skipped)
+    }
+}
+
+/** [TrainingRepository.addMistakeCards] 的结果：新建卡数 / 已在队列中的卡数 / 无最佳着法而跳过的条数。 */
+data class MistakeCardsResult(val created: Int, val existing: Int, val skipped: Int) {
+    val total: Int get() = created + existing
 }
