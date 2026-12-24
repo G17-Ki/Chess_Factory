@@ -54,9 +54,11 @@ class PikafishSmokeTest {
             // 无限分析 + 取消即停止
             val snaps = withTimeout(20_000) { eng.analyze(Position.START_FEN, multiPv = 2).take(3).toList() }
             assertTrue(snaps.isNotEmpty())
-            // 一步杀：车占底线
-            val mate = eng.search("4k4/9/9/9/9/9/9/9/R8/R2K5 w - - 0 1", emptyList(), SearchLimit.depth(8))
+            // 一步杀：b8 车封线 + 对脸笑，黑将已无路可走（象棋困毙即负），任何安全等着都是 mate 1
+            val mate = eng.search("3k5/1R7/9/9/9/9/9/9/9/R3K4 w - - 0 1", emptyList(), SearchLimit.depth(10))
+            assertTrue(Fen.parse("3k5/1R7/9/9/9/9/9/9/9/R3K4 w - - 0 1").isLegal(Move.parse(mate.bestMove!!)!!))
             assertTrue(mate.best!!.score.isMate)
+            assertEquals(1, mate.best!!.score.mate)
             // 被将死局面：无着法
             val none = eng.search("R3k4/R8/9/9/9/9/9/9/9/3K5 b - - 0 1", emptyList(), SearchLimit.depth(4))
             assertEquals(null, none.bestMove)

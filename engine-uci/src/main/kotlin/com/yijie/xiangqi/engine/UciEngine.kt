@@ -22,6 +22,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
@@ -166,8 +168,12 @@ class UciEngine(
 
     private suspend fun stopLocked() {
         if (searching.get()) {
+            // 先订阅再发送 stop，避免 bestmove 在订阅前到达而被漏掉（随后会被下一次搜索误读）
+            val waiter = scope.async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeoutOrNull(10_000) { lines.first { it.startsWith("bestmove") || it == EOF } }
+            }
             transport?.send("stop")
-            withTimeout(10_000) { lines.first { it.startsWith("bestmove") || it == EOF } }
+            waiter.await()
             searching.set(false)
         }
     }
@@ -198,8 +204,9 @@ class UciEngine(
             val latest = sortedMapOf<Int, PvInfo>()
             var best: Pair<String?, String?>? = null
             val side = sideAfter(fen, moves)
+            var collector: kotlinx.coroutines.Job? = null
             try {
-                val collector = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                collector = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     lines.takeWhile { l ->
                         if (l == EOF) false
                         else {
@@ -219,10 +226,12 @@ class UciEngine(
                 searching.set(true)
                 t.send(limit.toGo())
                 collector.join()
+                searching.set(false)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 withContext(NonCancellable) { stopLocked() }
                 throw e
             } finally {
+                collector?.cancel()
                 searching.set(false)
             }
             if (best == null && !t.isAlive) throw EngineException("搜索中引擎进程退出")
