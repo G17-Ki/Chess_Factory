@@ -57,7 +57,7 @@ val pikafishTasks = engineAbis.map { abi ->
                     "-DCMAKE_BUILD_TYPE=Release -DCMAKE_MAKE_PROGRAM='$sdkDir/cmake/$cmakeVer/bin/ninja' " +
                     "-DCMAKE_TOOLCHAIN_FILE='$sdkDir/ndk/$ndkVer/build/cmake/android.toolchain.cmake' " +
                     "-DANDROID_ABI=$abi -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static > /dev/null",
-                "'$cmake' --build '${buildDir.absolutePath}' -j${Runtime.getRuntime().availableProcessors()} > /dev/null",
+                "'$cmake' --build '${buildDir.absolutePath}' -j${minOf(6, Runtime.getRuntime().availableProcessors())} > /dev/null",
                 "mkdir -p '${outFile.parentFile.absolutePath}'",
                 "cp '${buildDir.absolutePath}/pikafish' '${outFile.absolutePath}'",
             ).joinToString(" && ")

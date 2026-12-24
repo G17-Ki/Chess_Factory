@@ -122,17 +122,27 @@ $$u_i = -\frac{L_i}{T_r} + \beta_{style}\cdot \phi_{style}(i) + \beta_{steer}\cd
    - (a) cp 与最佳差距不超过 60 的候选数比例的反比；
    - (b) 两个搜索深度之间最佳着是否改变/分差波动。
 
-   失误概率 `p_blunder = b_r · χ`。发生“失误”时，改在 `L_i ∈ [0.08, 0.35]` 的候选里按人类自然度（吃子、将军、前进）抽样，模拟“看起来很自然的错”。
+   失误概率 `p_blunder = b_r · χ`。发生“失误”时，改在 `L_i ∈ [0.06, L_max(r)]` 的候选里按人类自然度（吃子、将军、前进）抽样，模拟“看起来很自然的错”。`L_max` 随段位收紧（低段位会犯更大的错，高段位只犯小错），见下表。
 
 4. **将杀保护**：任何段位都不会漏掉一步杀；业7 及以上不会漏掉三步以内的杀。
 
-| 段位 | 节点/步 | MultiPV | 温度 T_r | 失误基率 b_r | 目标 ACPL |
-|---|---|---|---|---|---|
-| 业5 | 12k | 8 | 0.060 | 0.22 | ~95 |
-| 业6 | 30k | 8 | 0.040 | 0.15 | ~70 |
-| 业7 | 80k | 7 | 0.025 | 0.10 | ~48 |
-| 业8 | 200k | 6 | 0.014 | 0.06 | ~32 |
-| 业9 | 600k | 6 | 0.007 | 0.03 | ~20 |
+| 段位 | 节点/步 | MultiPV | 温度 T_r | 失误基率 b_r | 失误上限 L_max | 目标 ACPL |
+|---|---|---|---|---|---|---|
+| 业5 | 12k | 8 | 0.060 | 0.22 | 0.40 | ~95 |
+| 业6 | 30k | 8 | 0.040 | 0.15 | 0.32 | ~70 |
+| 业7 | 80k | 7 | 0.025 | 0.10 | 0.25 | ~48 |
+| 业8 | 200k | 6 | 0.014 | 0.06 | 0.18 | ~32 |
+| 业9 | 600k | 6 | 0.007 | 0.03 | 0.12 | ~20 |
+
+实测校准（`HumanLikePlayerTest`，24 局 × 4 个 ply 采样的 ≥40 个局面，每局面 30 次抽样）：
+
+| 段位 | 平均损失 | 与引擎一选一致率 |
+|---|---|---|
+| 业5 | 56.9 cp | 32.3% |
+| 业6 | 47.6 cp | 42.0% |
+| 业7 | 32.4 cp | 51.1% |
+| 业8 | 22.9 cp | 62.6% |
+| 业9 | 15.1 cp | 70.3% |
 
 **风格特征 φ**
 - 进攻型：将军、吃子、过河子数、攻向九宫的着法加分。
@@ -182,6 +192,11 @@ flowchart LR
     gate --> report["docs/DATA_REPORT.md"]
 ```
 
+**语料源（多源回退）**：每个上游源依次尝试 本地缓存目录 → 本机镜像（`~/xq_build/sources`）→ `git clone --depth 1` → GitHub codeload zip → 不可用（仅用种子继续，并在报告中标注）。当前主源为公开仓库 `jxsword/qp-corpus`：
+- `CGLemon-PGN`：WXF 41,743 局 + 东萍 99,813 局（ICCS PGN，流式读取，遇非法着截断）→ 开局 DAG 频次与胜负统计；
+- `XQF-象棋谱大全`：近代国手名局/大师专集/比赛对局（名局库 + 开局频次）、布局陷阱四集（策展陷阱，引擎复核）、实战中局夺子 150 局与中局妙手 300（战术题，扫描主线寻找“唯一最佳且 ≥150cp”的妙手时刻）、绝对精妙杀局 4000 局（`ccf0` 摆子格式 `.QP`，引擎求解 ≤9 步杀）、实用残局各集（残局关卡）；
+- 仓库种子 `content/`（7 大体系开局树、中炮深度树、WXF 主线、中炮分段、黄丹青教程）以最大值合并进 DAG，并保留体系名与 ECO。
+
 **陷阱挖掘算法**：对开局 DAG 中所有人类频次 ≥ `minGames` 的结点 v：
 1. 候选诱着 `b`：人类占比 ≥ 8%（或在 业5~7 遭遇率 ≥ 10%），且 `eval(v) - eval(v·b) ≥ 250 cp`（从走 b 的一方看）。
 2. 惩罚应着 `r`：在 `v·b` 下用 MultiPV=3 搜索，要求最佳着领先次佳着 ≥ 150 cp（唯一性）。
@@ -191,30 +206,29 @@ flowchart LR
 
 **通过标准**：所有入库着法都经过 `Position.isLegal` 逐步验证。陷阱/习题/残局的答案必须由 Pikafish 在规定深度复核；不满足阈值的一律丢弃。报告列出各表计数，非法着必须为 0。
 
-## 8. 知识库 Schema（`xiangqi_knowledge.db`，只读）
+## 8. 知识库 Schema（`xiangqi_knowledge.db`，只读，`meta.schema_version = 1`）
+
+DDL 的唯一事实来源是 `tools/data_pipeline/.../KnowledgeDb.kt` 中的 `KnowledgeSchema`；`core-data` 按同一列名读取。着法均为 UCI（`a0..i9`，0 为红方底线），多步着法以空格分隔。
 
 ```sql
-meta(key TEXT PRIMARY KEY, value TEXT)
-systems(id TEXT PRIMARY KEY, name TEXT, blurb TEXT, games INTEGER, sort INTEGER)
-positions(key INTEGER PRIMARY KEY,           -- 规范 Zobrist
-          fen TEXT NOT NULL,                 -- 规范朝向 FEN
-          eval_cp INTEGER, wdl_w INTEGER, wdl_d INTEGER, wdl_l INTEGER,
-          depth INTEGER, best TEXT, games INTEGER)
-edges(id INTEGER PRIMARY KEY, from_key INTEGER, to_key INTEGER,
-      move TEXT,                              -- 规范朝向 UCI
-      name TEXT, eco TEXT, games INTEGER, pct REAL,
-      cp_loss INTEGER, system_id TEXT, source TEXT)
-lines(id INTEGER PRIMARY KEY, system_id TEXT, name TEXT, moves TEXT, chinese TEXT,
-      kind TEXT, source TEXT, games INTEGER, parent_id INTEGER, comments TEXT)
-traps(id INTEGER PRIMARY KEY, system_id TEXT, name TEXT, setup TEXT, bait TEXT,
-      refutation TEXT, followup TEXT, safe_move TEXT, safe_plan TEXT,
-      trapper TEXT, cp_drop INTEGER, bait_pct REAL, freq_l5..freq_l9 REAL, explanation TEXT)
-puzzles(id INTEGER PRIMARY KEY, fen TEXT, solution TEXT, kind TEXT, themes TEXT,
-        rating INTEGER, gap_cp INTEGER, source TEXT, explanation TEXT)
-endgames(id INTEGER PRIMARY KEY, fen TEXT, title TEXT, category TEXT, goal TEXT,
-         difficulty INTEGER, eval_cp INTEGER, mate INTEGER, pv TEXT, source TEXT)
-games(id INTEGER PRIMARY KEY, event TEXT, date TEXT, red TEXT, black TEXT, result TEXT,
-      start_fen TEXT, moves TEXT, system_id TEXT, source TEXT, turning_ply INTEGER, evals TEXT)
+meta(key, value)   -- schema_version, built_at, engine, nnue_sha256, eval_depth, verify_depth, book_games, quick, sources
+systems(id, name, blurb, games, sort)
+positions(key PK,                -- 规范 Zobrist（左右镜像取较小者）
+          fen,                   -- 规范朝向 FEN
+          eval_cp, wdl_w, wdl_d, wdl_l, depth, best, games,
+          ply, system_id)
+edges(id, from_key, to_key, move,   -- 规范朝向 UCI
+      name, eco, games, pct, cp_loss, system_id,
+      red_wins, draws, black_wins, source)       -- source = games / seed / games+seed
+lines(id, system_id, name, start_fen, moves, chinese, kind,   -- kind: skeleton / preset / seed / course ...
+      source, games, parent_id, comments /*JSON 数组，逐步注释*/, preset /*如 "L7|red"*/, explanation)
+traps(id, system_id, name, setup, setup_fen, bait, refutation, followup, safe_move, safe_plan,
+      trapper /*red|black*/, cp_drop, gap_cp, bait_pct, eval_setup, eval_after,
+      freq_l5, freq_l6, freq_l7, freq_l8, freq_l9, explanation, source)
+puzzles(id, fen, solution, kind /*tactic|mate|punish*/, themes /*CSV*/, rating, gap_cp, mate, title, source, explanation)
+endgames(id, fen, title, category, goal /*win|draw*/, difficulty, eval_cp, mate, pv, source)
+games(id, title, event, date, red, black, result, start_fen, moves, system_id, source,
+      turning_ply, evals /*CSV，红方视角 cp，长度 = 着数 + 1*/)
 ```
 
 ## 9. 用户库（Room）

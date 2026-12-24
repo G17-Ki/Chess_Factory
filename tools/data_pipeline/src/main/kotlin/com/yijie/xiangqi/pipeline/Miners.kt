@@ -109,34 +109,87 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
     }
 
     // ------------------------------------------------------------------ 陷阱
+    /**
+     * 开局库陷阱挖掘。诱着候选有两类：
+     * (1) 实战频次诱着：人类占比 ≥ 4%（≥ 3 局）且深度 evalDepth 评估损失 ≥ 180cp；
+     * (2) 贪吃诱着：人类实战中“没人走”的吃子着（高手识破，但业余棋手常上当），粗筛损失 ≥ 180cp。
+     * 两类都必须通过 TrapMiner 在复核深度下的完整判定（骤降 ≥ 250cp + 唯一惩罚着领先 ≥ 150cp）。
+     */
     suspend fun mineBookTraps(nodes: Map<Long, BookNode>, edges: List<BookEdge>): List<TrapRow> {
         val graph = OpeningGraph(DagSource(nodes, edges))
         val byFrom = edges.groupBy { it.fromKey }
         val minNodeGames = if (cfg.quick) 5 else 20
-        val cands = byFrom.filter { (k, list) ->
-            (nodes[k]?.games ?: 0) >= minNodeGames && list.any { it.pct >= 8.0 && it.acc.total >= 3 && (it.cpLoss ?: 0) >= 180 }
-        }.keys.toList()
-        stats.put("traps", "开局候选结点（含高频大损失着）", cands.size)
+        val cands = byFrom.filter { (k, _) -> (nodes[k]?.games ?: 0) >= minNodeGames && (nodes[k]?.ply ?: 99) <= 28 }.keys.toList()
+        stats.put("traps", "开局候选结点（≥ $minNodeGames 局）", cands.size)
         val names = edgeNameIndex(nodes, edges)
+        val scanLimit = SearchLimit(depth = maxOf(8, cfg.evalDepth - 2))
         val rows = pool.map(cands, "陷阱挖掘 depth ${cfg.verifyDepth}") { key ->
             val path = BookBuilder.actualPath(nodes, key)
             val p = Position.startpos().also { q -> path.forEach { q.makeMove(it) } }
             val lk = graph.lookup(p) ?: return@map emptyList<TrapRow>()
-            val hm = lk.moves.map { HumanMove(it.move, it.games, it.pct) }
-            val miner = TrapMiner(pool.searcher, verifyLimit)
-            miner.examine(p, hm).map { t ->
-                val freq = DoubleArray(5) { i -> graph.rankFrequencies(lk, Rank.entries[i])[t.bait] ?: 0.0 }
+            val evalV = nodes[key]?.evalRed?.let { if (p.sideToMove == Side.RED) it else -it } ?: return@map emptyList<TrapRow>()
+            if (evalV < -150) return@map emptyList<TrapRow>()
+            val book = lk.moves.map { HumanMove(it.move, it.games, it.pct) }
+            val baitBook = lk.moves.filter { it.pct >= 4.0 && it.games >= 3 && (it.cpLoss ?: 0) >= 180 }.map { it.move }.toSet()
+            val bookMoves = lk.moves.map { it.move }.toSet()
+            val greedy = ArrayList<HumanMove>()
+            for (m in p.legalMoves()) {
+                if (m in bookMoves || p[m.to] == 0) continue
+                val q = p.copy().also { it.makeMove(m) }
+                if (q.terminalStatus() != null) continue
+                val r = pool.search(Fen.format(q), scanLimit, 1)
+                val after = -(r.best?.score?.toCp()?.let(GameAnalyzer::clampCp) ?: continue)
+                if (evalV - after >= 180) greedy += HumanMove(m, 0, 0.0)
+            }
+            if (baitBook.isEmpty() && greedy.isEmpty()) return@map emptyList<TrapRow>()
+            val miner = TrapMiner(pool.searcher, verifyLimit, minBaitPct = 0.0)
+            val considered = book.filter { it.move in baitBook || it.pct >= 8.0 } + greedy
+            miner.examine(p, considered).filter { t ->
+                if (t.bait in baitBook) return@filter true
+                if (greedy.none { g -> g.move == t.bait }) return@filter false
+                // “看似白吃”：吃子后对方不能立即在该格反吃，惩罚来自更深的战术而非简单兑换
+                val afterBait = p.copy().also { it.makeMove(t.bait) }
+                afterBait.legalMoves().none { it.to == t.bait.to }
+            }.map { t ->
+                val isGreedy = t.bait !in bookMoves
+                val freq = DoubleArray(5) { i ->
+                    val r = Rank.entries[i]
+                    if (!isGreedy) graph.rankFrequencies(lk, r)[t.bait] ?: 0.0
+                    else greedFrequency(p, t.bait, r)
+                }
                 val opening = names(path)
                 val baitCn = Notation.toChinese(p, t.bait)
                 TrapRow(
                     systemId = nodes[key]?.systemId ?: "qita",
-                    name = "$opening · 诱着$baitCn",
+                    name = "$opening · ${if (isGreedy) "贪吃" else "诱着"}$baitCn",
                     setup = path, setupFen = Fen.format(p), trap = t, freq = freq,
-                    explanation = explainTrap(p, t), source = "开局库频次挖掘（${lk.games} 局）",
+                    explanation = explainTrap(p, t),
+                    source = if (isGreedy) "开局库贪吃诱着挖掘（${lk.games} 局）" else "开局库频次挖掘（${lk.games} 局）",
                 )
             }
         }.flatten()
+        // 每个体系保留最具实战价值的若干条：遭遇率 × 损失 × 唯一性
+        val perSystem = if (cfg.quick) 20 else 140
         return dedupeTraps(rows)
+            .groupBy { it.systemId }
+            .flatMap { (_, l) -> l.sortedByDescending { it.freq[1] * it.trap.cpDrop * minOf(it.trap.uniquenessGap, 600) }.take(perSystem) }
+            .sortedByDescending { it.freq[1] * it.trap.cpDrop }
+    }
+
+    /**
+     * 贪吃诱着在各段位的上当率估计：与陪练模型一致——失误基率 b_r × 吃子“自然度”（吃大子更诱人），
+     * 业5 约 15~22%，业9 约 2~3%。
+     */
+    private fun greedFrequency(p: Position, m: Move, r: Rank): Double {
+        val victim = Piece.type(p[m.to])
+        val lure = when (victim) {
+            PieceType.ROOK -> 1.0
+            PieceType.HORSE, PieceType.CANNON -> 0.85
+            PieceType.PAWN -> 0.55
+            else -> 0.45
+        }
+        val check = if (p.givesCheck(m)) 0.1 else 0.0
+        return (r.blunderBase * (lure + check)).coerceAtMost(1.0)
     }
 
     /** 名家整理的布局陷阱谱（XQF）：沿主线找到第一步大损失着，并用陷阱判定复核。 */
@@ -196,13 +249,11 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
         val follow = Notation.lineToChinese(afterBait.copy().also { it.makeMove(t.refutation) }, t.followup.take(4)).joinToString(" ")
         val trapper = if (t.trapper == Side.RED) "红方" else "黑方"
         val safe = t.safeMove?.let { "；稳妥应法是${Notation.toChinese(v, it)}" } ?: ""
-        return buildString {
-            append("$trapper 设伏：对方若走$baitCn（占比 ${"%.0f".format(t.baitPct)}%），即遭$refCn 痛击，")
-            append("局面约损失 ${t.cpDrop} 分（惩罚着领先次选 ${t.uniquenessGap} 分）。")
-            append(ex.text)
-            if (follow.isNotEmpty()) append(" 后续：$follow。")
-            append(safe).append("。")
-        }.replace("。。", "。")
+        val lure = if (t.baitPct > 0) "实战占比 ${"%.0f".format(t.baitPct)}%" else "看似白吃一子"
+        val head = "${trapper}设伏：对方若走$baitCn（$lure），即遭$refCn 痛击，局面约损失 ${t.cpDrop} 分（惩罚着领先次选 ${t.uniquenessGap} 分）。"
+        val body = ex.text.trim().let { if (it.isEmpty() || it.endsWith("。")) it else "$it。" }
+        val tail = if (follow.isNotEmpty() && "后续" !in body) "后续：$follow。" else ""
+        return (head + body + tail + safe.removePrefix("；").let { if (it.isEmpty()) "" else "稳妥应法：${it.removePrefix("稳妥应法是")}。" }).replace("。。", "。")
     }
 
     private fun edgeNameIndex(nodes: Map<Long, BookNode>, edges: List<BookEdge>): (List<Move>) -> String {
@@ -303,6 +354,7 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
      * 实战着 = 引擎唯一最佳（与次佳差 ≥ 100cp）且走后取得 ≥ 150cp 优势，再以复核深度完整验证。
      */
     private suspend fun tacticFromGame(g: CorpusGame, from: Int, until: Int): PuzzleRow? {
+        if (from >= until || until > g.moves.size) return null
         val pos = Fen.parse(g.startFen, strict = false)
         for (i in 0 until from) pos.makeMove(g.moves[i])
         for (i in from until until) {

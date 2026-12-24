@@ -19,6 +19,6 @@ if [[ -z "$ARCH" ]]; then
 fi
 mkdir -p "$WORK" "$OUT"
 "$CMAKE" -S "$SRC" -B "$WORK" -G Ninja -DCMAKE_BUILD_TYPE=Release -DPF_ARCH="$ARCH" >/dev/null
-"$CMAKE" --build "$WORK" -j"$(nproc 2>/dev/null || echo 4)" >/dev/null
+"$CMAKE" --build "$WORK" -j"${PIKAFISH_JOBS:-6}" >/dev/null
 cp "$WORK/pikafish" "$OUT/pikafish.tmp" && mv -f "$OUT/pikafish.tmp" "$OUT/pikafish"
 echo "$OUT/pikafish ($ARCH)"
