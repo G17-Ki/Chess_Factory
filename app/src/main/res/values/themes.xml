@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.YiJie" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/walnut_deep</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.YiJie.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/walnut_deep</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_seal</item>
+        <item name="windowSplashScreenAnimationDuration">400</item>
+        <item name="postSplashScreenTheme">@style/Theme.YiJie</item>
+    </style>
+</resources>
