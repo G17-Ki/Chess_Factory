@@ -100,6 +100,37 @@ class GameAnalyzer(private val searcher: Searcher) {
         return build(startFen, positions, moves, evals, explain)
     }
 
+    /**
+     * 可续跑的复盘：已评估的局面直接取自 [cache]（键 = FEN + 搜索上限），新评估写回缓存。
+     * 中途取消后再次调用即可从断点继续（如离开页面再回来）。
+     * [onNode] 在每个局面评估完成后回调（局面序号、红方 cp、局面总数），便于 UI 逐步绘制胜率曲线。
+     */
+    suspend fun analyzeCached(
+        startFen: String,
+        moves: List<Move>,
+        limit: SearchLimit,
+        cache: MutableMap<String, NodeEval>,
+        explain: Boolean = true,
+        onNode: (index: Int, redCp: Int, total: Int) -> Unit = { _, _, _ -> },
+    ): GameReport {
+        val pos = Fen.parse(startFen, strict = false)
+        val positions = ArrayList<Position>(moves.size + 1)
+        positions += pos.copy()
+        for (m in moves) {
+            require(pos.isLegal(m)) { "非法着法 ${m.uci} @ ${Fen.format(pos)}" }
+            pos.makeMove(m)
+            positions += pos.copy()
+        }
+        val evals = ArrayList<NodeEval>(positions.size)
+        for ((i, p) in positions.withIndex()) {
+            val key = cacheKey(p, limit)
+            val e = cache[key] ?: evaluate(p, limit).also { cache[key] = it }
+            evals += e
+            onNode(i, if (p.sideToMove == Side.RED) e.cp else -e.cp, positions.size)
+        }
+        return build(startFen, positions, moves, evals, explain)
+    }
+
     /** 局面评估（走子方视角）。 */
     data class NodeEval(val cp: Int, val win: Double, val lines: List<PvInfo>, val terminal: Boolean)
 
@@ -157,6 +188,10 @@ class GameAnalyzer(private val searcher: Searcher) {
     companion object {
         /** 将杀分截断，避免一步杀前后造成上万 cp 的损失。 */
         fun clampCp(cp: Int): Int = cp.coerceIn(-2000, 2000)
+
+        /** [analyzeCached] 的缓存键：局面 FEN + 搜索上限。 */
+        fun cacheKey(p: Position, limit: SearchLimit): String =
+            "${Fen.format(p)}|d${limit.depth}|t${limit.movetimeMs}|n${limit.nodes}"
 
         /** 期望得分：优先 WDL，否则 cp 逻辑斯蒂。 */
         fun winOf(pv: PvInfo): Double {

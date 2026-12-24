@@ -1,32 +1,56 @@
 package com.yijie.xiangqi.ui.screens.study
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchLimit
-import com.yijie.xiangqi.training.analysis.GameAnalyzer
-import com.yijie.xiangqi.training.analysis.GameReport
-import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.AutoplayEffect
+import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
-import com.yijie.xiangqi.ui.board.EvalGraph
-import com.yijie.xiangqi.ui.board.GameRecord
+import com.yijie.xiangqi.ui.board.EvalMath
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.PlaybackControls
 import com.yijie.xiangqi.ui.board.PlaybackSpeed
@@ -35,146 +59,308 @@ import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
-import com.yijie.xiangqi.ui.components.InfoLine
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
-import com.yijie.xiangqi.ui.screens.common.DemoLines
-import com.yijie.xiangqi.ui.screens.common.rememberPikafish
-import com.yijie.xiangqi.ui.screens.common.searcher
+import com.yijie.xiangqi.ui.nav.AppTab
+import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.LocalDataGraph
+import com.yijie.xiangqi.ui.nav.NavRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
- * 高速打谱：棋谱回放（按钮 / 棋盘横滑 / 音量键 / 时间轴 / 0.5×–4× 自动播放），
- * 后台 Pikafish 复盘生成胜率曲线、转折点与逐步徽章；在任意一步走出新着即形成分支并重新复盘。
+ * 高速打谱与名局拆解台：
+ * 名局库 / 我的棋谱 / 全能导入 → 极速流式打谱（横滑、音量键、时间轴、0.5×–4× 自动播放）→
+ * 一键全盘复盘（胜率曲线、胜负手、准确率与段位表现、逐步徽章、多 PV 箭头、棋理解说、AI 教练）与猜招打谱。
  */
 @Composable
 fun StudyScreen(modifier: Modifier = Modifier) {
+    val graph = LocalDataGraph.current
+    val nav = LocalAppNavigator.current
     val feedback = LocalGameFeedback.current
-    val engine = rememberPikafish()
-    var lineIndex by rememberSaveable { mutableIntStateOf(1) }
-    var record by remember(lineIndex) { mutableStateOf(DemoLines.all[lineIndex].record()) }
-    var ply by rememberSaveable(lineIndex) { mutableIntStateOf(0) }
+    val clipboard = LocalClipboardManager.current
+    val vm: StudyViewModel = viewModel { StudyViewModel(graph) }
+    val settings by graph.settings.settings.collectAsState(initial = Settings())
+
+    ConsumeNavRequests(AppTab.STUDY) { req -> if (req is NavRequest.Study) vm.handle(req) }
+    LaunchedEffect(Unit) { vm.ensureInitialGame() }
+    DisposableEffect(vm) {
+        vm.onShown()
+        onDispose { vm.onHidden() }
+    }
+
+    var orientation by rememberSaveable { mutableStateOf(Side.RED) }
     var playing by remember { mutableStateOf(false) }
     var speed by rememberSaveable { mutableStateOf(PlaybackSpeed.NORMAL) }
-    var orientation by rememberSaveable { mutableStateOf(Side.RED) }
-    var report by remember(lineIndex) { mutableStateOf<GameReport?>(null) }
-    var progress by remember { mutableStateOf(0 to 0) }
-    var analysisError by remember { mutableStateOf<String?>(null) }
+    var arrowsOn by rememberSaveable { mutableStateOf(true) }
+    var showLibrary by rememberSaveable { mutableStateOf(false) }
+    var libraryTab by rememberSaveable { mutableStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var pickGuess by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
     val boardState = rememberBoardState()
 
-    fun goTo(target: Int) {
-        val t = target.coerceIn(0, record.size)
-        if (t == ply + 1) record.moves.getOrNull(ply)?.let { feedback.move(record.positionAt(ply), it) }
-        ply = t
+    LaunchedEffect(vm.message) {
+        vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
+    }
+    LaunchedEffect(vm.game?.key) { playing = false }
+
+    val record = vm.record
+    val ply = vm.ply
+    val pos: Position = record.positionAt(ply)
+    val fen = remember(pos) { Fen.format(pos) }
+    val guessOn = vm.guessOn
+
+    fun step(delta: Int) {
+        val target = (ply + delta).coerceIn(0, record.size)
+        if (target == ply + 1) record.moves.getOrNull(ply)?.let { feedback.move(record.positionAt(ply), it) }
+        vm.goTo(target)
     }
 
-    VolumeKeyStepper { d -> playing = false; goTo(ply + d) }
-    AutoplayEffect(playing, speed, ply, record.size, onAdvance = { goTo(ply + 1) }, onFinished = { playing = false })
+    VolumeKeyStepper(enabled = !guessOn) { d -> playing = false; step(d) }
+    AutoplayEffect(playing && !guessOn, speed, ply, record.size, onAdvance = { step(1) }, onFinished = { playing = false })
 
-    // 复盘分析（棋谱变化后防抖重跑）
-    LaunchedEffect(record.moves) {
-        report = null
-        analysisError = null
-        delay(500)
-        val start = Fen.format(record.start)
-        try {
-            report = GameAnalyzer(engine.searcher()).analyze(
-                startFen = start,
-                moves = record.moves,
-                limit = SearchLimit(depth = 11),
-                explain = false,
-                onProgress = { done, total -> progress = done to total },
-            )
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            analysisError = t.message ?: "引擎不可用"
+    // 猜招：非猜招方自动应着
+    LaunchedEffect(guessOn, ply, vm.guessPhase) {
+        if (guessOn && vm.guessPhase == GuessPhase.Waiting && ply < record.size && !vm.isGuessTurn()) {
+            delay(650)
+            record.moves.getOrNull(ply)?.let { feedback.move(record.positionAt(ply), it) }
+            vm.autoStep()
+        }
+    }
+    LaunchedEffect(vm.guessPhase) {
+        (vm.guessPhase as? GuessPhase.Result)?.outcome?.let { o ->
+            if (o.matchedMaster) feedback.success() else if (!o.revealed && (o.diffVsMaster ?: 0) > 100) feedback.error()
         }
     }
 
-    val r = report
-    val badgeByPly: Map<Int, MoveBadge> = r?.plies?.associate { it.ply to it.badge } ?: emptyMap()
+    // 实时多 PV（复盘运行中改用缓存结果，避免与复盘争用引擎）
+    var liveLines by remember { mutableStateOf<List<PvInfo>>(emptyList()) }
+    val liveAllowed = arrowsOn && !guessOn && !vm.analysisRunning && !playing
+    LaunchedEffect(fen, liveAllowed) {
+        liveLines = emptyList()
+        if (!liveAllowed || pos.legalMoves().isEmpty()) return@LaunchedEffect
+        delay(350)
+        try {
+            graph.engine.analyze(fen, multiPv = 3, limit = SearchLimit(depth = settings.engine.depth.coerceIn(10, 24)))
+                .collect { liveLines = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            liveLines = emptyList()
+        }
+    }
+
+    // 箭头 / 徽章
+    val guessResult = (vm.guessPhase as? GuessPhase.Result)?.outcome
+    val arrows: List<BoardArrow> = when {
+        guessOn -> guessResult?.let { o ->
+            buildList {
+                add(BoardArrow(o.master, ArrowKind.PRIMARY))
+                o.engineBest?.takeIf { it != o.master }?.let { add(BoardArrow(it, ArrowKind.SECONDARY)) }
+                if (!o.revealed && o.user != o.master && o.user != o.engineBest) add(BoardArrow(o.user, ArrowKind.THREAT))
+            }
+        }.orEmpty()
+        !arrowsOn -> emptyList()
+        else -> pvArrows(pos, liveLines.ifEmpty { vm.cachedLines(pos) })
+    }
+    val report = vm.report
+    val badgeByPly = if (guessOn) emptyMap() else report?.plies?.associate { it.ply to it.badge }.orEmpty()
     val lastMove = record.lastMoveAt(ply)
     val badges = listOfNotNull(lastMove?.let { m -> badgeByPly[ply]?.let { BoardBadge(m.to, it) } })
-    val evals: List<Int?> = r?.evalCurve ?: List(record.size + 1) { null }
-    val redWin = r?.winCurve?.getOrNull(ply)?.toFloat()
+    val evalNow = vm.evalCurve().getOrNull(ply)
+    val liveWdl = liveLines.minByOrNull { it.multipv }?.wdl?.let { if (pos.sideToMove == Side.RED) it else it.flip() }
 
-    Column(modifier.verticalScroll(rememberScrollState())) {
-        ScreenHeader("高速打谱", DemoLines.all[lineIndex].name) {
-            StatusPill(
+    Box(modifier) {
+        Column(Modifier.fillMaxSize()) {
+            ScreenHeader(
+                title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "高速打谱",
+                subtitle = vm.loading ?: vm.game?.subtitle ?: "名局拆解台",
+                modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
+            ) {
                 when {
-                    analysisError != null -> "复盘不可用"
-                    r != null -> "复盘完成"
-                    progress.second > 0 -> "复盘 ${progress.first}/${progress.second}"
-                    else -> "准备复盘"
-                },
-            )
+                    vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
+                    vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
+                    report != null -> StatusPill("红${report.red.performance.label} · 黑${report.black.performance.label}")
+                    vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
+                    else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+                }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                BoardWithSidebar(
+                    sidebar = { m ->
+                        val winCurve = report?.winCurve?.getOrNull(ply)?.toFloat()
+                        when {
+                            guessOn -> WdlBar(null, m, orientation)
+                            liveWdl != null -> WdlBar(liveWdl, m, orientation)
+                            winCurve != null -> WdlBar(winCurve, 0f, 1f - winCurve, m, orientation)
+                            evalNow != null -> EvalMath.winProbability(evalNow).let { WdlBar(it, 0f, 1f - it, m, orientation) }
+                            else -> WdlBar(null, m, orientation)
+                        }
+                    },
+                ) { m ->
+                    if (guessOn) {
+                        XiangqiBoard(
+                            position = pos,
+                            modifier = m,
+                            orientation = orientation,
+                            lastMove = lastMove,
+                            arrows = arrows,
+                            interactive = vm.isGuessTurn(),
+                            inputLocked = vm.guessPhase is GuessPhase.Evaluating,
+                            state = boardState,
+                            onIllegalMove = { feedback.error() },
+                            onMove = { mv -> feedback.move(pos, mv); vm.submitGuess(mv) },
+                        )
+                    } else {
+                        XiangqiBoard(
+                            position = pos,
+                            modifier = m,
+                            orientation = orientation,
+                            lastMove = lastMove,
+                            arrows = arrows,
+                            badges = badges,
+                            state = boardState,
+                            onSwipe = { d -> playing = false; step(d) },
+                            onIllegalMove = { feedback.error() },
+                            onMove = { mv: Move ->
+                                playing = false
+                                feedback.move(pos, mv)
+                                vm.play(mv)
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                val labels = remember(record) { (1..record.size).map { record.label(it) } }
+                MoveListStrip(
+                    labels = if (guessOn) labels.take(ply) else labels,
+                    currentPly = ply,
+                    onSelectPly = { if (!guessOn) { playing = false; vm.goTo(it) } },
+                    badges = badgeByPly,
+                )
+                if (!guessOn) VariationRow(vm)
+                if (guessOn) {
+                    GuessPanel(vm)
+                } else {
+                    CurrentMovePanel(vm, liveLines, arrowsOn, onToggleArrows = { arrowsOn = !arrowsOn })
+                    ReportPanel(vm, onSelectPly = { playing = false; vm.goTo(it) })
+                    CoachPanel(vm)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            // ---------------- 底部：高频操作（单手可达）
+            if (guessOn) {
+                GuessControls(vm)
+            } else {
+                PlaybackControls(
+                    ply = ply,
+                    maxPly = record.size,
+                    onPlyChange = { vm.goTo(it) },
+                    playing = playing,
+                    onPlayingChange = { playing = it },
+                    speed = speed,
+                    onSpeedChange = { speed = it },
+                )
+            }
+            ToolBar(Modifier.padding(bottom = 6.dp)) {
+                ToolButton(StudyIcons.Library, "棋库", onClick = { libraryTab = 0; showLibrary = true })
+                ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
+                ToolButton(
+                    YiJieIcons.Decisive, "胜负手",
+                    onClick = {
+                        val target = TurningPoints.next(vm.turningPoints(), ply)
+                        if (target == null) vm.message = "尚无胜负手数据：先点“复盘”" else { playing = false; vm.goTo(target) }
+                    },
+                    enabled = !guessOn,
+                )
+                ToolButton(
+                    YiJieIcons.Hint, if (guessOn) "退出猜招" else "猜招",
+                    onClick = { if (guessOn) vm.exitGuess() else { playing = false; pickGuess = true } },
+                    selected = guessOn,
+                )
+                ToolButton(
+                    StudyIcons.Analyze, if (vm.analysisRunning) "停止" else "复盘",
+                    onClick = { vm.toggleAnalysis() },
+                    selected = vm.analysisRunning || report != null,
+                    enabled = !guessOn && (report == null || vm.analysisRunning),
+                )
+                Box {
+                    ToolButton(StudyIcons.More, "更多", onClick = { menu = true })
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("从此局开打（第 $ply 步）") }, onClick = { menu = false; nav.open(vm.sparRequest()) })
+                        DropdownMenuItem(text = { Text("在开局树中定位") }, onClick = { menu = false; nav.open(vm.openingRequest()) })
+                        DropdownMenuItem(text = { Text("收录到开局库（执红）") }, onClick = { menu = false; vm.saveOpening(Side.RED) })
+                        DropdownMenuItem(text = { Text("收录到开局库（执黑）") }, onClick = { menu = false; vm.saveOpening(Side.BLACK) })
+                        HorizontalDivider()
+                        if (vm.game?.userGameId == null || vm.branched) {
+                            DropdownMenuItem(
+                                text = { Text(if (vm.branched) "当前变着存入我的棋谱" else "存入我的棋谱") },
+                                onClick = { menu = false; vm.saveToLibrary() },
+                            )
+                        }
+                        DropdownMenuItem(text = { Text("复制棋谱（中文 PGN）") }, onClick = {
+                            menu = false
+                            clipboard.setText(AnnotatedString(vm.pgnText()))
+                            vm.message = "棋谱已复制到剪贴板"
+                        })
+                        DropdownMenuItem(text = { Text("导入棋谱…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
+                        if (vm.branched) {
+                            DropdownMenuItem(text = { Text("回到原谱主线") }, onClick = { menu = false; vm.backToMainline() })
+                        }
+                        if (ply < record.size) {
+                            DropdownMenuItem(text = { Text("删除此后着法") }, onClick = { menu = false; vm.truncateHere() })
+                        }
+                    }
+                }
+            }
         }
-        BoardWithSidebar(
-            sidebar = { m ->
-                if (redWin != null) WdlBar(redWin, 0f, 1f - redWin, m, orientation) else WdlBar(null, m, orientation)
-            },
-        ) { m ->
-            XiangqiBoard(
-                position = record.positionAt(ply),
-                modifier = m,
-                orientation = orientation,
-                lastMove = lastMove,
-                badges = badges,
-                state = boardState,
-                onSwipe = { d -> playing = false; goTo(ply + d) },
-                onIllegalMove = { feedback.error() },
-                onMove = { mv ->
-                    playing = false
-                    val before = record.positionAt(ply)
-                    feedback.move(before, mv)
-                    record = record.play(ply, mv)
-                    ply += 1
-                },
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        MoveListStrip(
-            labels = (1..record.size).map { record.label(it) },
-            currentPly = ply,
-            onSelectPly = { playing = false; ply = it },
-            badges = badgeByPly,
-        )
-        EvalGraph(
-            evals = evals,
-            currentPly = ply,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp).height(80.dp),
-            turningPoints = r?.turningPoints ?: emptyList(),
-            onSelectPly = { playing = false; ply = it },
-        )
-        val current = r?.plies?.getOrNull(ply - 1)
-        InfoLine(
-            text = when {
-                analysisError != null -> "复盘失败：$analysisError"
-                current != null -> "${current.chinese} · ${current.badge.label}" + if (current.cpLoss > 0) " · 损失 ${current.cpLoss}cp" else ""
-                ply == 0 -> "滑动棋盘、按音量键或点按钮翻步；在任意一步落子可开辟变着。"
-                else -> "分析中…"
-            },
-            accent = r?.let { "红 ${it.red.performance.label} · 黑 ${it.black.performance.label}" },
-        )
-        PlaybackControls(
-            ply = ply,
-            maxPly = record.size,
-            onPlyChange = { goTo(it) },
-            playing = playing,
-            onPlayingChange = { playing = it },
-            speed = speed,
-            onSpeedChange = { speed = it },
-        )
-        ToolBar {
-            ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
-            ToolButton(YiJieIcons.Undo, "删除后续", onClick = { record = record.truncate(ply) }, enabled = ply < record.size)
-            ToolButton(YiJieIcons.Study, "换棋谱", onClick = { playing = false; lineIndex = (lineIndex + 1) % DemoLines.all.size })
-            ToolButton(YiJieIcons.Restart, "原谱", onClick = { playing = false; record = DemoLines.all[lineIndex].record(); ply = 0 })
-        }
-        Spacer(Modifier.height(12.dp))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp))
     }
+
+    if (showLibrary) StudyLibrarySheet(vm, onDismiss = { showLibrary = false }, initialTab = libraryTab)
+    if (pickGuess) GuessSidePicker(
+        onPick = { s ->
+            pickGuess = false
+            if (s != GuessSides.BOTH) orientation = if (s == GuessSides.RED) Side.RED else Side.BLACK
+            vm.startGuess(s)
+        },
+        onDismiss = { pickGuess = false },
+    )
+}
+
+/** 本步的变着与“回到原谱”。 */
+@Composable
+private fun VariationRow(vm: StudyViewModel) {
+    val g = vm.game ?: return
+    val vars = if (vm.branched) emptyList() else g.variations[vm.ply].orEmpty()
+    if (vars.isEmpty() && !vm.branched) return
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (vm.branched) {
+            StatusPill("变着研究中", color = MaterialTheme.colorScheme.tertiary)
+            AssistChip(onClick = { vm.backToMainline() }, label = { Text("↩ 回到原谱") })
+        }
+        vars.forEach { v -> AssistChip(onClick = { vm.enterVariation(v) }, label = { Text("变着：${v.label}") }) }
+    }
+}
+
+/** 引擎多 PV → 箭头：一选 PRIMARY，其余 SECONDARY（仅取合法着法，最多 3 条）。 */
+internal fun pvArrows(pos: Position, lines: List<PvInfo>): List<BoardArrow> {
+    val out = ArrayList<BoardArrow>(3)
+    val seen = HashSet<Move>()
+    for (l in lines.sortedBy { it.multipv }.take(3)) {
+        val m = l.move?.let(Move::parseOrNull) ?: continue
+        if (!pos.isLegal(m) || !seen.add(m)) continue
+        out += BoardArrow(m, if (out.isEmpty()) ArrowKind.PRIMARY else ArrowKind.SECONDARY)
+    }
+    return out
 }
