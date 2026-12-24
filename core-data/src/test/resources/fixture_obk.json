@@ -1,0 +1,41 @@
+{
+ "maxPlies": 5,
+ "rows": 167,
+ "enabledEdges": 72,
+ "positions": 52,
+ "startKey": "7101337512282506414",
+ "startKeySigned": 7101337512282506414,
+ "startMoves": [
+  {
+   "move": "c3c4",
+   "score": 412,
+   "win": 146,
+   "draw": 442,
+   "lost": 161
+  },
+  {
+   "move": "h2e2",
+   "score": 949,
+   "win": 292,
+   "draw": 957,
+   "lost": 296
+  },
+  {
+   "move": "g0e2",
+   "score": 576,
+   "win": 150,
+   "draw": 462,
+   "lost": 93
+  }
+ ],
+ "keyTypes": [
+  [
+   "integer",
+   89
+  ],
+  [
+   "real",
+   78
+  ]
+ ]
+}

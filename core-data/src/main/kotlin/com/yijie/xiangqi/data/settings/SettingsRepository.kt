@@ -1,0 +1,220 @@
+package com.yijie.xiangqi.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.yijie.xiangqi.engine.SearchLimit
+import com.yijie.xiangqi.engine.android.EngineConfig
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.Style
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+/** 棋盘主题。 */
+enum class BoardTheme(val label: String) { WALNUT("胡桃木"), PAPER("宣纸"), JADE_NIGHT("墨玉夜") }
+
+/** 引擎设置（来自设置页）。depth / movetime 为“分析”默认上限，二者都给时先到先停。 */
+data class EngineSettings(
+    val threads: Int = EngineConfig.defaultThreads(),
+    val hashMb: Int = 128,
+    val depth: Int = 18,
+    val movetimeMs: Long = 3_000,
+    val multiPv: Int = 3,
+    /** 自定义 NNUE 绝对路径；null 用内置网络。 */
+    val nnuePath: String? = null,
+) {
+    fun toEngineConfig(): EngineConfig = EngineConfig(threads = threads, hashMb = hashMb, customNnue = nnuePath)
+    fun searchLimit(): SearchLimit = SearchLimit(depth = depth, movetimeMs = movetimeMs)
+}
+
+/** BYOK（自带 OpenAI 兼容 API）配置。apiKey 为解密后的明文，仅驻留内存。 */
+data class ByokConfig(val baseUrl: String = "", val model: String = "", val apiKey: String = "") {
+    val isConfigured: Boolean get() = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
+    override fun toString(): String = "ByokConfig(baseUrl=$baseUrl, model=$model, apiKey=${if (apiKey.isEmpty()) "" else "***"})"
+}
+
+data class Settings(
+    val engine: EngineSettings = EngineSettings(),
+    val cloudEnabled: Boolean = true,
+    val byok: ByokConfig = ByokConfig(),
+    val theme: BoardTheme = BoardTheme.WALNUT,
+    val soundOn: Boolean = true,
+    /** 音量 0..1。 */
+    val soundVolume: Float = 0.8f,
+    val haptics: Boolean = true,
+    val volumeKeyStepping: Boolean = true,
+    val showCoordinates: Boolean = true,
+    val animateMoves: Boolean = true,
+    val sparringRank: Rank = Rank.L5,
+    val sparringStyle: Style = Style.SOLID,
+    /** 用户自评 / 当前训练段位（决定遭遇率与套餐）。 */
+    val trainingRank: Rank = Rank.L5,
+    /** 每日目标复习卡数。 */
+    val dailyGoal: Int = 30,
+    val mirrorRandom: Boolean = false,
+    /** 飞刀快反限时（秒）。 */
+    val reflexTimeLimitSec: Int = 8,
+    /** 首次运行引导已完成。 */
+    val onboarded: Boolean = false,
+)
+
+/**
+ * DataStore 设置仓库。BYOK 的 API Key 以 [SecretCipher] 加密后存储，读取时解密。
+ * 所有写操作为 suspend；[settings] 在 IO 线程映射。
+ */
+class SettingsRepository(
+    private val store: DataStore<Preferences>,
+    private val cipher: SecretCipher,
+) {
+    val settings: Flow<Settings> = store.data.map { decode(it) }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    val engine: Flow<EngineSettings> = settings.map { it.engine }.distinctUntilChanged()
+    val byok: Flow<ByokConfig> = settings.map { it.byok }.distinctUntilChanged()
+    val cloudEnabled: Flow<Boolean> = settings.map { it.cloudEnabled }.distinctUntilChanged()
+
+    suspend fun current(): Settings = settings.first()
+
+    internal fun decode(p: Preferences): Settings {
+        val d = Settings()
+        val enc = p[K.BYOK_KEY]
+        val key = if (enc.isNullOrEmpty()) "" else cipher.decrypt(enc).orEmpty()
+        return Settings(
+            engine = EngineSettings(
+                threads = p[K.THREADS] ?: d.engine.threads,
+                hashMb = p[K.HASH] ?: d.engine.hashMb,
+                depth = p[K.DEPTH] ?: d.engine.depth,
+                movetimeMs = p[K.MOVETIME] ?: d.engine.movetimeMs,
+                multiPv = p[K.MULTIPV] ?: d.engine.multiPv,
+                nnuePath = p[K.NNUE]?.takeIf { it.isNotBlank() },
+            ),
+            cloudEnabled = p[K.CLOUD] ?: d.cloudEnabled,
+            byok = ByokConfig(p[K.BYOK_URL].orEmpty(), p[K.BYOK_MODEL].orEmpty(), key),
+            theme = enumOr(p[K.THEME], d.theme),
+            soundOn = p[K.SOUND] ?: d.soundOn,
+            soundVolume = p[K.VOLUME] ?: d.soundVolume,
+            haptics = p[K.HAPTICS] ?: d.haptics,
+            volumeKeyStepping = p[K.VOLUME_KEYS] ?: d.volumeKeyStepping,
+            showCoordinates = p[K.COORDS] ?: d.showCoordinates,
+            animateMoves = p[K.ANIMATE] ?: d.animateMoves,
+            sparringRank = enumOr(p[K.SPAR_RANK], d.sparringRank),
+            sparringStyle = enumOr(p[K.SPAR_STYLE], d.sparringStyle),
+            trainingRank = enumOr(p[K.TRAIN_RANK], d.trainingRank),
+            dailyGoal = p[K.DAILY_GOAL] ?: d.dailyGoal,
+            mirrorRandom = p[K.MIRROR] ?: d.mirrorRandom,
+            reflexTimeLimitSec = p[K.REFLEX] ?: d.reflexTimeLimitSec,
+            onboarded = p[K.ONBOARDED] ?: d.onboarded,
+        )
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, d: E): E =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: d
+
+    /** 以函数式方式更新任意字段（BYOK Key 变化时重新加密）。 */
+    suspend fun update(transform: (Settings) -> Settings) {
+        withContext(Dispatchers.IO) {
+            store.edit { p ->
+                val old = decode(p)
+                val new = transform(old)
+                write(p, new, keyChanged = new.byok.apiKey != old.byok.apiKey)
+            }
+        }
+    }
+
+    private fun write(p: MutablePreferences, s: Settings, keyChanged: Boolean) {
+        val e = s.engine
+        p[K.THREADS] = e.threads.coerceIn(1, 64)
+        p[K.HASH] = e.hashMb.coerceIn(16, 4096)
+        p[K.DEPTH] = e.depth.coerceIn(1, 60)
+        p[K.MOVETIME] = e.movetimeMs.coerceIn(100, 600_000)
+        p[K.MULTIPV] = e.multiPv.coerceIn(1, 8)
+        if (e.nnuePath.isNullOrBlank()) p.remove(K.NNUE) else p[K.NNUE] = e.nnuePath
+        p[K.CLOUD] = s.cloudEnabled
+        p[K.BYOK_URL] = s.byok.baseUrl.trim()
+        p[K.BYOK_MODEL] = s.byok.model.trim()
+        if (keyChanged) {
+            val k = s.byok.apiKey.trim()
+            if (k.isEmpty()) p.remove(K.BYOK_KEY) else p[K.BYOK_KEY] = cipher.encrypt(k)
+        }
+        p[K.THEME] = s.theme.name
+        p[K.SOUND] = s.soundOn
+        p[K.VOLUME] = s.soundVolume.coerceIn(0f, 1f)
+        p[K.HAPTICS] = s.haptics
+        p[K.VOLUME_KEYS] = s.volumeKeyStepping
+        p[K.COORDS] = s.showCoordinates
+        p[K.ANIMATE] = s.animateMoves
+        p[K.SPAR_RANK] = s.sparringRank.name
+        p[K.SPAR_STYLE] = s.sparringStyle.name
+        p[K.TRAIN_RANK] = s.trainingRank.name
+        p[K.DAILY_GOAL] = s.dailyGoal.coerceIn(1, 1000)
+        p[K.MIRROR] = s.mirrorRandom
+        p[K.REFLEX] = s.reflexTimeLimitSec.coerceIn(2, 120)
+        p[K.ONBOARDED] = s.onboarded
+    }
+
+    // 便捷方法
+    suspend fun setEngine(e: EngineSettings) = update { it.copy(engine = e) }
+    suspend fun setCloudEnabled(on: Boolean) = update { it.copy(cloudEnabled = on) }
+    suspend fun setByok(c: ByokConfig) = update { it.copy(byok = c) }
+    suspend fun clearByokKey() = update { it.copy(byok = it.byok.copy(apiKey = "")) }
+    suspend fun setTheme(t: BoardTheme) = update { it.copy(theme = t) }
+    suspend fun setSparring(rank: Rank, style: Style) = update { it.copy(sparringRank = rank, sparringStyle = style) }
+
+    /** 原始存储中是否以密文保存了 Key（用于测试与设置页显示“已保存”）。 */
+    suspend fun hasStoredKey(): Boolean = !store.data.first()[K.BYOK_KEY].isNullOrEmpty()
+
+    internal object K {
+        val THREADS = intPreferencesKey("engine_threads")
+        val HASH = intPreferencesKey("engine_hash_mb")
+        val DEPTH = intPreferencesKey("engine_depth")
+        val MOVETIME = longPreferencesKey("engine_movetime_ms")
+        val MULTIPV = intPreferencesKey("engine_multipv")
+        val NNUE = stringPreferencesKey("engine_nnue_path")
+        val CLOUD = booleanPreferencesKey("cloud_enabled")
+        val BYOK_URL = stringPreferencesKey("byok_base_url")
+        val BYOK_MODEL = stringPreferencesKey("byok_model")
+        val BYOK_KEY = stringPreferencesKey("byok_api_key_enc")
+        val THEME = stringPreferencesKey("theme")
+        val SOUND = booleanPreferencesKey("sound_on")
+        val VOLUME = floatPreferencesKey("sound_volume")
+        val HAPTICS = booleanPreferencesKey("haptics")
+        val VOLUME_KEYS = booleanPreferencesKey("volume_key_stepping")
+        val COORDS = booleanPreferencesKey("board_coordinates")
+        val ANIMATE = booleanPreferencesKey("move_animation")
+        val SPAR_RANK = stringPreferencesKey("sparring_rank")
+        val SPAR_STYLE = stringPreferencesKey("sparring_style")
+        val TRAIN_RANK = stringPreferencesKey("training_rank")
+        val DAILY_GOAL = intPreferencesKey("daily_goal")
+        val MIRROR = booleanPreferencesKey("mirror_random")
+        val REFLEX = intPreferencesKey("reflex_time_limit_sec")
+        val ONBOARDED = booleanPreferencesKey("onboarded")
+    }
+
+    companion object {
+        const val FILE = "yijie_settings"
+
+        fun create(context: Context, cipher: SecretCipher = AndroidKeystoreCipher()): SettingsRepository {
+            val app = context.applicationContext
+            val store = PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                produceFile = { app.preferencesDataStoreFile(FILE) },
+            )
+            return SettingsRepository(store, cipher)
+        }
+    }
+}
