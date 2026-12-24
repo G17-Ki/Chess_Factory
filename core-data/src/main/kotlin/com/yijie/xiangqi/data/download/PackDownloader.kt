@@ -162,6 +162,77 @@ class PackDownloader(
         true
     }
 
+    /**
+     * 从本地文件（如 SAF 选取的 Uri 输入流）导入数据包：流式复制到临时文件并计算 SHA-256 →（可选）比对
+     * [expectedSha256] → 试加载 → 原子移动到 packs 目录并登记。与 [download] 相同的进度事件与失败语义：
+     * 任一步失败都删除临时文件，已安装的同 id 旧版本不受影响。
+     *
+     * @param sourceName 原始文件名（用于推断扩展名）
+     * @param open 打开输入流（在 IO 线程调用，由本方法关闭）
+     */
+    fun importLocal(
+        id: String,
+        type: PackType,
+        name: String,
+        sourceName: String,
+        expectedSha256: String? = null,
+        open: () -> java.io.InputStream,
+    ): Flow<DownloadProgress> = flow {
+        packsDir.mkdirs()
+        val tmpDir = File(packsDir, ".tmp").apply { mkdirs() }
+        val tmp = File(tmpDir, "${safe(id)}.import.part")
+        try {
+            emit(DownloadProgress.Downloading(0, null))
+            val md = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            try {
+                open().use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(1 shl 16)
+                        var lastEmit = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            md.update(buf, 0, n)
+                            out.write(buf, 0, n)
+                            total += n
+                            if (total - lastEmit >= EMIT_STEP) { lastEmit = total; emit(DownloadProgress.Downloading(total, null)) }
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                emit(DownloadProgress.Failed("读取文件失败：${e.message ?: e.javaClass.simpleName}")); return@flow
+            } catch (e: SecurityException) {
+                emit(DownloadProgress.Failed("无权读取该文件")); return@flow
+            }
+            emit(DownloadProgress.Downloading(total, total))
+            if (total == 0L) { emit(DownloadProgress.Failed("文件为空")); return@flow }
+
+            emit(DownloadProgress.Verifying)
+            val sha = md.digest().joinToString("") { "%02x".format(it) }
+            if (!expectedSha256.isNullOrBlank() && !sha.equals(expectedSha256.trim(), ignoreCase = true)) {
+                emit(DownloadProgress.Failed("SHA-256 校验失败")); return@flow
+            }
+
+            emit(DownloadProgress.TrialLoading)
+            val validator = when (type) { PackType.NNUE -> nnueValidator; PackType.GAMES -> gamesValidator }
+            val info = validator.validate(tmp).getOrElse { e ->
+                emit(DownloadProgress.Failed("试加载失败：${e.message ?: e.javaClass.simpleName}")); return@flow
+            }
+
+            val ext = sourceName.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= 5 && it.all(Char::isLetterOrDigit) }
+                ?: if (type == PackType.NNUE) "nnue" else "pgn"
+            val target = File(packsDir, "${safe(id)}.${ext.lowercase()}")
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            val pack = InstalledPack(id, type, name, target.absolutePath, sha, total, now(), info)
+            register(pack)
+            emit(DownloadProgress.Installed(pack))
+        } finally {
+            tmp.delete()
+        }
+    }.flowOn(Dispatchers.IO)
+
     private fun register(p: InstalledPack) = synchronized(lock) {
         writeRegistry(readRegistry().filter { it.id != p.id } + p)
     }

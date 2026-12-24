@@ -272,6 +272,31 @@ class TrainingRepository(
     fun observeOpenMistakes(): Flow<List<MistakeEntity>> = mistakes.observeOpen()
     fun observeCardsOfKind(kind: CardKind): Flow<List<CardEntity>> = cards.observeByKind(kind.name)
 
+    // ------------------------------------------------------------ 错题本
+
+    /** 手动标记错题已掌握 / 重新打开。 */
+    suspend fun setMistakeResolved(id: Long, resolved: Boolean) = mistakes.setResolved(id, resolved)
+
+    /**
+     * 把一条错题变成可作答、可提交 FSRS 的复习项：
+     * 已关联卡片（实战错题卡 / 练习原卡）时直接取用，局面与错题一致（或为镜像）；
+     * 否则用最佳着为该局面新建一张错题卡并关联。没有最佳着或局面不一致时返回 null。
+     */
+    suspend fun mistakeReviewItem(m: MistakeEntity): ReviewItem? {
+        val target = Fen.parse(m.fen, strict = false)
+        m.cardId?.let { cards.get(it) }?.let { card ->
+            val cardPos = Fen.parse(card.fen, strict = false)
+            if (Fen.format(cardPos) == Fen.format(target)) return scheduler.item(card, 0.0, false)
+            if (Fen.format(cardPos.mirrored()) == Fen.format(target)) return scheduler.item(card, 0.0, true)
+        }
+        val existing = cards.bySource(CardSources.MISTAKE, m.id).firstOrNull()
+        if (existing != null) return scheduler.item(existing, 0.0, false)
+        val card = CardFactory(Rank.L5).fromMistake(m, clock.now()) ?: return null
+        val id = cards.insertAll(listOf(card)).firstOrNull()?.takeIf { it > 0 } ?: return null
+        mistakes.linkCard(m.id, id)
+        return scheduler.item(card.copy(id = id), 0.0, false)
+    }
+
     /** 连续打卡天数（今天或昨天起算）。 */
     suspend fun streak(): Int {
         val days = daily.activeDays(400)
