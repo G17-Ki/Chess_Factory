@@ -1,0 +1,62 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    application
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(project(":core-training"))
+    implementation(libs.sqlite.jdbc)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
+}
+
+application {
+    mainClass.set("com.yijie.xiangqi.pipeline.MainKt")
+    applicationDefaultJvmArgs = listOf("-Xmx6g")
+}
+
+val repoRoot: File = rootProject.projectDir
+
+tasks.named<JavaExec>("run") {
+    workingDir = repoRoot
+    systemProperty("yijie.repoRoot", repoRoot.absolutePath)
+    dependsOn(":engine-uci:buildHostPikafish")
+}
+
+/**
+ * 构建只读知识库：
+ *   ./gradlew :tools:data_pipeline:buildKnowledgeDb
+ * 产物：core-data/src/main/assets/xiangqi_knowledge.db 与 docs/DATA_REPORT.md
+ * 额外参数可通过 -Ppipeline.args="--quick --workers 8" 传入。
+ */
+val buildKnowledgeDb by tasks.registering(JavaExec::class) {
+    group = "yijie"
+    description = "Build xiangqi_knowledge.db (multi-source corpus + Pikafish verification)"
+    mainClass.set("com.yijie.xiangqi.pipeline.MainKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = repoRoot
+    maxHeapSize = "6g"
+    systemProperty("yijie.repoRoot", repoRoot.absolutePath)
+    val extra = (findProperty("pipeline.args") as String?)?.split(' ')?.filter { it.isNotBlank() } ?: emptyList()
+    args = extra
+    dependsOn(":engine-uci:buildHostPikafish")
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("yijie.repoRoot", repoRoot.absolutePath)
+    maxHeapSize = "2g"
+    testLogging { events("passed", "failed"); showStandardStreams = true }
+    dependsOn(":engine-uci:buildHostPikafish")
+}
