@@ -230,6 +230,16 @@ internal fun ReportPanel(vm: StudyViewModel, onSelectPly: (Int) -> Unit) {
         )
         if (turning.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (turning.size > 1) {
+                    AssistChip(
+                        onClick = { TurningPoints.previous(turning, vm.ply)?.let(onSelectPly) },
+                        label = { Text("◀ 上一个") },
+                    )
+                    AssistChip(
+                        onClick = { TurningPoints.next(turning, vm.ply)?.let(onSelectPly) },
+                        label = { Text("下一个 ▶") },
+                    )
+                }
                 turning.forEach { t ->
                     val badge = report?.plies?.getOrNull(t - 1)?.badge
                     AssistChip(
