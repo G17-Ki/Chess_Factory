@@ -277,20 +277,52 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
     }
 
     suspend fun puzzlesFromCollection(games: List<CorpusGame>, kind: String, maxMate: Int, limit: Int): List<PuzzleRow> {
-        val picked = games.filter { !it.isStandardStart }.take(limit * 2)
+        val picked = games.filter { !it.isStandardStart || it.moves.size >= 16 }.take(limit * 2)
         val rows = pool.map(picked, "习题复核 $kind") { g ->
+            if (g.isStandardStart) return@map tacticFromGame(g, maxOf(10, g.moves.size - 18), g.moves.size)
             val start = Fen.parse(g.startFen, strict = false)
-            if (start.terminalStatus() != null || start.inCheck.not() && false) return@map null
+            if (start.terminalStatus() != null) return@map null
             val mate = verifyMate(start, maxMate)
             if (mate != null) {
                 val (sol, m) = mate
                 return@map puzzleRow(start, sol, "mate", m, 9999, g, m)
             }
             if (kind == "mate") return@map null
-            val t = verifyTactic(start) ?: return@map null
-            puzzleRow(start, t.first, "tactic", null, t.second, g, null)
+            val t = verifyTactic(start)
+            if (t != null) return@map puzzleRow(start, t.first, "tactic", null, t.second, g, null)
+            // 题集主线中的后续妙手（题目常从稍早的局面给出）
+            tacticFromGame(g, 1, minOf(g.moves.size, 24))
         }.filterNotNull()
         return rows.take(limit)
+    }
+
+    private val scanLimit = SearchLimit(depth = maxOf(8, cfg.evalDepth - 2))
+
+    /**
+     * 实战中局题集多以全盘对局形式给出（从开局开始）。在主线后段寻找“妙手”时刻：
+     * 实战着 = 引擎唯一最佳（与次佳差 ≥ 100cp）且走后取得 ≥ 150cp 优势，再以复核深度完整验证。
+     */
+    private suspend fun tacticFromGame(g: CorpusGame, from: Int, until: Int): PuzzleRow? {
+        val pos = Fen.parse(g.startFen, strict = false)
+        for (i in 0 until from) pos.makeMove(g.moves[i])
+        for (i in from until until) {
+            val m = g.moves[i]
+            val legal = pos.legalMoves().size
+            if (legal >= 2 && pos.terminalStatus() == null) {
+                val r = pool.search(Fen.format(pos), scanLimit, 2)
+                val b = r.best
+                if (b != null && b.move == m.uci && r.lines.size >= 2) {
+                    val s1 = GameAnalyzer.clampCp(b.score.toCp())
+                    val s2 = GameAnalyzer.clampCp(r.lines[1].score.toCp())
+                    if (s1 >= 150 && s1 - s2 >= 100 && s1 < 1500) {
+                        val t = verifyTactic(pos.copy())
+                        if (t != null && t.first.first() == m) return puzzleRow(pos.copy(), t.first, "tactic", null, t.second, g, null)
+                    }
+                }
+            }
+            pos.makeMove(m)
+        }
+        return null
     }
 
     /** 从大师对局中“对手失误后的唯一惩罚”生成抓漏题。 */

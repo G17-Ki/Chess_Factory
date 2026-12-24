@@ -116,17 +116,61 @@ object IccsPgnReader {
     }
 }
 
-/** 递归读取目录中的 XQF / CBL 棋谱。分类取相对目录的前两级。 */
+/**
+ * “ccf0” 摆子文件（.QP，绝对精妙杀局 4000 局所用）：
+ * 头 `ccf0` + 0x20 + 棋子数 n，随后 n 个三元组 (棋子码, 列 0..8, 行 0..9)。
+ * 棋子码 0..6 = 黑 将士象车马炮卒，7..13 = 红 帅仕相车马炮兵；行 0 为红方底线。文件不含着法，默认红先。
+ */
+object QpPosition {
+    private const val LETTERS = "kabrncp"
+
+    fun toFen(b: ByteArray, redToMove: Boolean = true): String? {
+        if (b.size < 6 || b[0] != 'c'.code.toByte() || b[1] != 'c'.code.toByte() || b[2] != 'f'.code.toByte()) return null
+        val n = b[5].toInt() and 0xff
+        if (b.size < 6 + 3 * n || n < 2) return null
+        val board = Array(10) { CharArray(9) { ' ' } }
+        for (i in 0 until n) {
+            val code = b[6 + 3 * i].toInt() and 0xff
+            val x = b[7 + 3 * i].toInt() and 0xff
+            val y = b[8 + 3 * i].toInt() and 0xff
+            if (code > 13 || x > 8 || y > 9 || board[y][x] != ' ') return null
+            val ch = LETTERS[code % 7]
+            board[y][x] = if (code >= 7) ch.uppercaseChar() else ch
+        }
+        val rows = (9 downTo 0).joinToString("/") { y ->
+            val sb = StringBuilder(); var empty = 0
+            for (x in 0..8) {
+                val c = board[y][x]
+                if (c == ' ') empty++ else { if (empty > 0) sb.append(empty); empty = 0; sb.append(c) }
+            }
+            if (empty > 0) sb.append(empty)
+            sb.toString()
+        }
+        if (rows.count { it == 'K' } != 1 || rows.count { it == 'k' } != 1) return null
+        return "$rows ${if (redToMove) 'w' else 'b'} - - 0 1"
+    }
+}
+
+/** 递归读取目录中的 XQF / CBL / QP 棋谱。分类取相对目录的前两级。 */
 object BinaryCorpusReader {
     fun read(root: File, source: String, stats: ImportStats, filter: (File) -> Boolean = { true }, sink: (CorpusGame) -> Unit) {
         if (!root.exists()) return
         val files = root.walkTopDown().filter { it.isFile && filter(it) }.sortedBy { it.path }.toList()
         for (f in files) {
             val ext = f.extension.lowercase()
-            if (ext != "xqf" && ext != "cbl" && ext != "cbr") continue
+            if (ext != "xqf" && ext != "cbl" && ext != "cbr" && ext != "qp") continue
             val rel = f.relativeTo(root).path
             val category = rel.split(File.separatorChar).dropLast(1).joinToString("/")
             val bytes = try { f.readBytes() } catch (e: Exception) { stats.failedFiles++; continue }
+            if (ext == "qp") {
+                stats.games++
+                val fen = QpPosition.toFen(bytes)
+                val ok = fen != null && runCatching { Fen.parse(fen, strict = false) }.isSuccess
+                if (!ok) { stats.failedFiles++; continue }
+                stats.accepted++
+                sink(CorpusGame(source, category, f.nameWithoutExtension, "", "", "", "", "*", fen!!, emptyList(), null, f.path))
+                continue
+            }
             val trees: List<GameTree> = try {
                 when (ext) {
                     "xqf" -> listOf(Xqf.parse(bytes))
