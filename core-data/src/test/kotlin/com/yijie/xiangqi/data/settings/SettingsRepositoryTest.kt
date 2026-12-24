@@ -1,0 +1,143 @@
+package com.yijie.xiangqi.data.settings
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.Style
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+class SettingsRepositoryTest {
+    private val dir: File = Files.createTempDirectory("settings").toFile()
+    private val file = File(dir, "test.preferences_pb")
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private val cipher = AesGcmCipher { key }
+
+    private fun repo() = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope, produceFile = { file }), cipher)
+
+    @After fun tearDown() { scope.cancel(); dir.deleteRecursively() }
+
+    @Test fun defaults() = runBlocking<Unit> {
+        val s = repo().current()
+        assertEquals(BoardTheme.WALNUT, s.theme)
+        assertTrue(s.cloudEnabled)
+        assertFalse(s.byok.isConfigured)
+        assertEquals(Rank.L5, s.sparringRank)
+        assertEquals(Style.SOLID, s.sparringStyle)
+        assertEquals(3, s.engine.multiPv)
+        assertNull(s.engine.nnuePath)
+    }
+
+    @Test fun roundTripAllFields() = runBlocking<Unit> {
+        val r = repo()
+        r.update {
+            it.copy(
+                engine = EngineSettings(threads = 3, hashMb = 256, depth = 22, movetimeMs = 5_000, multiPv = 4, nnuePath = "/x/y.nnue"),
+                cloudEnabled = false, theme = BoardTheme.JADE_NIGHT, soundOn = false, soundVolume = 0.3f, haptics = false,
+                volumeKeyStepping = false, showCoordinates = false, animateMoves = false, sparringRank = Rank.L8,
+                sparringStyle = Style.TRAPPY, trainingRank = Rank.L7, dailyGoal = 55, mirrorRandom = true, reflexTimeLimitSec = 5,
+                onboarded = true,
+            )
+        }
+        val s = r.current()
+        assertEquals(EngineSettings(3, 256, 22, 5_000, 4, "/x/y.nnue"), s.engine)
+        assertEquals(3, s.engine.toEngineConfig().threads)
+        assertEquals("/x/y.nnue", s.engine.toEngineConfig().customNnue)
+        assertEquals(22, s.engine.searchLimit().depth)
+        assertFalse(s.cloudEnabled)
+        assertEquals(BoardTheme.JADE_NIGHT, s.theme)
+        assertEquals(0.3f, s.soundVolume, 1e-6f)
+        assertEquals(Rank.L8, s.sparringRank)
+        assertEquals(Style.TRAPPY, s.sparringStyle)
+        assertEquals(Rank.L7, s.trainingRank)
+        assertEquals(55, s.dailyGoal)
+        assertTrue(s.mirrorRandom)
+        assertEquals(5, s.reflexTimeLimitSec)
+        assertTrue(s.onboarded)
+        assertFalse(r.cloudEnabled.first())
+
+        // 越界值被夹紧
+        r.update { it.copy(engine = it.engine.copy(threads = 999, multiPv = 0), soundVolume = 3f, dailyGoal = 0) }
+        val c = r.current()
+        assertEquals(64, c.engine.threads)
+        assertEquals(1, c.engine.multiPv)
+        assertEquals(1f, c.soundVolume, 0f)
+        assertEquals(1, c.dailyGoal)
+    }
+
+    @Test fun apiKeyIsEncryptedAtRest() = runBlocking<Unit> {
+        val r = repo()
+        val secret = "sk-test-SECRET-1234567890"
+        r.setByok(ByokConfig("https://api.example.com", "gpt-x", secret))
+        assertTrue(r.hasStoredKey())
+        val b = r.byok.first()
+        assertEquals(secret, b.apiKey)
+        assertTrue(b.isConfigured)
+        assertFalse(b.toString().contains(secret))
+        val raw = file.readBytes().toString(Charsets.ISO_8859_1)
+        assertFalse("明文 Key 不应出现在存储中", raw.contains(secret))
+        assertTrue(raw.contains("api.example.com"))
+
+        // 修改其它字段不会重新加密（密文不变）
+        val before = file.readBytes().toString(Charsets.ISO_8859_1).substringAfter("byok_api_key_enc").take(40)
+        r.setTheme(BoardTheme.PAPER)
+        val after = file.readBytes().toString(Charsets.ISO_8859_1).substringAfter("byok_api_key_enc").take(40)
+        assertEquals(before, after)
+        assertEquals(secret, r.current().byok.apiKey)
+
+        r.clearByokKey()
+        assertFalse(r.hasStoredKey())
+        assertEquals("", r.current().byok.apiKey)
+        assertEquals("gpt-x", r.current().byok.model)
+    }
+
+    @Test fun undecryptableKeyReadsAsEmpty() = runBlocking<Unit> {
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        val r = SettingsRepository(store, cipher)
+        r.setByok(ByokConfig("https://a", "m", "k1"))
+        // 模拟 Keystore 密钥丢失（如重装恢复备份）：Key 读为空，其它设置不受影响
+        val other = AesGcmCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        val r2 = SettingsRepository(store, other)
+        assertEquals("", r2.current().byok.apiKey)
+        assertEquals("https://a", r2.current().byok.baseUrl)
+        assertEquals("k1", r.current().byok.apiKey)
+    }
+}
+
+class AesGcmCipherTest {
+    private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private val c = AesGcmCipher { key }
+
+    @Test fun roundTripAndRandomIv() {
+        val a = c.encrypt("你好 key")
+        val b = c.encrypt("你好 key")
+        assertNotEquals(a, b)
+        assertEquals("你好 key", c.decrypt(a))
+        assertEquals("你好 key", c.decrypt(b))
+    }
+
+    @Test fun tamperingIsDetected() {
+        val raw = java.util.Base64.getDecoder().decode(c.encrypt("secret"))
+        raw[raw.size - 1] = (raw[raw.size - 1].toInt() xor 1).toByte()
+        assertNull(c.decrypt(java.util.Base64.getEncoder().encodeToString(raw)))
+        assertNull(c.decrypt("not-base64!!"))
+        assertNull(c.decrypt(""))
+        val otherKey = AesGcmCipher { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey() }
+        assertNull(otherKey.decrypt(c.encrypt("x")))
+    }
+}
