@@ -192,6 +192,16 @@ object MasteryLogic {
     val HASH_STEPS = listOf(16, 32, 64, 128, 256, 512, 1024)
     val MOVETIME_STEPS = listOf(500L, 1_000L, 2_000L, 3_000L, 5_000L, 8_000L, 10_000L, 15_000L, 20_000L, 30_000L)
 
+    val GOAL_STEPS = listOf(5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 150, 200)
+    const val DEPTH_MIN = 8
+    const val DEPTH_MAX = 40
+    const val REFLEX_MIN = 3
+    const val REFLEX_MAX = 20
+
+    /** 500 → "0.5 秒"，3000 → "3 秒"。 */
+    fun formatSeconds(ms: Long): String =
+        if (ms % 1000 == 0L) "${ms / 1000} 秒" else String.format("%.1f 秒", ms / 1000.0)
+
     fun nearestIndex(steps: List<Long>, v: Long): Int = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - v) } ?: 0
     fun nearestIndexInt(steps: List<Int>, v: Int): Int = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - v) } ?: 0
 

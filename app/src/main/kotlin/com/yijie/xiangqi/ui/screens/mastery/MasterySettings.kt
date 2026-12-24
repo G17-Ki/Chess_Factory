@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -51,7 +50,6 @@ import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.data.cloud.CloudResult
 import com.yijie.xiangqi.data.coach.CoachRequest
 import com.yijie.xiangqi.data.coach.CoachSource
-import com.yijie.xiangqi.data.download.InstalledPack
 import com.yijie.xiangqi.data.download.PackType
 import com.yijie.xiangqi.data.settings.ByokConfig
 import com.yijie.xiangqi.data.settings.Settings
@@ -74,9 +72,7 @@ import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.YiJieTheme
 import com.yijie.xiangqi.ui.toAppTheme
 import com.yijie.xiangqi.ui.toBoardTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** 设置子页。 */
@@ -489,11 +485,3 @@ private fun TrainingCard(s: Settings) {
     }
 }
 
-@Suppress("unused")
-private fun InstalledPack.isNnue() = type == PackType.NNUE
-
-@Suppress("unused")
-private val MONO = FontFamily.Monospace
-
-@Suppress("unused")
-private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
