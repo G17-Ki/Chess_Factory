@@ -1,0 +1,14 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.cxx/
+**/.cxx/
+.kotlin/
+captures/
+*.apk
+!docs/**/*.apk
+tools/data_pipeline/work/
+tools/data_pipeline/cache/
