@@ -30,7 +30,7 @@ enum class PuzzleTheme(val label: String, val tags: Set<String>) {
     SACRIFICE("弃子抢攻", emptySet()),
     COORDINATION("车马炮协同", emptySet()),
     MATING("杀法", setOf("绝杀", "双车错", "铁门栓", "马后炮", "重炮", "天地炮", "卧槽马", "挂角马", "沉底炮", "闷宫")),
-    WEAKNESS("阵型弱点", setOf("破士", "破象", "士象残缺", "塞象眼", "空头炮", "蹩马腿")),
+    WEAKNESS("阵型弱点打击", setOf("破士", "破象", "士象残缺", "塞象眼", "空头炮", "蹩马腿")),
     TRANSITION("攻防转换", setOf("先手夺势", "避捉", "一子双捉", "牵制", "抽将")),
     MATERIAL("得子", setOf("吃子")),
 }
