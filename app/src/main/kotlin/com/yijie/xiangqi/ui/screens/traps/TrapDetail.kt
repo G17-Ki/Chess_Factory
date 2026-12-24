@@ -1,0 +1,272 @@
+package com.yijie.xiangqi.ui.screens.traps
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.audio.LocalGameFeedback
+import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.data.knowledge.TrapLines
+import com.yijie.xiangqi.data.knowledge.isClassic
+import com.yijie.xiangqi.data.knowledge.minedGames
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.ui.board.ArrowKind
+import com.yijie.xiangqi.ui.board.BoardArrow
+import com.yijie.xiangqi.ui.board.BoardBadge
+import com.yijie.xiangqi.ui.board.GameRecord
+import com.yijie.xiangqi.ui.board.MoveListStrip
+import com.yijie.xiangqi.ui.board.PlaybackControls
+import com.yijie.xiangqi.ui.board.AutoplayEffect
+import com.yijie.xiangqi.ui.board.PlaybackSpeed
+import com.yijie.xiangqi.ui.board.VolumeKeyStepper
+import com.yijie.xiangqi.ui.board.WdlBar
+import com.yijie.xiangqi.ui.board.XiangqiBoard
+import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.BoardWithSidebar
+import com.yijie.xiangqi.ui.components.InfoLine
+import com.yijie.xiangqi.ui.components.ScreenHeader
+import com.yijie.xiangqi.ui.components.SectionCard
+import com.yijie.xiangqi.ui.components.StatusPill
+import com.yijie.xiangqi.ui.components.ToolBar
+import com.yijie.xiangqi.ui.components.ToolButton
+import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+
+/** 当前半回合在飞刀线中的角色。 */
+internal fun stepKindAt(lines: TrapLines, safeTab: Boolean, index: Int): StepKind {
+    val b = lines.baitIndex
+    return when {
+        index < b -> if (index == b - 1) StepKind.LURE else StepKind.SETUP
+        safeTab -> if (index == b) StepKind.SAFE else StepKind.SAFE_PLAN
+        index == b -> StepKind.BAIT
+        index == b + 1 -> StepKind.REFUTATION
+        else -> StepKind.FOLLOWUP
+    }
+}
+
+/** 飞刀详情：主线 / 不上当预案 两个页签逐步回放 + 讲解 + 实战入口。 */
+@Composable
+internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = Modifier) {
+    val lines = vm.detailLines ?: return
+    val scheme = MaterialTheme.colorScheme
+    val crimson = cinnabar()
+    val feedback = LocalGameFeedback.current
+    val nav = LocalAppNavigator.current
+    val settings by vm.settings.collectAsState()
+    val safeTab = vm.detailSafeTab
+    val hasSafe = trap.safeMove != null && lines.safe.size > lines.baitIndex
+    val moves = if (safeTab) lines.safe else lines.main
+    val record = remember(lines, safeTab) { GameRecord.of(Fen.parse(lines.startFen, strict = false), moves) }
+    val ply = vm.detailPly.coerceIn(0, record.size)
+    val position = record.positionAt(ply)
+    val orientation = vm.detailRole.userSide(trap)
+    var live by rememberSaveable { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var speed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
+    val boardState = rememberBoardState()
+    val analysis = rememberLiveAnalysis(live, position)
+
+    fun goto(p: Int) {
+        val np = p.coerceIn(0, record.size)
+        if (np == ply + 1) record.lastMoveAt(np)?.let { feedback.move(record.positionAt(ply), it) }
+        vm.detailPly = np
+    }
+
+    AutoplayEffect(playing, speed, ply, record.size, onAdvance = { goto(ply + 1) }, onFinished = { playing = false })
+    VolumeKeyStepper(enabled = settings.volumeKeyStepping) { d -> goto(ply + d) }
+
+    val b = lines.baitIndex
+    val next: Move? = record.moves.getOrNull(ply)
+    val arrows: List<BoardArrow> = if (analysis != null) analysis.arrows() else buildList {
+        if (ply == b) {
+            // 关键局面：猩红为诱饵（贪吃即中计），翡翠金为正着
+            add(BoardArrow(trap.bait, ArrowKind.THREAT))
+            trap.safeMove?.takeIf { position.isLegal(it) }?.let { add(BoardArrow(it, ArrowKind.PRIMARY)) }
+        } else if (next != null) {
+            add(BoardArrow(next, if (ply > b) ArrowKind.PRIMARY else ArrowKind.SECONDARY))
+        }
+    }.filter { position.isLegal(it.move) }
+    val listBadges: Map<Int, MoveBadge> = buildMap {
+        if (safeTab) {
+            if (record.size > b) put(b + 1, MoveBadge.GOOD)
+        } else {
+            if (record.size > b) put(b + 1, MoveBadge.BLUNDER)
+            if (record.size > b + 1) put(b + 2, MoveBadge.STRIKE)
+        }
+    }
+    val lastMove = record.lastMoveAt(ply)
+    val boardBadges = listOfNotNull(lastMove?.let { m -> listBadges[ply]?.let { BoardBadge(m.to, it) } })
+
+    Column(modifier.fillMaxSize()) {
+        ScreenHeader(trap.name, "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}") {
+            StatusPill(starsText(trap.stars), color = crimson)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TrapChip("飞刀主线", !safeTab, { vm.detailSafeTab = false; vm.detailPly = b; playing = false }, accent = crimson)
+                TrapChip("不上当预案", safeTab, { vm.detailSafeTab = true; vm.detailPly = b; playing = false }, enabled = hasSafe, accent = scheme.tertiary)
+                Spacer(Modifier.weight(1f))
+                TrapChip("设伏视角", vm.detailRole == TrapRole.ACTIVE, { vm.detailRole = TrapRole.ACTIVE })
+                TrapChip("排雷视角", vm.detailRole == TrapRole.COUNTER, { vm.detailRole = TrapRole.COUNTER }, enabled = TrapRole.COUNTER.supports(trap))
+            }
+            Spacer(Modifier.height(4.dp))
+            BoardWithSidebar(sidebar = if (live) ({ m -> WdlBar(analysis?.redWdl, m, orientation) }) else null) { m ->
+                XiangqiBoard(
+                    position = position,
+                    modifier = m,
+                    orientation = orientation,
+                    lastMove = lastMove,
+                    arrows = arrows,
+                    badges = boardBadges,
+                    interactive = false,
+                    state = boardState,
+                    onSwipe = { d -> goto(ply + d) },
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            MoveListStrip(
+                labels = (1..record.size).map { record.label(it) },
+                currentPly = ply,
+                onSelectPly = { vm.detailPly = it; playing = false },
+                badges = listBadges,
+            )
+            PlaybackControls(
+                ply = ply,
+                maxPly = record.size,
+                onPlyChange = { vm.detailPly = it.coerceIn(0, record.size) },
+                playing = playing,
+                onPlayingChange = { playing = it },
+                speed = speed,
+                onSpeedChange = { speed = it },
+                showTimeline = false,
+            )
+            StepCaption(trap, lines, safeTab, record, ply)
+            if (analysis != null) {
+                InfoLine(analysis.summary() ?: "推演中…", accent = "实时", accentColor = scheme.tertiary)
+            } else if (live) {
+                InfoLine(engineStateText())
+            }
+            SectionCard("飞刀讲解") {
+                Text(trap.explanation, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp, color = scheme.onSurface)
+                Spacer(Modifier.height(10.dp))
+                val setupPos = record.positionAt(b)
+                InfoLine("诱饵（被设陷方贪吃）", accent = chinese(setupPos, trap.bait) ?: "—", accentColor = crimson)
+                InfoLine("稳妥应法", accent = chinese(setupPos, trap.safeMove) ?: "知识库未给出", accentColor = scheme.tertiary)
+                InfoLine("设伏局面评估（设陷方）", accent = cpText(trap.evalSetupCp))
+                InfoLine("贪吃后评估（设陷方）", accent = cpText(trap.evalAfterCp), accentColor = crimson)
+                InfoLine("局势骤降 · 杀伤评级", accent = "${trap.cpDrop} · ${trap.stars} 星", accentColor = crimson)
+            }
+            SectionCard("各段位遭遇率") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Rank.entries.forEach { r ->
+                        StatBlock(r.label, freqText(trap.frequency(r)), color = if (r == vm.rank) crimson else scheme.primary)
+                    }
+                }
+                if (trap.frequencies.all { it <= 0.0 }) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("名家谱陷阱不在实战对局库统计范围内，遭遇率以“—”表示。", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                }
+                if (lines.fromStart) {
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryAction("在开局树中定位", YiJieIcons.Openings, onClick = {
+                        nav.open(NavRequest.Opening(lines.startFen, record.moves.take(b).map { it.uci }))
+                    })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        // 底部操作栏
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ToolBar(Modifier.weight(1f).padding(horizontal = 0.dp)) {
+                ToolButton(YiJieIcons.Undo, "返回", onClick = { vm.back() })
+                ToolButton(YiJieIcons.Check, "复习", onClick = { vm.addToReview(trap) })
+                ToolButton(YiJieIcons.Spar, "开打", onClick = {
+                    val m = if (safeTab) lines.safe else lines.safe.take(b)
+                    nav.open(
+                        NavRequest.Spar(
+                            startFen = lines.startFen,
+                            moves = m.map { it.uci },
+                            title = "飞刀实战 · ${trap.name}",
+                            source = "飞刀 · ${trap.name}",
+                            referenceLine = (if (hasSafe) lines.safe else lines.main).map { it.uci },
+                            userSide = vm.detailRole.userSide(trap),
+                        ),
+                    )
+                })
+                ToolButton(YiJieIcons.Study, "打谱", onClick = {
+                    nav.open(NavRequest.Study(startFen = lines.startFen, moves = record.moves.map { it.uci }, title = "${trap.name}${if (safeTab) " · 不上当预案" else ""}", startPly = ply))
+                })
+                ToolButton(YiJieIcons.Hint, "分析", onClick = { live = !live }, selected = live)
+            }
+            PrimaryAction(
+                if (vm.detailRole == TrapRole.ACTIVE) "设伏" else "排雷",
+                YiJieIcons.Decisive,
+                onClick = { vm.drillSingle(trap, vm.detailRole) },
+                color = if (vm.detailRole == TrapRole.ACTIVE) crimson else scheme.tertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepCaption(trap: Trap, lines: TrapLines, safeTab: Boolean, record: GameRecord, ply: Int) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = cinnabar()
+    val b = lines.baitIndex
+    val victim = sideName(trap.trapper.opponent)
+    val trapper = sideName(trap.trapper)
+    val pos = record.positionAt(ply)
+    val (tag, text, color) = when {
+        ply == b -> Triple(
+            "关键局面",
+            if (safeTab) "$victim 看破诱饵，走 ${chinese(pos, trap.safeMove) ?: "正着"}；切忌 ${chinese(pos, trap.bait) ?: "贪吃"}"
+            else "$victim 若贪走 ${chinese(pos, trap.bait) ?: "诱着"} 即中圈套",
+            crimson,
+        )
+        ply == 0 -> Triple("起始", "共 ${record.size} 手 · 第 ${b} 手后进入关键局面（音量键 / 左右滑动逐步）", scheme.onSurfaceVariant)
+        else -> {
+            val k = stepKindAt(lines, safeTab, ply - 1)
+            val who = if (record.positionAt(ply - 1).sideToMove == trap.trapper) trapper else victim
+            val desc = when (k) {
+                StepKind.SETUP -> "布局"
+                StepKind.LURE -> "$trapper 摆出诱饵"
+                StepKind.BAIT -> "$victim 贪吃中计"
+                StepKind.REFUTATION -> "$trapper 痛击！局势骤降 ${trap.cpDrop}"
+                StepKind.FOLLOWUP -> "乘胜扩大优势"
+                StepKind.SAFE -> "$victim 不上当，稳妥应对"
+                StepKind.SAFE_PLAN -> "预案衔接：平稳过渡到中局"
+            }
+            Triple(k.label, "$who ${record.notation[ply - 1]} · $desc", if (k == StepKind.REFUTATION || k == StepKind.BAIT) crimson else scheme.onSurface)
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        StatusPill(tag, color = color)
+        Spacer(Modifier.padding(start = 8.dp))
+        Text(text, fontFamily = BrandKaiFamily, fontSize = 16.sp, color = color, fontWeight = FontWeight.Medium, maxLines = 2)
+    }
+}

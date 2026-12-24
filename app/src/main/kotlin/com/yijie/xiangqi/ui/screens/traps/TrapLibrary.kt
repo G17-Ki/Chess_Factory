@@ -1,0 +1,218 @@
+package com.yijie.xiangqi.ui.screens.traps
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.data.knowledge.minedGames
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.ui.components.ScreenHeader
+import com.yijie.xiangqi.ui.components.StatusPill
+import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+
+/** 飞刀库：双维度（主动飞刀 / 排雷反飞刀）× 开局体系 × 杀伤评级 × 段位遭遇率。 */
+@Composable
+internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val due = vm.dueCount()
+    val crimson = cinnabar()
+    Column(modifier.fillMaxSize()) {
+        ScreenHeader("飞刀实验室", "名家陷阱 · 实战挖掘 · 共 ${vm.total} 把") {
+            StatusPill(if (due > 0) "待复习 $due" else "复习已清", color = if (due > 0) crimson else scheme.tertiary)
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            item("role") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SegmentCard(
+                        TrapRole.ACTIVE.title, TrapRole.ACTIVE.tag,
+                        "你执设陷方：布下诱饵、贪吃即痛击；不上当则按预案衔接",
+                        vm.role == TrapRole.ACTIVE, crimson,
+                    ) { vm.updateRole(TrapRole.ACTIVE) }
+                    SegmentCard(
+                        TrapRole.COUNTER.title, TrapRole.COUNTER.tag,
+                        "你执被设陷方：看破诱饵，不吃并走出正着与后续",
+                        vm.role == TrapRole.COUNTER, scheme.tertiary,
+                    ) { vm.updateRole(TrapRole.COUNTER) }
+                }
+            }
+            item("filters") { Filters(vm) }
+            when {
+                vm.error != null -> item("err") { EmptyNote(vm.error!!) }
+                vm.loading && vm.classic.isEmpty() && vm.mined.isEmpty() -> item("loading") {
+                    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                vm.classic.isEmpty() && vm.mined.isEmpty() -> item("empty") { EmptyNote("当前筛选下没有飞刀，放宽星级或开局体系试试") }
+                else -> {
+                    if (vm.classic.isNotEmpty()) {
+                        item("h-classic") { SectionTitle("名家经典陷阱", "${vm.classic.size} 把") }
+                        items(vm.classic, key = { "c${it.id}" }) { t -> TrapCard(vm, t) }
+                    }
+                    if (vm.mined.isNotEmpty()) {
+                        item("h-mined") { SectionTitle("实战挖掘高杀伤", "${vm.mined.size} 把 · ${if (vm.sortByFrequency) "按${vm.rank.label}遭遇率" else "按杀伤"}") }
+                        items(vm.mined, key = { "m${it.id}" }) { t -> TrapCard(vm, t) }
+                    }
+                    item("tail") { Spacer(Modifier.height(12.dp)) }
+                }
+            }
+        }
+        // 底部操作栏：单手可达
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SecondaryAction(if (due > 0) "今日复习 $due" else "今日复习", YiJieIcons.Mastery, onClick = { vm.drillDue() }, modifier = Modifier.weight(1f))
+            PrimaryAction(
+                "${if (vm.role == TrapRole.ACTIVE) "设伏" else "排雷"}实战",
+                YiJieIcons.Decisive,
+                onClick = { vm.drillFiltered() },
+                modifier = Modifier.weight(1f),
+                enabled = vm.classic.isNotEmpty() || vm.mined.isNotEmpty(),
+                color = if (vm.role == TrapRole.ACTIVE) crimson else scheme.tertiary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Filters(vm: TrapLabViewModel) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { TrapChip("双方", vm.userSide == null, { vm.updateSide(null) }) }
+            item { TrapChip("我执红", vm.userSide == Side.RED, { vm.updateSide(Side.RED) }) }
+            item { TrapChip("我执黑", vm.userSide == Side.BLACK, { vm.updateSide(Side.BLACK) }) }
+            item { Spacer(Modifier.width(6.dp)) }
+            item { TrapChip("按遭遇率", vm.sortByFrequency, { vm.updateSort(true) }) }
+            item { TrapChip("按杀伤", !vm.sortByFrequency, { vm.updateSort(false) }) }
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { TrapChip("全部开局", vm.systemId == null, { vm.updateSystem(null) }) }
+            items(vm.systems, key = { it.id }) { s -> TrapChip(s.name, vm.systemId == s.id, { vm.updateSystem(s.id) }) }
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items((1..5).toList()) { n ->
+                TrapChip(if (n == 1) "杀伤不限" else "≥" + "★".repeat(n), vm.minStars == n, { vm.updateStars(n) }, accent = cinnabar())
+            }
+            item { Spacer(Modifier.width(6.dp)) }
+            items(Rank.entries.toList()) { r -> TrapChip(r.label, vm.rank == r, { vm.updateRank(r) }, accent = MaterialTheme.colorScheme.tertiary) }
+        }
+    }
+}
+
+@Composable
+private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = cinnabar()
+    val info = vm.cardInfo[t.id]
+    val now = System.currentTimeMillis()
+    val shape = RoundedCornerShape(18.dp)
+    val userSide = vm.role.userSide(t)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = 0.88f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .clickable { vm.openTrap(t) }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                t.name,
+                fontFamily = BrandKaiFamily,
+                fontSize = 17.sp,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(starsText(t.stars), color = crimson, fontSize = 13.sp, letterSpacing = 0.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SideDot(userSide)
+            Spacer(Modifier.width(5.dp))
+            val games = t.minedGames
+            Text(
+                listOfNotNull(
+                    vm.systemName(t.systemId),
+                    "你执${if (userSide == Side.RED) "红" else "黑"}",
+                    "骤降 ${t.cpDrop}",
+                    "${vm.rank.label}遭遇 ${freqText(t.frequency(vm.rank))}",
+                    games?.let { "$it 局" },
+                ).joinToString(" · "),
+                fontSize = 12.sp,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                t.explanation,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            val (label, color) = when {
+                info == null || info.cards.isEmpty() -> "未入复习" to scheme.outline
+                info.dueNow(now) -> "待复习" to crimson
+                else -> "已练 ${info.reps} 次" to scheme.tertiary
+            }
+            Text(label, fontSize = 11.sp, color = color, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+internal fun SideDot(side: Side) {
+    val color = if (side == Side.RED) cinnabar() else MaterialTheme.colorScheme.onSurface
+    Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(50)).background(color))
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 14.sp,
+        modifier = Modifier.fillMaxWidth().padding(28.dp),
+    )
+}
