@@ -113,6 +113,28 @@ class MasteryRepository(
 
     fun observeExams(): Flow<List<ExamEntity>> = exams.observeAll()
 
+    /** 进行中的考试（未结束）。 */
+    suspend fun activeExam(): ExamEntity? = exams.active()
+
+    /**
+     * 放弃考试：尚未下完的局按负局（0 分）计入并立即结束考试。
+     * 已下局数仍按 [RankModel.examPassed] 判定（理论上补 0 后仍可能达标，例如前几局已拿满分）。
+     */
+    suspend fun forfeitExam(examId: Long): ExamEntity? {
+        val e = exams.get(examId) ?: return null
+        if (e.finishedAt != null) return e
+        val target = Rank.entries.first { it.name == e.targetRank }
+        val need = RankModel.requirementFor(target)?.examGames ?: 5
+        val results = e.resultList + List((need - e.resultList.size).coerceAtLeast(0)) { 0.0 }
+        val updated = e.copy(
+            results = results.joinToString(",") { if (it == 0.5) "0.5" else it.toInt().toString() },
+            finishedAt = clock.now(),
+            passed = RankModel.examPassed(target, results),
+        )
+        exams.update(updated)
+        return updated
+    }
+
     companion object {
         /** 解析考试报名时保存的雷达 JSON。 */
         fun parseRadar(json: String): Map<Dimension, Double> = runCatching {
