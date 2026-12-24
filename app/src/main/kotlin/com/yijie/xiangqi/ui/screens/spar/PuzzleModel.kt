@@ -108,8 +108,8 @@ class PuzzleModel {
 
     // ------------------------------------------------------------ 题池
 
-    fun setKind(k: PuzzleKindFilter) { kind = k; theme = null }
-    fun setThemeFilter(t: PuzzleTheme?) { theme = t }
+    fun chooseKind(k: PuzzleKindFilter) { kind = k; theme = null }
+    fun chooseTheme(t: PuzzleTheme?) { theme = t }
 
     private suspend fun ensurePool(kb: KnowledgeBase) {
         if (poolKind == kind && pool.isNotEmpty()) return

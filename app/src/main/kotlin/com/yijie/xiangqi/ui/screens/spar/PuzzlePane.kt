@@ -83,11 +83,11 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
     Column(modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (showFilters || p == null) {
-                ChoiceChips(PuzzleKindFilter.entries, pm.kind, { it.label }, { pm.setKind(it); newPuzzle() })
+                ChoiceChips(PuzzleKindFilter.entries, pm.kind, { it.label }, { pm.chooseKind(it); newPuzzle() })
                 Spacer(Modifier.height(4.dp))
                 val themes: List<PuzzleTheme?> = listOf(null) + PuzzleTheme.entries.filter { (pm.themeCounts[it] ?: 0) > 0 || pm.themeCounts.isEmpty() }
                 ChoiceChips(themes, pm.theme, { t -> t?.let { "${it.label} ${pm.themeCounts[it] ?: ""}".trim() } ?: "全部专题 ${pm.poolSize.takeIf { n -> n > 0 } ?: ""}".trim() }, {
-                    pm.setThemeFilter(it); newPuzzle()
+                    pm.chooseTheme(it); newPuzzle()
                 })
                 Spacer(Modifier.height(4.dp))
             }
