@@ -6,10 +6,7 @@
   ],
   "status": "complete",
   "source": {
-    "transcript": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/文字提取/23、推荐一招进攻反宫马_原文.md",
-    "video": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/1.布局一点通/23、推荐一招进攻反宫马.mp4",
-    "video_format": "MPEG-TS / H.264 / AAC（文件扩展名为 .mp4）",
-    "video_review": "全课按转录逐段抽帧核对；重点复核03:04–06:46换炮与盘头马、07:45–09:15车1平3、09:48–14:27两种防守及回退点",
+    "collection": "黄丹青《布局一点通》",
     "engine_evaluation": "未运行 Pikafish，无引擎评分"
   },
   "variations": [
@@ -1286,6 +1283,5 @@
       },
       "complete": true
     }
-  ],
-  "pending_demonstrations": []
+  ]
 }

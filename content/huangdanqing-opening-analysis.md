@@ -10,11 +10,7 @@ analysis_basis: 课程内容整理，未做引擎评分
 
 # 黄丹青《布局一点通》开局分支与棋理（有分析版）
 
-配套文档：[无分析版](./huangdanqing-opening-tree.md)
-逐步着法缺口：[补充记录](./huangdanqing-move-completion-log.md)
-正式逐着数据：[课程索引](./huangdanqing-moves/index.json)
-完整课程招法手册：[15门开局招法](./huangdanqing-repertoire-complete-15.md)
-逐着数据：[课程索引](./huangdanqing-moves/index.json)
+结构化逐着数据：[完整课程索引](./huangdanqing-moves/index.json)
 
 ## 1. 文档约定
 

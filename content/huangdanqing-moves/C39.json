@@ -6,9 +6,7 @@
   ],
   "status": "complete",
   "source": {
-    "transcript": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/文字提取/39、仙人指路对卒底炮演变历程（一）_原文.md",
-    "video": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/1.布局一点通/39、仙人指路对卒底炮演变历程（一）.mp4",
-    "video_review": "全课按转录逐段抽帧核对；05:20—05:54确认窝心马弃子交换，09:44—10:31确认打相、换炮、吃车与炮打中卒，10:31—12:10确认跳边马、灯泡退炮及吃卒分支，13:50—14:46确认炮三退一与车八平六备选。",
+    "collection": "黄丹青《布局一点通》",
     "engine_evaluation": "未运行 Pikafish，无引擎评分；source_explanation 中的优劣判断仅归属老师原讲。"
   },
   "variations": [
@@ -935,6 +933,5 @@
       },
       "complete": true
     }
-  ],
-  "pending_demonstrations": []
+  ]
 }

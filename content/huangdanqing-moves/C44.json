@@ -6,10 +6,7 @@
   ],
   "status": "complete",
   "source": {
-    "transcript": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/文字提取/44、飞相对过宫炮阵地战理论_原文.md",
-    "video": "/mnt/c/Users/260010122/Desktop/Gaoyq工作/象棋课程/1.布局一点通/44、飞相对过宫炮阵地战理论.mp4",
-    "video_format": "MPEG-TS / H.264 / AAC（文件扩展名为 .mp4）",
-    "video_review": "全课按转录逐段抽帧核对；屏风马封车与不封车、炮二平三后的飞象和挺3卒、连续冲七兵与吃车蹬炮、反宫马次序和拐角马均已逐着确认。",
+    "collection": "黄丹青《布局一点通》",
     "engine_evaluation": "未运行 Pikafish，无引擎评分；source_explanation 中的局面判断仅归属老师原讲。"
   },
   "variations": [
@@ -774,6 +771,5 @@
       },
       "complete": true
     }
-  ],
-  "pending_demonstrations": []
+  ]
 }

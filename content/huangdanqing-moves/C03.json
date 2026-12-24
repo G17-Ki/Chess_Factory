@@ -12,10 +12,7 @@
   ],
   "status": "complete",
   "source": {
-    "transcript": "/mnt/c/Users/260010122/Desktop/象棋课程/文字提取/03、布局的四大体系_原文.md",
-    "video": "/mnt/c/Users/260010122/Desktop/象棋课程/1.布局一点通/03、布局的四大体系.mp4",
-    "video_format": "MPEG-TS / H.264 / AAC（文件扩展名为 .mp4）",
-    "video_review": "已核对00:52、01:10、01:20、01:30、01:35、02:46、03:42、05:33、07:00、07:55、10:19、10:50、11:30、11:50、12:10前后棋盘；本课只收录总论中实际演示的基本形和转换。",
+    "collection": "黄丹青《布局一点通》",
     "engine_evaluation": "未运行 Pikafish，无引擎评分"
   },
   "variations": [
@@ -695,6 +692,5 @@
       },
       "complete": true
     }
-  ],
-  "pending_demonstrations": []
+  ]
 }

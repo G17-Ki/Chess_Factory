@@ -1,24 +1,16 @@
-# 象棋棋谱资料库
+# 弈阶（Xiangqi Mastery）
 
-本工作区仅保存中国象棋棋谱、开局数据和课程整理文档，不包含桌面应用、规则引擎、构建脚本或产品工程文件。
+面向《天天象棋》**业3~业5 → 业9** 进阶需求的中国象棋 Android 原生训练应用仓库。
 
-## 主要内容
+## 核心入口
 
-- `content/openings.json`：开局体系数据。
-- `content/mainline-wxf.json`、`content/zhongpao-*.json`：中炮及主线棋谱数据。
-- `content/zhongpao-棋谱.md`、`content/zhongpao-棋谱.html`：中炮棋谱。
-- `content/huangdanqing-opening-tree.md`：黄丹青课程开局分支树（无分析版）。
-- `content/huangdanqing-opening-analysis.md`：黄丹青课程开局分支与棋理（有分析版）。
-- `content/huangdanqing-repertoire-complete-15.md`：15 门完整课程的逐着文字手册。
-- `content/huangdanqing-repertoire.html`：可离线打开的交互棋谱，支持分支树、父子变化跳转、脱谱练习和快捷键。
-- `content/huangdanqing-move-completion-log.md`：逐步着法补充记录。
+- [PROMPT.md](./PROMPT.md)：面向 Codex（GPT6.3 Astra Ultra）的完整端到端产品架构与工程构建 Prompt。
 
-## 黄丹青课程进度
+## 预清洗种子语料（`content/`，只读参考）
 
-[课程索引](content/huangdanqing-moves/index.json)覆盖 48 个课程条目；`content/huangdanqing-moves/` 保存逐课源数据、正式 JSON 与校验记录。原课程视频和转录未纳入仓库。
+仓库已清理旧版静态 HTML 展示页、未完成半成品与本地路径元数据，仅保留以下高价值结构化冷启动语料（均尚未经过 Pikafish 评分，入库前由数据管线统一验算）：
 
-- 已启动 30 门：402 条变化、1769 个半回合。
-- 完整 15 门：C03–C07、C15、C16、C23、C24、C39–C44，共 228 条变化、1001 个半回合。
-- 部分完成 15 门：C08–C14、C25–C27、C30–C34，共 174 条变化、768 个半回合；精确缺口保留在各课 `pending_demonstrations` 中。
-
-各课校验记录为实际运行结果，覆盖 UCCI 合法性、中文记谱和 FEN 连续性。独立人工复核状态以各文件为准；未运行 Pikafish，不提供引擎评分。
+- `content/openings.json`：基于 141,556 盘大师对局的 7 大开局体系 24 半回合频率树（含 ECCO 命名与实战占比）。
+- `content/zhongpao-deep.json`、`content/zhongpao-sections.json`、`content/mainline-wxf.json`：中炮深度分支树、40 半回合主线分段与 WXF 主线统计。
+- `content/huangdanqing-opening-analysis.md`：布局分支与人类棋理分析参考。
+- `content/huangdanqing-moves/`：15 门完整课程的结构化逐着数据（`index.json` + 15 个 `Cxx.json`，共 228 条变化、1001 着，已通过 UCCI/中文记谱/FEN 连续性校验）。
