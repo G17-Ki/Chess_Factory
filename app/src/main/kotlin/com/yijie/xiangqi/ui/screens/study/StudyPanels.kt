@@ -1,0 +1,461 @@
+package com.yijie.xiangqi.ui.screens.study
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Notation
+import com.yijie.xiangqi.core.Position
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.coach.CoachSource
+import com.yijie.xiangqi.engine.PvInfo
+import com.yijie.xiangqi.training.analysis.GameReport
+import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.analysis.SideStats
+import com.yijie.xiangqi.ui.board.BadgeStyle
+import com.yijie.xiangqi.ui.board.EvalGraph
+import com.yijie.xiangqi.ui.components.SectionCard
+import com.yijie.xiangqi.ui.components.StatusPill
+import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** 红方视角 cp → “红优 1.35” 之类的简短文本。 */
+internal fun evalText(redCp: Int?): String = when {
+    redCp == null -> "—"
+    abs(redCp) >= 1900 -> if (redCp > 0) "红方胜势" else "黑方胜势"
+    abs(redCp) < 20 -> "均势"
+    redCp > 0 -> "红优 %.2f".format(redCp / 100.0)
+    else -> "黑优 %.2f".format(-redCp / 100.0)
+}
+
+/** 走子方视角 cp → “+35 分”。 */
+internal fun cpText(cp: Int?): String = when {
+    cp == null -> "—"
+    cp >= 1900 -> "杀棋"
+    cp <= -1900 -> "被杀"
+    cp > 0 -> "+$cp 分"
+    else -> "$cp 分"
+}
+
+/** 一条 PV 转中文（遇非法着法截断）。 */
+internal fun pvChinese(pos: Position, pv: List<String>, max: Int = 6): String {
+    val p = pos.copy()
+    val out = ArrayList<String>()
+    for (s in pv.take(max)) {
+        val m = Move.parseOrNull(s) ?: break
+        if (!p.isLegal(m)) break
+        out += Notation.toChinese(p, m)
+        p.makeMove(m)
+    }
+    return out.joinToString(" ")
+}
+
+@Composable
+internal fun BadgeChip(badge: MoveBadge, modifier: Modifier = Modifier, count: Int? = null) {
+    val c = BadgeStyle.color(badge)
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.15f)).border(1.dp, c.copy(alpha = 0.6f), RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(badge.symbol, color = c, fontWeight = FontWeight.Black, fontSize = 13.sp)
+        Spacer(Modifier.width(3.dp))
+        Text(badge.label + (count?.let { " $it" } ?: ""), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// ---------------------------------------------------------------------- 当前着法
+
+@Composable
+internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrowsOn: Boolean, onToggleArrows: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val r = vm.record
+    val ply = vm.ply
+    val g = vm.game
+    val report = vm.report
+    val pa = report?.plies?.getOrNull(ply - 1)
+    val ev = vm.evalCurve()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+            .background(scheme.surfaceContainer.copy(alpha = 0.9f)).border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (ply == 0) "开局局面" else r.label(ply),
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+            )
+            pa?.let { BadgeChip(it.badge); Spacer(Modifier.width(6.dp)) }
+            Text(evalText(ev.getOrNull(ply)), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+        }
+        if (pa != null) {
+            val before = r.positionAt(ply - 1)
+            val best = pa.bestMove?.takeIf { it != pa.move && before.isLegal(it) }
+            Text(
+                buildString {
+                    append("准确率 ${pa.accuracy.roundToInt()}%")
+                    if (pa.cpLoss > 0) append(" · 损失 ${pa.cpLoss} 分")
+                    if (pa.winDrop >= 0.02) append(" · 胜率 −${(pa.winDrop * 100).roundToInt()}%")
+                    if (best != null) append(" · 引擎推荐 ${Notation.toChinese(before, best)}")
+                },
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
+        }
+        g?.comments?.get(ply)?.let { c ->
+            Spacer(Modifier.height(6.dp))
+            Text("棋谱注释：$c", style = MaterialTheme.typography.bodyMedium)
+        }
+        val expl = remember(r, ply, report) { vm.explanationAt(ply) }
+        if (expl != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(expl.headline, style = MaterialTheme.typography.titleSmall, color = LocalBoardPalette.current.redInk)
+            if (expl.text.isNotBlank() && expl.text != expl.headline) {
+                Text(expl.text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+            }
+            if (expl.motifs.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    expl.motifs.take(4).forEach { StatusPill(it.motif.label, color = scheme.tertiary) }
+                }
+            }
+        } else if (ply == 0) {
+            Text(
+                "左右滑动棋盘、按音量键或拖动底部时间轴翻步；在任意一步落子即可开辟变着研究。",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
+        }
+        // 引擎多 PV
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("引擎多变", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            FilterChip(selected = arrowsOn, onClick = onToggleArrows, label = { Text(if (arrowsOn) "箭头 开" else "箭头 关") })
+        }
+        val pos = r.positionAt(ply)
+        val lines = liveLines.ifEmpty { vm.cachedLines(pos) }.sortedBy { it.multipv }
+        if (!arrowsOn) {
+            Text("已关闭实时分析。", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        } else if (lines.isEmpty()) {
+            Text(
+                if (vm.analysisRunning) "复盘进行中，完成后显示本步多变。" else if (pos.legalMoves().isEmpty()) "对局已结束。" else "引擎思考中…",
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
+        } else {
+            lines.take(3).forEachIndexed { i, l ->
+                val color = if (i == 0) Color(0xFF12A37A) else Color(0xFF3D6FE0)
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
+                    Spacer(Modifier.width(6.dp))
+                    val stmCp = l.score.toCp()
+                    val red = if (pos.sideToMove == Side.RED) stmCp else -stmCp
+                    Text(
+                        pvChinese(pos, l.pv),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+                    )
+                    Text(
+                        (if (l.score.isMate) "杀 ${l.score.mate}" else evalText(clampCp(red))) + " · d${l.depth}",
+                        style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- 复盘报告
+
+@Composable
+internal fun ReportPanel(vm: StudyViewModel, onSelectPly: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val report = vm.report
+    val g = vm.game
+    val evals = vm.evalCurve()
+    val turning = vm.turningPoints()
+    SectionCard("专业复盘报告") {
+        EvalGraph(
+            evals = evals,
+            currentPly = vm.ply,
+            modifier = Modifier.height(84.dp),
+            turningPoints = turning,
+            onSelectPly = onSelectPly,
+        )
+        Text(
+            when {
+                report != null -> "点击曲线任意处跳转；金色菱形为胜负手。"
+                vm.analysisRunning -> "曲线随分析逐步绘制，可随时离开，回来后继续。"
+                g?.presetEvals != null && !vm.branched -> "曲线为名局库预计算评估；一键复盘可得逐步徽章、准确率与段位表现。"
+                else -> "尚未复盘。"
+            },
+            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+        )
+        if (turning.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                turning.forEach { t ->
+                    val badge = report?.plies?.getOrNull(t - 1)?.badge
+                    AssistChip(
+                        onClick = { onSelectPly(t) },
+                        label = { Text("胜负手 · ${vm.record.label(t)}" + (badge?.let { " ${it.symbol}" } ?: "")) },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when {
+            vm.analysisRunning -> {
+                val total = vm.analysisTotal.coerceAtLeast(1)
+                LinearProgressIndicator(progress = { vm.analysisDone / total.toFloat() }, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pikafish 复盘中 ${vm.analysisDone}/$total", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.toggleAnalysis() }) { Text("取消") }
+                }
+            }
+            report == null -> {
+                vm.analysisError?.let { Text("复盘失败：$it", color = scheme.error, style = MaterialTheme.typography.bodySmall) }
+                Button(onClick = { vm.toggleAnalysis() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = vm.record.size > 0) {
+                    Icon(StudyIcons.Analyze, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp))
+                    Text("一键全盘复盘（后台运行）")
+                }
+            }
+            else -> ReportSummary(report, g)
+        }
+    }
+}
+
+@Composable
+private fun ReportSummary(r: GameReport, g: StudyGame?) {
+    val redName = g?.subtitle?.substringBefore(" 对 ", "")?.takeIf { it.isNotBlank() && it.length <= 12 } ?: "红方"
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SideCard("红方", redName.takeIf { it != "红方" }, r.red, LocalBoardPalette.current.redInk, Modifier.weight(1f), g?.userSide == Side.RED)
+        SideCard("黑方", null, r.black, Color(0xFF2B2622), Modifier.weight(1f), g?.userSide == Side.BLACK)
+    }
+}
+
+@Composable
+private fun SideCard(side: String, name: String?, s: SideStats, ink: Color, modifier: Modifier, isUser: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.06f)).border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(10.dp),
+    ) {
+        Text(side + (if (isUser) "（我）" else "") + (name?.let { " · $it" } ?: ""), color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text("${s.accuracy.roundToInt()}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("准确率 · 平均损失 ${s.acpl} 分", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text("本局表现：${s.performance.label}", style = MaterialTheme.typography.titleSmall, color = ink)
+        Spacer(Modifier.height(6.dp))
+        val counts = MoveBadge.entries.mapNotNull { b -> s.counts[b]?.takeIf { it > 0 }?.let { b to it } }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            counts.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { (b, n) -> BadgeChip(b, count = n) } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- AI 教练
+
+@Composable
+internal fun CoachPanel(vm: StudyViewModel) {
+    val scheme = MaterialTheme.colorScheme
+    var q by rememberSaveable { mutableStateOf("") }
+    SectionCard("AI 教练") {
+        Text(
+            "教练长评结合本步引擎多变、本地棋理母题与整盘复盘摘要；配置了自带密钥（BYOK）则调用远程大模型，离线或未配置时自动使用本地讲解。",
+            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(onClick = { vm.askCoach(null) }, enabled = !vm.coachBusy) { Text(if (vm.ply > 0) "教练长评本步" else "教练长评") }
+            Spacer(Modifier.width(10.dp))
+            if (vm.coachBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+        vm.coachThread.forEach { (label, reply) ->
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 2)
+                StatusPill(if (reply.source == CoachSource.REMOTE) "远程教练 · BYOK" else "本地讲解", color = if (reply.source == CoachSource.REMOTE) scheme.primary else scheme.tertiary)
+            }
+            reply.error?.let { Text("远程不可用（$it），已切换本地讲解", style = MaterialTheme.typography.labelSmall, color = scheme.error) }
+            Text(reply.text, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = q, onValueChange = { q = it }, modifier = Modifier.weight(1f), singleLine = true,
+                placeholder = { Text("追问：这步为什么不走…？") },
+            )
+            Spacer(Modifier.width(6.dp))
+            TextButton(onClick = { vm.askCoach(q); q = "" }, enabled = q.isNotBlank() && !vm.coachBusy) { Text("发送") }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- 猜招
+
+@Composable
+internal fun GuessPanel(vm: StudyViewModel) {
+    val scheme = MaterialTheme.colorScheme
+    val t = vm.tally
+    val r = vm.record
+    SectionCard("猜招打谱 · ${vm.guessSides.label}") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ScoreCell("吻合度", "${t.matchRate}%", Modifier.weight(1f))
+            ScoreCell("命中大师", "${t.hits}/${t.attempts}", Modifier.weight(1f))
+            ScoreCell("同引擎", "${t.engineHits}", Modifier.weight(1f))
+            ScoreCell("平均损失", t.avgLoss?.let { "$it" } ?: "—", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        when (val ph = vm.guessPhase) {
+            is GuessPhase.Waiting -> when {
+                vm.ply >= r.size -> {
+                    Text("整局猜招完成！共猜 ${t.attempts} 手，命中大师 ${t.hits} 手，大师思路吻合度 ${t.matchRate}%。", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        OutlinedButton(onClick = { vm.goTo(0); vm.startGuess(vm.guessSides) }) { Text("从头再猜") }
+                        TextButton(onClick = { vm.exitGuess() }) { Text("退出猜招") }
+                    }
+                }
+                vm.isGuessTurn() -> Text(
+                    "轮到${if (r.positionAt(vm.ply).sideToMove == Side.RED) "红" else "黑"}方（第 ${vm.ply + 1} 步）：大师的下一着已隐藏，请在棋盘上走出你的选择。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                else -> Text("对方应着中…", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
+            is GuessPhase.Evaluating -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("引擎比对“你 vs 大师 vs 引擎一选”…", style = MaterialTheme.typography.bodyMedium)
+            }
+            is GuessPhase.Result -> GuessResult(ph.outcome)
+        }
+    }
+}
+
+@Composable
+private fun ScoreCell(label: String, value: String, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant.copy(alpha = 0.6f)).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+@Composable
+private fun GuessResult(o: GuessOutcome) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalBoardPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            if (!o.revealed) CompareRow("你的选招", o.userChinese, cpText(o.userCp), Color(0xFFE0485A), o.matchedMaster || o.matchedEngine)
+            CompareRow("大师选招", o.masterChinese, cpText(o.masterCp), Color(0xFF12A37A), false)
+            if (o.engineChinese != null) CompareRow("引擎一选", o.engineChinese, cpText(o.bestCp), Color(0xFF3D6FE0), false)
+        }
+        if (!o.revealed) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 8.dp)) {
+                Text("${o.similarity}%", fontSize = 28.sp, fontWeight = FontWeight.Black, color = if (o.similarity >= 80) Color(0xFF3C9A4E) else palette.redInk)
+                Text("吻合度", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+            }
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(o.comment, style = MaterialTheme.typography.bodyMedium)
+    Text("棋盘箭头：绿 = 大师 · 蓝 = 引擎 · 红 = 你", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+}
+
+@Composable
+private fun CompareRow(label: String, move: String, score: String, color: Color, tick: Boolean) {
+    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(color))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(64.dp))
+        Text(move + if (tick) " ✓" else "", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(score, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 猜招模式下的底部操作条（替代播放控制）。 */
+@Composable
+internal fun GuessControls(vm: StudyViewModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedButton(onClick = { vm.exitGuess() }, modifier = Modifier.heightIn(min = 52.dp)) { Text("退出") }
+        when (vm.guessPhase) {
+            is GuessPhase.Result -> Button(onClick = { vm.continueGuess() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(YiJieIcons.Next, null); Spacer(Modifier.width(6.dp)); Text("走出大师着法，继续")
+            }
+            is GuessPhase.Evaluating -> Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("比对中…") }
+            GuessPhase.Waiting -> FilledTonalButton(
+                onClick = { vm.revealGuess() }, enabled = vm.isGuessTurn(),
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+            ) { Text("想不出？揭晓大师着法", textAlign = TextAlign.Center) }
+        }
+    }
+}
+
+/** 选择猜哪一方。 */
+@Composable
+internal fun GuessSidePicker(onPick: (GuessSides) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("猜招打谱") },
+        text = {
+            Column {
+                Text("隐藏大师的下一着，由你来走；引擎实时比对“你 vs 大师 vs 引擎一选”，给出吻合度与分差点评。", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                GuessSides.entries.forEach { s ->
+                    Text(
+                        s.label,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(s) }.padding(vertical = 12.dp, horizontal = 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
