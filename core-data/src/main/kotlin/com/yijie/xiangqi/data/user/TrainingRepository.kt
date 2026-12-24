@@ -1,0 +1,287 @@
+package com.yijie.xiangqi.data.user
+
+import androidx.room.withTransaction
+import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Notation
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.knowledge.BookLine
+import com.yijie.xiangqi.data.knowledge.Endgame
+import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.data.knowledge.Puzzle
+import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.analysis.GameReport
+import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.fsrs.CardKind
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import java.time.ZoneId
+
+/** 事务执行器：生产环境为 Room 事务，测试中可直接执行。 */
+interface Transactor {
+    suspend fun <R> run(block: suspend () -> R): R
+
+    companion object {
+        fun of(db: UserDatabase): Transactor = object : Transactor {
+            override suspend fun <R> run(block: suspend () -> R): R = db.withTransaction { block() }
+        }
+
+        val DIRECT: Transactor = object : Transactor {
+            override suspend fun <R> run(block: suspend () -> R): R = block()
+        }
+    }
+}
+
+/** 本地时区“日”换算（热力图按本地日期归档）。 */
+class DayClock(private val zone: ZoneId = ZoneId.systemDefault(), private val nowMs: () -> Long = System::currentTimeMillis) {
+    fun now(): Long = nowMs()
+    fun epochDay(ms: Long = nowMs()): Long = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+}
+
+/**
+ * 训练数据仓库：从知识库条目建卡、组装复习队列、记录作答（FSRS + 优先级），
+ * 并维护每日统计与错题本。所有方法为 suspend；Room DAO 自身在 IO 线程执行。
+ */
+class TrainingRepository(
+    private val cards: CardDao,
+    private val logs: ReviewLogDao,
+    private val repertoire: RepertoireDao,
+    private val games: UserGameDao,
+    private val mistakes: MistakeDao,
+    private val daily: DailyStatDao,
+    private val tx: Transactor,
+    private val knowledge: suspend () -> KnowledgeBase,
+    private val scheduler: ReviewScheduler = ReviewScheduler(),
+    private val clock: DayClock = DayClock(),
+) {
+    constructor(db: UserDatabase, knowledge: suspend () -> KnowledgeBase, clock: DayClock = DayClock()) : this(
+        db.cards(), db.reviewLogs(), db.repertoire(), db.games(), db.mistakes(), db.dailyStats(), Transactor.of(db), knowledge,
+        ReviewScheduler(), clock,
+    )
+
+    private suspend fun factory(rank: Rank) = CardFactory(rank, knowledge().graph)
+
+    // ------------------------------------------------------------ 建卡
+
+    /** 启用业 r 推荐套餐：写入开局库并为用户一方每步建卡。返回新增卡片数。 */
+    suspend fun enablePreset(rank: Rank, side: Side, withMirror: Boolean = false): Int {
+        val lines = knowledge().presetLines(rank, side)
+        var n = 0
+        for (l in lines) n += addLine(l, side, rank, withMirror)
+        return n
+    }
+
+    /** 把知识库开局线加入开局库并建卡（已存在则跳过）。 */
+    suspend fun addLine(line: BookLine, side: Side = line.userSide, rank: Rank, withMirror: Boolean = false): Int {
+        val now = clock.now()
+        val f = factory(rank)
+        val newCards = f.fromLine(line, side, false, now) + if (withMirror) f.fromLine(line, side, true, now) else emptyList()
+        return tx.run {
+            repertoire.insert(
+                RepertoireEntity(
+                    name = line.name, side = sideValue(side), startFen = line.startFen, moves = line.moves.joinToString(" ") { it.uci },
+                    chinese = line.chinese.joinToString(" "), systemId = line.systemId, preset = line.preset?.dbValue,
+                    source = "knowledge", sourceRef = "line:${line.id}:${sideValue(side)}", createdAt = now, updatedAt = now,
+                ),
+            )
+            cards.insertAll(newCards).count { it > 0 }
+        }
+    }
+
+    /** 用户自建 / 导入的开局线建卡（卡片来源 repertoire）。 */
+    suspend fun addRepertoireLine(line: RepertoireEntity, rank: Rank, withMirror: Boolean = false): Pair<Long, Int> {
+        val now = clock.now()
+        val moves = line.moves.split(' ').filter { it.isNotEmpty() }.map { Move.parse(it) }
+        val side = sideOf(line.side) ?: Side.RED
+        val chinese = line.chinese.ifBlank { Notation.lineToChinese(Fen.parse(line.startFen, strict = false), moves).joinToString(" ") }
+        return tx.run {
+            val existing = repertoire.bySourceRef(line.source, line.sourceRef)
+            val id = existing?.id ?: repertoire.insert(line.copy(chinese = chinese, createdAt = now, updatedAt = now))
+            val f = factory(rank)
+            val cs = f.fromMoves(line.name, line.startFen, moves, side, false, now, CardSources.REPERTOIRE, id) +
+                if (withMirror) f.fromMoves(line.name, line.startFen, moves, side, true, now, CardSources.REPERTOIRE, id) else emptyList()
+            id to cards.insertAll(cs).count { it > 0 }
+        }
+    }
+
+    /** 剪枝 / 恢复开局库中的一条线（同时暂停 / 恢复其卡片）。 */
+    suspend fun setPruned(lineId: Long, pruned: Boolean) = tx.run {
+        val l = repertoire.get(lineId) ?: return@run
+        repertoire.update(l.copy(pruned = pruned, updatedAt = clock.now()))
+        if (l.source == "knowledge") {
+            val ref = l.sourceRef.split(':').getOrNull(1)?.toLongOrNull()
+            if (ref != null) cards.setSuspended(CardSources.LINE, ref, pruned)
+        } else {
+            cards.setSuspended(CardSources.REPERTOIRE, lineId, pruned)
+        }
+    }
+
+    suspend fun addTrap(trap: Trap, rank: Rank, withMirror: Boolean = false): Int {
+        val now = clock.now()
+        val f = factory(rank)
+        val cs = f.fromTrap(trap, false, now) + if (withMirror) f.fromTrap(trap, true, now) else emptyList()
+        return cards.insertAll(cs).count { it > 0 }
+    }
+
+    suspend fun addPuzzles(puzzles: List<Puzzle>, rank: Rank): Int {
+        val now = clock.now()
+        val f = factory(rank)
+        return cards.insertAll(puzzles.map { f.fromPuzzle(it, false, now) }).count { it > 0 }
+    }
+
+    suspend fun addEndgames(endgames: List<Endgame>, rank: Rank): Int {
+        val now = clock.now()
+        val f = factory(rank)
+        return cards.insertAll(endgames.filter { it.pv.isNotEmpty() }.map { f.fromEndgame(it, now) }).count { it > 0 }
+    }
+
+    // ------------------------------------------------------------ 队列与作答
+
+    /** 今日复习队列（到期卡按优先级 + 新卡穿插）。 */
+    suspend fun dueQueue(limit: Int = 50, newLimit: Int = 10, mirrorRandom: Boolean = false): List<ReviewItem> {
+        val now = clock.now()
+        val due = cards.dueReviewed(now, limit * 4)
+        val fresh = if (newLimit > 0) cards.newCards(newLimit * 4) else emptyList()
+        return scheduler.queue(due, fresh, now, limit, newLimit, mirrorRandom)
+    }
+
+    /** 专项训练（如飞刀快反、错题、残局）：只取指定类型的到期或新卡。 */
+    suspend fun drill(kinds: Set<CardKind>, limit: Int = 20, mirrorRandom: Boolean = false): List<ReviewItem> {
+        val now = clock.now()
+        val cs = cards.dueOfKinds(kinds.map { it.name }, now, limit * 4)
+        return scheduler.queue(cs.filter { !it.memory.isNew }, cs.filter { it.memory.isNew }, now, limit, limit, mirrorRandom)
+    }
+
+    /**
+     * 记录一次作答：FSRS 更新、写日志、累加当日统计；答错时写入错题本，错题卡答对时标记已解决。
+     */
+    suspend fun submit(
+        item: ReviewItem,
+        playedMove: String?,
+        latencyMs: Long,
+        retries: Int = 0,
+        usedHint: Boolean = false,
+        timedOut: Boolean = false,
+        cpLoss: Int? = null,
+        engineAccepted: Boolean = false,
+    ): ReviewOutcome {
+        val now = clock.now()
+        val o = scheduler.review(item, playedMove, latencyMs, now, retries, usedHint, timedOut, cpLoss, engineAccepted)
+        tx.run {
+            cards.update(o.card)
+            logs.insert(o.log)
+            val day = clock.epochDay(now)
+            daily.upsert(scheduler.accumulate(day, daily.get(day), o))
+            if (!o.correct && playedMove != null) {
+                val pos = Fen.parse(item.fen, strict = false)
+                val played = Move.parseOrNull(playedMove)
+                if (played != null && pos.isLegal(played)) {
+                    recordMistake(
+                        MistakeEntity(
+                            fen = item.fen, positionKey = pos.canonicalKey, played = playedMove, best = item.expectedMove.uci,
+                            cpLoss = cpLoss ?: o.card.cpDrop, origin = "review", cardId = o.card.id,
+                            createdAt = now, lastAt = now,
+                        ),
+                    )
+                }
+            }
+            if (o.correct && o.card.cardKind == CardKind.MISTAKE) {
+                mistakes.resolveByCard(o.card.id)
+                if (o.card.source == CardSources.MISTAKE && o.card.sourceId > 0) mistakes.setResolved(o.card.sourceId, true)
+            }
+        }
+        return o
+    }
+
+    private suspend fun recordMistake(m: MistakeEntity): Long {
+        val existing = mistakes.find(m.positionKey, m.played)
+        if (existing != null) {
+            mistakes.update(existing.copy(count = existing.count + 1, lastAt = m.lastAt, resolved = false, cpLoss = maxOf(existing.cpLoss, m.cpLoss)))
+            return existing.id
+        }
+        return mistakes.insert(m)
+    }
+
+    // ------------------------------------------------------------ 对局
+
+    /**
+     * 保存一盘对局（及复盘），累加当日对局数；用户一方的漏着 / 大漏写入错题本并生成错题卡。
+     * @return 对局 id
+     */
+    suspend fun recordGame(game: UserGameEntity, report: GameReport? = null): Long {
+        val now = clock.now()
+        val userSide = sideOf(game.userSide)
+        val withAnalysis = if (report != null) applyReport(game, report, userSide) else game
+        return tx.run {
+            val id = games.insert(withAnalysis)
+            val day = clock.epochDay(game.playedAt)
+            val s = daily.get(day) ?: DailyStatEntity(day)
+            daily.upsert(s.copy(games = s.games + 1))
+            if (report != null && userSide != null) mistakesFromReport(id, report, userSide, now)
+            id
+        }
+    }
+
+    /** 为已保存的对局补充复盘结果。 */
+    suspend fun attachAnalysis(gameId: Long, report: GameReport) = tx.run {
+        val g = games.get(gameId) ?: return@run
+        val side = sideOf(g.userSide)
+        games.update(applyReport(g, report, side))
+        if (side != null) mistakesFromReport(gameId, report, side, clock.now())
+    }
+
+    private fun applyReport(g: UserGameEntity, r: GameReport, side: Side?): UserGameEntity {
+        val stats = when (side) { Side.RED -> r.red; Side.BLACK -> r.black; null -> null }
+        return g.copy(
+            analysisJson = GameAnalysisJson.encode(r),
+            accuracy = stats?.accuracy,
+            acpl = stats?.acpl,
+            performance = stats?.performance?.label,
+        )
+    }
+
+    private suspend fun mistakesFromReport(gameId: Long, r: GameReport, side: Side, now: Long) {
+        val f = CardFactory(Rank.L5)
+        for (p in r.plies) {
+            if (p.mover != side || (p.badge != MoveBadge.MISTAKE && p.badge != MoveBadge.BLUNDER)) continue
+            val pos = Fen.parse(p.fenBefore, strict = false)
+            val m = MistakeEntity(
+                fen = p.fenBefore, positionKey = pos.canonicalKey, played = p.move.uci, best = p.bestMove?.uci,
+                cpLoss = p.cpLoss, winDrop = p.winDrop, origin = "game", gameId = gameId, ply = p.ply,
+                explanation = p.explanation?.text.orEmpty(), createdAt = now, lastAt = now,
+            )
+            val id = recordMistake(m)
+            val card = f.fromMistake(m.copy(id = id), now) ?: continue
+            val cardId = cards.insertAll(listOf(card)).firstOrNull() ?: -1L
+            // 关联错题与错题卡（卡片已存在时 insert 返回 -1，保留原关联）
+            if (cardId > 0) mistakes.linkCard(id, cardId)
+        }
+        val day = clock.epochDay(now)
+        val s = daily.get(day) ?: DailyStatEntity(day)
+        val n = r.plies.count { it.mover == side && (it.badge == MoveBadge.MISTAKE || it.badge == MoveBadge.BLUNDER) }
+        if (n > 0) daily.upsert(s.copy(mistakes = s.mistakes + n))
+    }
+
+    // ------------------------------------------------------------ 观察
+
+    fun observeDueCount(now: Long = clock.now()): Flow<Int> = cards.observeDueCount(now)
+    fun observeNewCount(): Flow<Int> = cards.observeNewCount()
+    fun observeHeatmap(days: Int = 365): Flow<List<DailyStatEntity>> = daily.observeFrom(clock.epochDay() - days + 1)
+    fun observeToday(): Flow<DailyStatEntity?> = daily.observeDay(clock.epochDay())
+    fun observeOpenMistakes(): Flow<List<MistakeEntity>> = mistakes.observeOpen()
+    fun observeCardsOfKind(kind: CardKind): Flow<List<CardEntity>> = cards.observeByKind(kind.name)
+
+    /** 连续打卡天数（今天或昨天起算）。 */
+    suspend fun streak(): Int {
+        val days = daily.activeDays(400)
+        if (days.isEmpty()) return 0
+        val today = clock.epochDay()
+        var expect = if (days.first() == today) today else today - 1
+        var n = 0
+        for (d in days) {
+            if (d == expect) { n++; expect-- } else if (d < expect) break
+        }
+        return n
+    }
+}
