@@ -12,3 +12,4 @@ captures/
 !docs/**/*.apk
 tools/data_pipeline/work/
 tools/data_pipeline/cache/
+tools/engine/bin/
