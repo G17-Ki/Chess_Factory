@@ -126,7 +126,9 @@ class InMemoryOpeningSource : OpeningSource {
     fun addMove(pos: Position, move: Move, games: Int, name: String? = null, eco: String? = null, systemId: String? = null): Long {
         val mirrored = !pos.isCanonical
         val from = pos.canonicalKey
-        val canonMove = if (mirrored) move.mirror() else move
+        var canonMove = if (mirrored) move.mirror() else move
+        // 自身左右对称的局面（如开局初始局面）：左右等价着法归一为同一条边
+        if (pos.key == pos.mirrorKey) canonMove = minOf(canonMove.packed, canonMove.mirror().packed).let(::Move)
         val child = pos.copy().also { it.makeMove(move) }
         val to = child.canonicalKey
         val list = edgeMap.getOrPut(from) { ArrayList() }

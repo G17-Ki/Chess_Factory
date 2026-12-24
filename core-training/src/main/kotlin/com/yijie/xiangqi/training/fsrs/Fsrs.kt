@@ -4,7 +4,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** 复习评分。 */
 enum class Rating(val value: Int) { AGAIN(1), HARD(2), GOOD(3), EASY(4) }
@@ -90,7 +90,7 @@ class Fsrs(
             }.coerceAtLeast(0.1)
         }
         val intervalMs = if (rating == Rating.AGAIN) AGAIN_RELEARN_MS
-        else (intervalDays(s) * DAY_MS).roundToInt().toLong().coerceAtLeast(10 * 60_000L)
+        else (intervalDays(s) * DAY_MS).roundToLong().coerceAtLeast(10 * 60_000L)
         return MemoryState(
             stability = s,
             difficulty = d,

@@ -200,7 +200,7 @@ class HumanLikePlayer(
             // 2) 复杂度驱动的失误：在“看起来自然的错着”中抽样
             val pBlunder = rank.blunderBase * chi
             if (random.nextDouble() < pBlunder) {
-                val pool = raws.filter { it.loss in 0.08..0.35 }
+                val pool = raws.filter { it.loss >= 0.06 && it.loss <= rank.blunderMaxLoss }
                 if (pool.isNotEmpty()) {
                     val w = pool.associate { it.move to naturalness(pos, it.move) }
                     val z = w.values.sum()
