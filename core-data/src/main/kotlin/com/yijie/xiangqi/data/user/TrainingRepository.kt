@@ -309,4 +309,20 @@ class TrainingRepository(
         }
         return n
     }
+
+    // ------------------------------------------------------------ 飞刀卡（飞刀实验室）
+
+    /** 某飞刀已建的卡片：TRAP 痛击卡（step 0）与 COUNTER_TRAP 安全着卡（step 1），含镜像版本。 */
+    suspend fun trapCards(trapId: Long): List<CardEntity> = cards.bySource(CardSources.TRAP, trapId)
+
+    /** 确保飞刀已建卡（首次练习即自动加入 FSRS），返回其全部卡片。幂等。 */
+    suspend fun ensureTrapCards(trap: Trap, rank: Rank): List<CardEntity> {
+        val existing = trapCards(trap.id)
+        val expected = if (trap.safeMove != null) 2 else 1
+        if (existing.count { !it.mirrored } < expected) addTrap(trap, rank)
+        return trapCards(trap.id)
+    }
+
+    /** 把卡片包装为待作答题目（不镜像，优先级按当前时间计算）。 */
+    fun reviewItemOf(card: CardEntity): ReviewItem = scheduler.item(card, scheduler.priority(card, clock.now()), false)
 }

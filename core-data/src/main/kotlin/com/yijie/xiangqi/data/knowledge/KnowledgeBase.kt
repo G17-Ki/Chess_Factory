@@ -229,6 +229,39 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
             )
         }
 
+    /**
+     * 名局分页检索（打谱台棋库）：[query] 按空白切分为多个关键词，每个关键词须命中
+     * 标题 / 赛事 / 红方 / 黑方 / 来源 / 开局体系名之一；[systemId] 为 null 表示全部体系。
+     */
+    fun findGames(query: String? = null, systemId: String? = null, limit: Int = 50, offset: Int = 0): List<GameSummary> {
+        val (where, args) = gameFilter(query, systemId)
+        return db.query(
+            "SELECT $GAME_SUMMARY_COLS FROM games ${whereClause(where)} ORDER BY id LIMIT ? OFFSET ?",
+            args + listOf(limit, offset),
+            ::gameSummary,
+        )
+    }
+
+    /** 与 [findGames] 相同条件的总数。 */
+    fun countGames(query: String? = null, systemId: String? = null): Int {
+        val (where, args) = gameFilter(query, systemId)
+        return db.queryOne("SELECT COUNT(*) FROM games ${whereClause(where)}", args) { it.int(0) } ?: 0
+    }
+
+    private fun gameFilter(query: String?, systemId: String?): Pair<List<String>, List<Any?>> {
+        val where = ArrayList<String>()
+        val args = ArrayList<Any?>()
+        if (systemId != null) { where += "system_id = ?"; args += systemId }
+        val terms = query.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(6)
+        for (t in terms) {
+            val like = "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            where += "(title LIKE ? ESCAPE '\\' OR event LIKE ? ESCAPE '\\' OR red LIKE ? ESCAPE '\\' OR black LIKE ? ESCAPE '\\' " +
+                "OR source LIKE ? ESCAPE '\\' OR system_id IN (SELECT id FROM systems WHERE name LIKE ? ESCAPE '\\'))"
+            repeat(6) { args += like }
+        }
+        return where to args
+    }
+
     // ---------------------------------------------------------------- 统计
 
     fun stats(): KnowledgeStats {
