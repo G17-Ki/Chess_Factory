@@ -55,6 +55,7 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.game.GameTree
 import com.yijie.xiangqi.data.importer.ImportResult
 import com.yijie.xiangqi.data.importer.ObkBook
+import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.LinePreset
 import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.WeaponEntity
@@ -143,6 +144,15 @@ internal fun RepertoirePane(
 
     val active = model.repertoire.count { !it.pruned }
     val pruned = model.repertoire.size - active
+    val courseLineIds = remember(model.courseVars) { model.courseVars.map { it.line.id }.toSet() }
+    val courseChapters = remember(model.courseLessons, model.courseVars) {
+        val byLesson = model.courseVars.groupBy { it.lessonId }
+        model.courseLessons.groupBy { it.chapter }.mapNotNull { (ch, ls) ->
+            val vars = ls.flatMap { byLesson[it.id].orEmpty() }
+            if (vars.isEmpty()) null else ch to vars
+        }
+    }
+    var selectedChapter by remember { mutableIntStateOf(0) }
     val shown = when (filter) {
         1 -> model.repertoire.filter { !it.pruned && it.side == "red" }
         2 -> model.repertoire.filter { !it.pruned && it.side == "black" }
@@ -176,6 +186,39 @@ internal fun RepertoirePane(
                     },
                 )
             }
+            if (courseChapters.isNotEmpty()) {
+                item(key = "course-pack") {
+                    CoursePackCard(
+                        chapters = courseChapters,
+                        selectedIdx = selectedChapter.coerceIn(0, courseChapters.lastIndex),
+                        onSelectChapter = { selectedChapter = it },
+                        enrolledCount = { list, side ->
+                            val s = OpeningLogic.sideValue(side)
+                            val ids = list.map { it.line.id }.toSet()
+                            model.repertoire.count {
+                                it.source == "knowledge" && it.side == s && OpeningLogic.knowledgeLineId(it) in ids
+                            }
+                        },
+                        enabled = busy == null,
+                        onEnable = { label, list, side ->
+                            model.launch {
+                                busy = "正在收录「$label」…"
+                                try {
+                                    var cards = 0
+                                    for (v in list) cards += model.graph.training.addLine(v.line, side, rank, withMirror)
+                                    val sideText = if (side == Side.RED) "红" else "黑"
+                                    model.toast(
+                                        if (cards > 0) "已收录「$label」${list.size} 条课程深谱（执$sideText），新增 $cards 张背诵卡"
+                                        else "「$label」（执$sideText）已全部在武器库中",
+                                    )
+                                } finally {
+                                    busy = null
+                                }
+                            }
+                        },
+                    )
+                }
+            }
             item(key = "filter") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PillChoice(listOf("在背", "执红", "执黑", "已剪枝"), filter, { filter = it })
@@ -195,6 +238,7 @@ internal fun RepertoirePane(
             items(shown, key = { "r${it.id}" }) { e ->
                 RepertoireRow(
                     entity = e,
+                    courseLineIds = courseLineIds,
                     progress = OpeningLogic.progressOf(model.cards.cardsFor(e)),
                     heat = OpeningLogic.heatOf(model.cards.cardsFor(e)),
                     expanded = expanded == e.id,
@@ -383,8 +427,78 @@ private fun PresetCard(
 }
 
 @Composable
+private fun CoursePackCard(
+    chapters: List<Pair<String, List<CourseVariation>>>,
+    selectedIdx: Int,
+    onSelectChapter: (Int) -> Unit,
+    enrolledCount: (List<CourseVariation>, Side) -> Int,
+    enabled: Boolean,
+    onEnable: (String, List<CourseVariation>, Side) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val (chapterName, vars) = chapters[selectedIdx]
+    val maxPly = vars.maxOfOrNull { it.line.moves.size } ?: 0
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(OpeningColors.Vermilion.copy(alpha = 0.06f))
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("课程深谱包 · 布局一点通", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            StatusPill("最深 $maxPly 步", color = OpeningColors.Pine)
+        }
+        Text("按章一键将黄丹青视频课程的深水变化加入 FSRS 盲背队列。", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        ChipRow(Modifier.padding(horizontal = 0.dp)) {
+            chapters.forEachIndexed { idx, (ch, list) ->
+                SmallAction(
+                    "${ch.take(8)}(${list.size})",
+                    onClick = { onSelectChapter(idx) },
+                    filled = idx == selectedIdx,
+                    color = OpeningColors.Vermilion,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(Side.RED, Side.BLACK).forEach { side ->
+                val on = enrolledCount(vars, side)
+                val total = vars.size
+                val color = if (side == Side.RED) LocalBoardPalette.current.redInk else OpeningColors.Indigo
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(color.copy(alpha = 0.09f))
+                        .padding(12.dp),
+                ) {
+                    Text(if (side == Side.RED) "执红盲背" else "执黑盲背", fontWeight = FontWeight.Bold, color = color)
+                    Text("$total 条深谱 · 已收录 ${on.coerceAtMost(total)}", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    if (total > 0) {
+                        Spacer(Modifier.height(4.dp))
+                        ThinProgress(on.toFloat() / total, color = color, height = 4.dp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SmallAction(
+                        if (on >= total) "已收录 · 补齐" else "一键收录",
+                        onClick = { onEnable(chapterName, vars, side) },
+                        color = color,
+                        filled = on < total,
+                        enabled = enabled && total > 0,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RepertoireRow(
     entity: RepertoireEntity,
+    courseLineIds: Set<Long>,
     progress: LineProgress,
     heat: MasteryHeat,
     expanded: Boolean,
@@ -415,7 +529,7 @@ private fun RepertoireRow(
             Spacer(Modifier.width(6.dp))
             val presetLabel = LinePreset.parse(entity.preset)?.rank?.label
             Text(
-                (presetLabel?.let { "套餐·$it" } ?: OpeningLogic.sourceLabel(entity)) + " · " + if (entity.side == "black") "黑" else "红",
+                (presetLabel?.let { "套餐·$it" } ?: OpeningLogic.sourceLabel(entity, courseLineIds)) + " · " + if (entity.side == "black") "黑" else "红",
                 fontSize = 11.sp,
                 color = if (entity.side == "black") scheme.onSurfaceVariant else palette.redInk,
             )

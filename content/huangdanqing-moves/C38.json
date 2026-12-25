@@ -1,0 +1,557 @@
+{
+  "course_id": "C38",
+  "title": "卒底炮的威力",
+  "status": "transcript_restored",
+  "source": {
+    "collection": "黄丹青《布局一点通》",
+    "basis": "课程转录第16节逐着复原（经 core-xiangqi 规则校验）"
+  },
+  "variations": [
+    {
+      "variation_id": "HDQ-C38-A",
+      "course_id": "C38",
+      "title": "红直接马八进七与马六进四",
+      "parent_variation_id": null,
+      "branch_ply": 2,
+      "source_start": "02:35",
+      "source_end": "04:27",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "r2akabnr/3n5/2c1b2c1/p2Np1p1p/9/2p6/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 6",
+      "moves": [
+        {
+          "chinese": "兵七进一",
+          "ucci": "c3c4",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR b - - 0 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮2平3",
+          "ucci": "b7c7",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/2p6/2P6/P3P1P1P/1CN4C1/9/R1BAKABNR w - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马七进六",
+          "ucci": "c2d4",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/2p6/2PN5/P3P1P1P/1C5C1/9/R1BAKABNR b - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c5c4",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/9/2pN5/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马六进四",
+          "ucci": "d4f5",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/5N3/2p6/P3P1P1P/1C5C1/9/R1BAKABNR b - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "象3进5",
+          "ucci": "c9e7",
+          "fen": "rn1akabnr/9/2c1b2c1/p3p1p1p/5N3/2p6/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马四进六",
+          "ucci": "f5d6",
+          "fen": "rn1akabnr/9/2c1b2c1/p2Np1p1p/9/2p6/P3P1P1P/1C5C1/9/R1BAKABNR b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马2进4",
+          "ucci": "b9d8",
+          "fen": "r2akabnr/3n5/2c1b2c1/p2Np1p1p/9/2p6/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        }
+      ],
+      "source_quote": "今天我们主要介绍一下红旗飞象这种走法。在这个地方，很多业余骑手也常常把这个马直接就跳出来，这样直接跳马行不行呢？",
+      "source_explanation": "黑飞象、马2进4方向按防守构思补全；红马吃卒与黑出车之间仍有省略。",
+      "course_endpoint": "book",
+      "provenance": "inferred",
+      "verification": {
+        "status": "inferred",
+        "video_checked": false,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": false
+    },
+    {
+      "variation_id": "HDQ-C38-B",
+      "course_id": "C38",
+      "title": "红直接马八进七与马六进五",
+      "parent_variation_id": null,
+      "branch_ply": 2,
+      "source_start": "04:27",
+      "source_end": "05:53",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "r2akabnr/3n5/2c1b2c1/p3N1p1p/9/2p6/P3P1P1P/1C2B2C1/9/R1BAKA1NR w - - 0 6",
+      "moves": [
+        {
+          "chinese": "兵七进一",
+          "ucci": "c3c4",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR b - - 0 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮2平3",
+          "ucci": "b7c7",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/2p6/2P6/P3P1P1P/1CN4C1/9/R1BAKABNR w - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马七进六",
+          "ucci": "c2d4",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/2p6/2PN5/P3P1P1P/1C5C1/9/R1BAKABNR b - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c5c4",
+          "fen": "rnbakabnr/9/2c4c1/p3p1p1p/9/2pN5/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马六进五",
+          "ucci": "d4e6",
+          "fen": "rnbakabnr/9/2c4c1/p3N1p1p/9/2p6/P3P1P1P/1C5C1/9/R1BAKABNR b - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "象3进5",
+          "ucci": "c9e7",
+          "fen": "rn1akabnr/9/2c1b2c1/p3N1p1p/9/2p6/P3P1P1P/1C5C1/9/R1BAKABNR w - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "rn1akabnr/9/2c1b2c1/p3N1p1p/9/2p6/P3P1P1P/1C2B2C1/9/R1BAKA1NR b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马2进4",
+          "ucci": "b9d8",
+          "fen": "r2akabnr/3n5/2c1b2c1/p3N1p1p/9/2p6/P3P1P1P/1C2B2C1/9/R1BAKA1NR w - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        }
+      ],
+      "source_quote": "我们再稍微的退一下，就是当黑方充足过河之后，红方也可以把中足蹬掉。",
+      "source_explanation": "【待核】黑飞象、红飞相及马2进4方向按上下文补全；后续换炮或退马、黑车1平2等待核。",
+      "course_endpoint": "book",
+      "provenance": "review",
+      "verification": {
+        "status": "review",
+        "video_checked": false,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": false
+    },
+    {
+      "variation_id": "HDQ-C38-C",
+      "course_id": "C38",
+      "title": "红飞相与黑先弃后取主干",
+      "parent_variation_id": null,
+      "branch_ply": 2,
+      "source_start": "05:53",
+      "source_end": "12:55",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "1rbakab2/9/n1c1c1n2/pC2p1p1p/2P4r1/9/P3P1P1P/2N1B2CN/9/1RBAKA1R1 w - - 0 9",
+      "moves": [
+        {
+          "chinese": "兵七进一",
+          "ucci": "c3c4",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR b - - 0 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮2平3",
+          "ucci": "b7c7",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2B2C1/9/RNBAKA1NR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马2进1",
+          "ucci": "b9a7",
+          "fen": "r1bakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2B2C1/9/RNBAKA1NR w - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "r1bakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/R1BAKA1NR b - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车1平2",
+          "ucci": "a9b9",
+          "fen": "1rbakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/R1BAKA1NR w - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车九平八",
+          "ucci": "a0b0",
+          "fen": "1rbakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/1RBAKA1NR b - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮8平5",
+          "ucci": "h7e7",
+          "fen": "1rbakabnr/9/n1c1c4/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/1RBAKA1NR w - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮八进四",
+          "ucci": "b2b6",
+          "fen": "1rbakabnr/9/n1c1c4/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2C1/9/1RBAKA1NR b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": "【推】按棋子位置与定式上下文补全的连接着。",
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马8进7",
+          "ucci": "h9g7",
+          "fen": "1rbakab1r/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2C1/9/1RBAKA1NR w - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马二进一",
+          "ucci": "h0i2",
+          "fen": "1rbakab1r/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA2R b - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车9平8",
+          "ucci": "i9h9",
+          "fen": "1rbakabr1/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA2R w - - 0 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车一平二",
+          "ucci": "i0h0",
+          "fen": "1rbakabr1/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA1R1 b - - 0 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "1rbakabr1/9/n1c1c1n2/pC2p1p1p/2p6/2P6/P3P1P1P/2N1B2CN/9/1RBAKA1R1 w - - 0 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "兵七进一",
+          "ucci": "c4c5",
+          "fen": "1rbakabr1/9/n1c1c1n2/pC2p1p1p/2P6/9/P3P1P1P/2N1B2CN/9/1RBAKA1R1 b - - 0 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车8进4",
+          "ucci": "h9h5",
+          "fen": "1rbakab2/9/n1c1c1n2/pC2p1p1p/2P4r1/9/P3P1P1P/2N1B2CN/9/1RBAKA1R1 w - - 0 9",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        }
+      ],
+      "source_quote": "好，我们再稍微的推一下。刚才我们介绍了红方这个跳马是有点强硬的。",
+      "source_explanation": "【待核】红飞相方向和炮八进四封锁为按“多一步进炮封锁”补出的连接着，方向待核。",
+      "course_endpoint": "book",
+      "provenance": "review",
+      "verification": {
+        "status": "review",
+        "video_checked": false,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": false
+    },
+    {
+      "variation_id": "HDQ-C38-C1",
+      "course_id": "C38",
+      "title": "黑直接巡河车的对比入口",
+      "parent_variation_id": "HDQ-C38-C",
+      "branch_ply": 13,
+      "source_start": "12:55",
+      "source_end": "17:36",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "1rbakab2/9/n1c1c1n2/pCp1p1p1p/7r1/2P6/P3P1P1P/2N1B2CN/9/1RBAKA1R1 w - - 0 8",
+      "moves": [
+        {
+          "chinese": "兵七进一",
+          "ucci": "c3c4",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR b - - 0 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮2平3",
+          "ucci": "b7c7",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C5C1/9/RNBAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "rnbakabnr/9/2c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2B2C1/9/RNBAKA1NR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马2进1",
+          "ucci": "b9a7",
+          "fen": "r1bakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2B2C1/9/RNBAKA1NR w - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "r1bakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/R1BAKA1NR b - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车1平2",
+          "ucci": "a9b9",
+          "fen": "1rbakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/R1BAKA1NR w - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车九平八",
+          "ucci": "a0b0",
+          "fen": "1rbakabnr/9/n1c4c1/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/1RBAKA1NR b - - 0 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮8平5",
+          "ucci": "h7e7",
+          "fen": "1rbakabnr/9/n1c1c4/p1p1p1p1p/9/2P6/P3P1P1P/1CN1B2C1/9/1RBAKA1NR w - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "炮八进四",
+          "ucci": "b2b6",
+          "fen": "1rbakabnr/9/n1c1c4/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2C1/9/1RBAKA1NR b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_inferred"
+        },
+        {
+          "chinese": "马8进7",
+          "ucci": "h9g7",
+          "fen": "1rbakab1r/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2C1/9/1RBAKA1NR w - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "马二进一",
+          "ucci": "h0i2",
+          "fen": "1rbakab1r/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA2R b - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车9平8",
+          "ucci": "i9h9",
+          "fen": "1rbakabr1/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA2R w - - 0 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车一平二",
+          "ucci": "i0h0",
+          "fen": "1rbakabr1/9/n1c1c1n2/pCp1p1p1p/9/2P6/P3P1P1P/2N1B2CN/9/1RBAKA1R1 b - - 0 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        },
+        {
+          "chinese": "车8进4",
+          "ucci": "h9h5",
+          "fen": "1rbakab2/9/n1c1c1n2/pCp1p1p1p/7r1/2P6/P3P1P1P/2N1B2CN/9/1RBAKA1R1 w - - 0 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "transcript_exact"
+        }
+      ],
+      "source_quote": "那么走到这里，黑方该怎么去展开呢？其实在这个地方，黑方他有一招非常常用的手段，就是冲三足，冲三足强行突破先给你吃，再走车八进四，这叫先弃后取，把你的兵吃掉。",
+      "source_explanation": "红方可平炮对车，故不如先卒3进1再车8进4；后续平炮位置未唯一报出。",
+      "course_endpoint": "book",
+      "provenance": "inferred",
+      "verification": {
+        "status": "inferred",
+        "video_checked": false,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": false
+    }
+  ]
+}

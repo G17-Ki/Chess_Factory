@@ -90,13 +90,20 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val vm: StudyViewModel = viewModel { StudyViewModel(graph) }
     val settings by graph.settings.settings.collectAsState(initial = Settings())
 
-    ConsumeNavRequests(AppTab.STUDY) { req -> if (req is NavRequest.Study) vm.handle(req) }
+    var showVideo by rememberSaveable { mutableStateOf(true) }
+    var showMasters by rememberSaveable { mutableStateOf(false) }
+    var showLibrary by rememberSaveable { mutableStateOf(false) }
+    ConsumeNavRequests(AppTab.STUDY) { req ->
+        if (req is NavRequest.Study) {
+            showLibrary = false
+            showMasters = false
+            vm.handle(req)
+        }
+    }
     LaunchedEffect(Unit) { vm.ensureInitialGame() }
     val context = LocalContext.current
     LaunchedEffect(settings.courseFolderUri) { vm.scanVideos(context, settings.courseFolderUri) }
     val pickFolder = rememberCourseFolderPicker { vm.setCourseFolder(it) }
-    var showVideo by rememberSaveable { mutableStateOf(true) }
-    var showMasters by rememberSaveable { mutableStateOf(false) }
     val lesson = vm.lesson
     val controller = vm.controllerFor(vm.videoFor(lesson))
     if (controller != null && lesson != null) controller.onCompleted = { vm.setWatched(lesson.id, true) }
@@ -116,7 +123,6 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     var playing by remember { mutableStateOf(false) }
     var speed by rememberSaveable { mutableStateOf(PlaybackSpeed.NORMAL) }
     var arrowsOn by rememberSaveable { mutableStateOf(true) }
-    var showLibrary by rememberSaveable { mutableStateOf(false) }
     var libraryTab by rememberSaveable { mutableStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var pickGuess by remember { mutableStateOf(false) }
@@ -215,15 +221,17 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     vm, controller, showVideo, onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
                     folderChosen = settings.courseFolderUri != null, watched = lesson.id in settings.watchedLessons,
                     onPickFolder = pickFolder,
-                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.21f).dp,
+                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.18f).dp,
                 )
             }
-            // 视口高度：棋盘让出至少一截分析面板，长屏上也能一眼看到当前着评注
+            // 视口高度：视频展开时让整盘完整留在视口内，不截断红方九宫；收起时留出一截分析面板
             BoxWithConstraints(Modifier.weight(1f)) {
             val viewport = maxHeight
+            val videoOpen = lesson != null && controller != null && showVideo
+            val boardHeight = if (videoOpen) (viewport - 12.dp).coerceAtLeast(160.dp) else (viewport - 130.dp).coerceAtLeast(260.dp)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 BoardWithSidebar(
-                    maxBoardHeight = (viewport - 130.dp).coerceAtLeast(260.dp),
+                    maxBoardHeight = boardHeight,
                     sidebar = { m ->
                         val winCurve = report?.winCurve?.getOrNull(ply)?.toFloat()
                         when {
@@ -279,7 +287,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 if (guessOn) {
                     GuessPanel(vm)
                 } else {
-                    if (lesson != null) CourseNotesPanel(vm, hasVideo = controller != null)
+                    if (lesson != null) CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
                     CurrentMovePanel(vm, liveLines, arrowsOn, onToggleArrows = { arrowsOn = !arrowsOn })
                     ReportPanel(vm, onSelectPly = { playing = false; vm.goTo(it) })
                     CoachPanel(vm)

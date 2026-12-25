@@ -187,13 +187,13 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         viewModelScope.launch { runCatching { loadCourseList() }.onFailure { message = "课程目录读取失败：${it.message}" } }
     }
 
-    /** 打开某一讲：有逐着变化则把（指定的 / 第一条）变化摆上棋盘。 */
-    fun openLesson(id: String, variationId: String? = null) {
+    /** 打开某一讲：有逐着变化则把（指定的 / 第一条）变化摆上棋盘，并停在该变化的分支起点。 */
+    fun openLesson(id: String, variationId: String? = null, autoSeek: Boolean = false) {
         loading = "正在打开课程…"
         viewModelScope.launch {
             try {
                 val l = loadCourseList().firstOrNull { it.id == id } ?: withContext(Dispatchers.IO) { graph.knowledge().courseLesson(id) }
-                if (l == null) message = "未找到第 ${id.removePrefix("C")} 讲" else openLessonNow(l, variationId, remember = true)
+                if (l == null) message = "未找到第 ${id.removePrefix("C")} 讲" else openLessonNow(l, variationId, remember = true, autoSeek = autoSeek)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -204,21 +204,26 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         }
     }
 
-    private suspend fun openLessonNow(l: CourseLesson, variationId: String?, remember: Boolean) {
+    private suspend fun openLessonNow(l: CourseLesson, variationId: String?, remember: Boolean, autoSeek: Boolean = false) {
         val vars = withContext(Dispatchers.IO) { graph.knowledge().courseVariations(l.id) }
         val v = vars.firstOrNull { it.id == variationId } ?: vars.firstOrNull()
-        open(StudyGame.fromCourse(l, v), 0, keepLesson = true)
+        val g = StudyGame.fromCourse(l, v)
+        val startPly = (v?.branchPly ?: 0).coerceIn(0, g.moves.size)
+        open(g, startPly, keepLesson = true)
         lesson = l
         lessonVars = vars
         currentVar = v
         seekRequest = null
+        if (autoSeek && v != null) seekToVariation(v)
         if (remember) runCatching { graph.settings.update { it.copy(lastLessonId = l.id) } }
     }
 
     /** 切换到本讲的另一条变化；[seek] 为 true 时视频跳到该变化的讲解处。 */
     fun selectVariation(v: CourseVariation, seek: Boolean = true) {
         val l = lesson ?: return
-        open(StudyGame.fromCourse(l, v), 0, keepLesson = true)
+        val g = StudyGame.fromCourse(l, v)
+        val startPly = v.branchPly.coerceIn(0, g.moves.size)
+        open(g, startPly, keepLesson = true)
         currentVar = v
         if (seek) seekToVariation(v)
     }
@@ -304,6 +309,7 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
 
     fun handle(req: NavRequest.Study) {
         when {
+            req.lessonId != null -> openLesson(req.lessonId, req.variationId, req.autoSeek)
             req.masterGameId != null -> openMaster(req.masterGameId, req.startPly)
             req.userGameId != null -> openUser(req.userGameId, req.startPly)
             else -> open(StudyGame.fromLine(req.startFen, req.moves, req.title), req.startPly)
@@ -696,11 +702,34 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         )
     }
 
-    fun openingRequest(): NavRequest.Opening =
-        NavRequest.Opening(Fen.format(record.start), record.moves.take(ply).map { it.uci })
+    fun openingRequest(fullLine: Boolean = false): NavRequest.Opening {
+        val ms = if (fullLine) record.moves else record.moves.take(ply)
+        val cur = if (fullLine) ply.coerceIn(0, record.size) else ms.size
+        return NavRequest.Opening(Fen.format(record.start), ms.map { it.uci }, cursor = cur)
+    }
 
     /** 收录开局部分到开局库（生成 FSRS 复习卡）。[side] 为用户执的一方。 */
     fun saveOpening(side: Side) {
+        val v = currentVar
+        if (v != null && !branched) {
+            viewModelScope.launch {
+                try {
+                    val rank = graph.settings.settings.first().trainingRank
+                    val cards = withContext(Dispatchers.IO) { graph.training.addLine(v.line, side, rank, withMirror = false) }
+                    val sideLabel = if (side == Side.RED) "红" else "黑"
+                    message = if (cards > 0) {
+                        "已收录课程深谱「${v.title}」（执$sideLabel，全线 ${v.line.moves.size} 步，新增 $cards 张复习卡）"
+                    } else {
+                        "「${v.title}」（执$sideLabel）已在武器库中"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = "收录失败：${e.message}"
+                }
+            }
+            return
+        }
         val g = game ?: return
         val n = (if (ply >= 4) ply else minOf(record.size, 20)).coerceAtMost(40)
         if (n < 2) { message = "至少需要两步着法才能收录"; return }

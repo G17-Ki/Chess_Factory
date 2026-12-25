@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -45,8 +46,14 @@ class SeedContent(private val dir: File, private val stats: Stats) {
 
     val systems = ArrayList<SystemSeed>()
 
-    /** 黄丹青课程变化（时间段、原话），seedIndex 指向 [lines] 返回列表中的位置。 */
+    /** 黄丹青课程变化（时间段、原话、分支深度），seedIndex 指向 [lines] 返回列表中的位置。 */
     val courseVars = ArrayList<CourseVarRow>()
+
+    /** 课程变化经过的局面索引（供变例星图定位课程与推荐着法）。 */
+    val coursePositions = ArrayList<CoursePosRow>()
+
+    /** 供开局 DAG 延伸的已核验/转录原谱课程着法序列（不含【待核】后续）。 */
+    private val courseBookLines = ArrayList<Pair<String, List<Move>>>()
 
     /** 遍历一棵种子频率树，向 [book] 灌入着法频次与名称。 */
     private fun walkTree(node: JsonObject, pos: Position, book: BookBuilder, label: String) {
@@ -74,6 +81,19 @@ class SeedContent(private val dir: File, private val stats: Stats) {
         }
         val deep = load("zhongpao-deep.json").jsonObject["root"]!!.jsonObject
         walkTree(deep, Position.startpos(), book, "zhongpao-deep.json")
+    }
+
+    /** 把 [lines] 还原出的课程深谱喂入开局 DAG（须在 [lines] 之后、[BookBuilder.build] 之前调用）。 */
+    fun feedCourseBook(book: BookBuilder) {
+        for ((label, moves) in courseBookLines) {
+            val p = Position.startpos()
+            for ((i, m) in moves.withIndex()) {
+                if (!p.isLegal(m)) break
+                book.addCourse(p, m, if (i == moves.lastIndex) label else null)
+                stats.inc("seed", "huangdanqing 入库着法")
+                p.makeMove(m)
+            }
+        }
     }
 
     /** 线路种子：WXF 主线、中炮定式分段、黄丹青课程。 */
@@ -107,49 +127,146 @@ class SeedContent(private val dir: File, private val stats: Stats) {
                     externalId = "ZPS-${so["id"].int()}")
             }
         }
-        // 黄丹青《布局一点通》课程
+        // 黄丹青《布局一点通》课程（拓扑按父线还原从初始局面起的完整路径，支持父变例后置引用）
         run {
             val idx = load("huangdanqing-moves/index.json").jsonObject
+            val startKey = Position.startpos().key
+            data class RawVar(
+                val vo: JsonObject,
+                val varId: String?,
+                val parentId: String?,
+                val startParsed: Position,
+                val isStartPos: Boolean,
+                val mv: List<JsonObject>,
+                val segMoves: List<Move>,
+                val segComments: List<String?>,
+            )
             for (c in idx["courses"]!!.jsonArray) {
                 val co = c.jsonObject
                 val file = co["file"].str() ?: continue
                 val course = load("huangdanqing-moves/$file").jsonObject
                 val courseTitle = course["title"].str().orEmpty()
+                val rawVars = ArrayList<RawVar>()
                 for (v in course["variations"]!!.jsonArray) {
                     val vo = v.jsonObject
                     val startFen = vo["start_fen"].str() ?: continue
                     val mv = vo["moves"]!!.jsonArray.map { it.jsonObject }
-                    val moves = legalLine(startFen, mv.mapNotNull { it["ucci"].str() }, "huangdanqing") ?: continue
-                    if (moves.size != mv.size) { stats.inc("seed", "huangdanqing 非法线(丢弃)"); continue }
+                    val segMoves = legalLine(startFen, mv.mapNotNull { it["ucci"].str() }, "huangdanqing") ?: continue
+                    if (segMoves.size != mv.size) { stats.inc("seed", "huangdanqing 非法线(丢弃)"); continue }
                     // 逐步 FEN 连续性复核
                     val p = Fen.parse(startFen, strict = false)
                     var fenOk = true
-                    for ((i, m) in moves.withIndex()) {
+                    for ((i, m) in segMoves.withIndex()) {
                         p.makeMove(m)
                         val expect = mv[i]["fen"].str()
                         if (expect != null && expect.substringBefore(' ') != Fen.format(p).substringBefore(' ')) fenOk = false
                     }
                     if (!fenOk) { stats.inc("seed", "huangdanqing FEN 不连续(丢弃)"); continue }
+                    val startParsed = Fen.parse(startFen, strict = false)
+                    rawVars += RawVar(
+                        vo = vo,
+                        varId = vo["variation_id"].str(),
+                        parentId = vo["parent_variation_id"].str(),
+                        startParsed = startParsed,
+                        isStartPos = startParsed.key == startKey,
+                        mv = mv,
+                        segMoves = segMoves,
+                        segComments = mv.map { it["comment"].str() },
+                    )
+                }
+                // 多轮拓扑解析父线（解决 C42-05 -> C42-06 这类后置父变例引用）
+                val resolved = HashMap<Int, Quad<String, List<Move>, List<String?>, Int>>()
+                val byVarId = HashMap<String, Pair<List<Move>, List<String?>>>()
+                var progress = true
+                while (progress) {
+                    progress = false
+                    for ((ri, rv) in rawVars.withIndex()) {
+                        if (ri in resolved) continue
+                        if (rv.isStartPos) {
+                            val bp = (rv.vo["branch_ply"].int() ?: 0).coerceIn(0, rv.segMoves.size)
+                            resolved[ri] = Quad(Position.START_FEN, rv.segMoves, rv.segComments, bp)
+                            if (rv.varId != null) byVarId[rv.varId] = rv.segMoves to rv.segComments
+                            progress = true
+                        } else if (rv.parentId != null && rv.parentId in byVarId) {
+                            val (pm, pc) = byVarId.getValue(rv.parentId)
+                            val pp = (rv.vo["parent_ply"].int() ?: pm.size).coerceIn(0, pm.size)
+                            val prefM = pm.take(pp)
+                            val prefC = pc.take(pp)
+                            val checkPos = Position.startpos().also { q -> prefM.forEach { q.makeMove(it) } }
+                            if (Fen.format(checkPos).substringBefore(' ') == Fen.format(rv.startParsed).substringBefore(' ')) {
+                                val fm = prefM + rv.segMoves
+                                val fc = prefC + rv.segComments
+                                resolved[ri] = Quad(Position.START_FEN, fm, fc, pp)
+                                if (rv.varId != null) byVarId[rv.varId] = fm to fc
+                            } else {
+                                stats.inc("seed", "huangdanqing 父线衔接不符(保留原起点)")
+                                resolved[ri] = Quad(Fen.format(rv.startParsed), rv.segMoves, rv.segComments, 0)
+                            }
+                            progress = true
+                        }
+                    }
+                }
+                for ((ri, rv) in rawVars.withIndex()) {
+                    val vo = rv.vo
+                    val varId = rv.varId
+                    val parentId = rv.parentId
+                    val mv = rv.mv
+                    val (fullStartFen, fullMoves, fullComments, branchPly) = resolved[ri]
+                        ?: Quad(Fen.format(rv.startParsed), rv.segMoves, rv.segComments, 0)
+                    // 识别核验级别
+                    val verObj = vo["verification"] as? JsonObject
+                    val verification = verObj?.get("status").str()
+                        ?: if ((verObj?.get("video_checked") as? JsonPrimitive)?.booleanOrNull == true) "video"
+                        else when (vo["provenance"].str()) {
+                            "course_video" -> "video"
+                            "transcript", "transcript_exact" -> "transcript"
+                            "inferred", "transcript_inferred" -> "inferred"
+                            "review", "needs_video_check" -> "review"
+                            else -> "video"
+                        }
+                    // 喂入开局 DAG：仅纳入完整起点的已核验/转录原谱前缀（不把【待核】着法混入官方谱树）
+                    if (fullStartFen == Position.START_FEN && fullMoves.isNotEmpty()) {
+                        val safeBookPrefix = if (verification == "video" || verification == "transcript") {
+                            fullMoves
+                        } else {
+                            val firstUnverified = mv.indexOfFirst { it["provenance"].str() == "needs_video_check" }
+                            val cut = if (firstUnverified >= 0) {
+                                if (rv.isStartPos) firstUnverified else branchPly + firstUnverified
+                            } else fullMoves.size
+                            fullMoves.take(cut)
+                        }
+                        if (safeBookPrefix.isNotEmpty()) {
+                            courseBookLines += (vo["title"].str().orEmpty().ifBlank { courseTitle }) to safeBookPrefix
+                        }
+                    }
                     stats.inc("seed", "huangdanqing 线路")
                     val lessonId = vo["course_id"].str() ?: course["course_id"].str() ?: co["course_id"].str()
-                    val varId = vo["variation_id"].str()
                     if (lessonId != null && varId != null) {
                         courseVars += CourseVarRow(
-                            id = varId, lessonId = lessonId, seedIndex = out.size, parentId = vo["parent_variation_id"].str(),
+                            id = varId, lessonId = lessonId, seedIndex = out.size, parentId = parentId,
                             title = vo["title"].str().orEmpty(), startSec = Courses.parseTime(vo["source_start"].str()),
                             endSec = Courses.parseTime(vo["source_end"].str()), quote = vo["source_quote"].str(),
                             explanation = vo["source_explanation"].str(), sort = courseVars.count { it.lessonId == lessonId },
+                            branchPly = branchPly, verification = verification,
                         )
+                        // 建立局面 → 课程变化索引（第 1 步起）
+                        val walk = Fen.parse(fullStartFen, strict = false)
+                        for ((mi, m) in fullMoves.withIndex()) {
+                            walk.makeMove(m)
+                            val ply = mi + 1
+                            val nextCanon = fullMoves.getOrNull(ply)?.let { canonicalMove(walk, it).uci }
+                            coursePositions += CoursePosRow(walk.canonicalKey, varId, ply, nextCanon)
+                        }
                     }
                     out += SeedLine(
                         kind = "course",
                         name = "$courseTitle · ${vo["title"].str().orEmpty()}",
-                        startFen = Fen.format(Fen.parse(startFen, strict = false)),
-                        moves = moves,
-                        comments = mv.map { it["comment"].str() },
+                        startFen = fullStartFen,
+                        moves = fullMoves,
+                        comments = fullComments,
                         source = "黄丹青《布局一点通》",
-                        externalId = vo["variation_id"].str(),
-                        parentExternalId = vo["parent_variation_id"].str(),
+                        externalId = varId,
+                        parentExternalId = parentId,
                         explanation = vo["source_explanation"].str(),
                     )
                 }
@@ -157,6 +274,8 @@ class SeedContent(private val dir: File, private val stats: Stats) {
         }
         return out
     }
+
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
     private fun legalLine(startFen: String, ucci: List<String>, label: String): List<Move>? {
         val p = try { Fen.parse(startFen, strict = false) } catch (e: Exception) { stats.inc("seed", "$label FEN 非法"); return null }

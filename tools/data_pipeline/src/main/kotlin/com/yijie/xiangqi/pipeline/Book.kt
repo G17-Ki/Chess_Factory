@@ -19,6 +19,7 @@ class EdgeAcc {
     var eco: String? = null
     var fromSeed = false
     var fromGames = false
+    var fromCourse = false
     val total: Int get() = maxOf(games, seedGames)
 }
 
@@ -128,6 +129,14 @@ class BookBuilder(private val maxPly: Int, private val minGames: Int, private va
         if (e.eco == null && !eco.isNullOrBlank()) e.eco = eco
     }
 
+    /** 课程深谱中的一条已校验合法着法（保底保留至 seedMaxPly，延伸开局 DAG 深度）。 */
+    fun addCourse(pos: Position, move: Move, name: String? = null) {
+        seedKeys += pos.key
+        val e = edge(pos, move)
+        e.fromCourse = true
+        if (e.name == null && !name.isNullOrBlank()) e.name = name
+    }
+
     /** 从初始局面 BFS，保留达到频次阈值的边，得到最终 DAG。 */
     fun build(): Pair<LinkedHashMap<Long, BookNode>, List<BookEdge>> {
         val nodes = LinkedHashMap<Long, BookNode>()
@@ -142,7 +151,9 @@ class BookBuilder(private val maxPly: Int, private val minGames: Int, private va
             val pos = Fen.parse(node.fen, strict = false)
             val out = acc[k] ?: continue
             for ((packed, e) in out) {
-                val keep = (e.total >= minGames && node.ply < maxPly) || (e.fromSeed && e.seedGames >= seedMinGames && node.ply < seedMaxPly)
+                val keep = (e.total >= minGames && node.ply < maxPly) ||
+                    (e.fromSeed && e.seedGames >= seedMinGames && node.ply < seedMaxPly) ||
+                    (e.fromCourse && node.ply < seedMaxPly)
                 if (!keep) continue
                 val m = Move(packed)
                 if (!pos.isLegal(m)) continue

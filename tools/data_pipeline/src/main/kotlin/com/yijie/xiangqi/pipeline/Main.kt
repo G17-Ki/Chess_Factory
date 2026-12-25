@@ -49,11 +49,16 @@ class Pipeline(private val cfg: PipelineConfig) {
         val seed = SeedContent(File(cfg.repoRoot, "content"), stats)
         seed.feedBook(book)
         val seedLines = seed.lines()
+        seed.feedCourseBook(book)
         Log.i("种子语料：体系 ${seed.systems.size}，线路 ${seedLines.size}")
         val courseLessons = Courses.lessons(File(cfg.repoRoot, "content"))
-        val courseVars = seed.courseVars.filter { v -> courseLessons.any { it.id == v.lessonId } }
+        val lessonIdSet = courseLessons.map { it.id }.toSet()
+        val courseVars = seed.courseVars.filter { it.lessonId in lessonIdSet }
+        val varIdSet = courseVars.map { it.id }.toSet()
+        val coursePositions = seed.coursePositions.filter { it.varId in varIdSet }
         for (v in courseVars) check(seedLines[v.seedIndex].name.endsWith(v.title)) { "课程变化 ${v.id} 与种子线路错位" }
-        courseSummary = "${courseLessons.size} 讲（有讲义 ${courseLessons.count { it.notes.isNotBlank() }} 讲，有逐着变化 ${courseVars.map { it.lessonId }.distinct().size} 讲），变化 ${courseVars.size} 条（带视频时间段 ${courseVars.count { it.startSec != null }}）"
+        val maxCoursePly = courseVars.maxOfOrNull { seedLines[it.seedIndex].moves.size } ?: 0
+        courseSummary = "${courseLessons.size} 讲（有讲义 ${courseLessons.count { it.notes.isNotBlank() }} 讲，有逐着变化 ${courseVars.map { it.lessonId }.distinct().size} 讲），变化 ${courseVars.size} 条（视频已核 ${courseVars.count { it.verification == "video" }}，最深 $maxCoursePly 步，带视频时间段 ${courseVars.count { it.startSec != null }}，局面索引 ${coursePositions.size}）"
         Log.i("视频课程《${Courses.COURSE}》：$courseSummary")
 
         // 3) 公开对局（流式 PGN + XQF/CBL）
@@ -167,7 +172,7 @@ class Pipeline(private val cfg: PipelineConfig) {
                 w.systems(seed.systems + SystemSeed("qita", "其他开局", "边马、金钩炮、过河炮等少见首着。", 0, 99), systemGames)
                 w.book(nodes.values, edges)
                 w.lines(lines)
-                w.courses(courseLessons, courseVars)
+                w.courses(courseLessons, courseVars, coursePositions)
                 w.traps(traps)
                 w.puzzles(puzzles)
                 w.endgames(endgames)

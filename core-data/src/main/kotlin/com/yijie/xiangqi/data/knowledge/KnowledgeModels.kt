@@ -229,7 +229,7 @@ data class CourseLesson(
     val number: String get() = id.removePrefix("C")
 }
 
-/** 课程中的一条逐着变化，带视频时间段（秒）与讲解原话；线路本身已经过规则内核与数据管线校验。 */
+/** 课程中的一条逐着变化，带视频时间段（秒）、分支起点与讲解原话；线路本身已经过规则内核与数据管线校验。 */
 data class CourseVariation(
     val id: String,
     val lessonId: String,
@@ -241,4 +241,33 @@ data class CourseVariation(
     val quote: String?,
     val explanation: String?,
     val sort: Int,
+    /** 从初始局面起算，本条变化相较父线的新增分支起点（半回合数）。 */
+    val branchPly: Int = 0,
+    /** 核验级别："video"（视频画面已核）| "transcript"（转录原谱）| "inferred"（含规则补全）| "review"（含待核着法）。 */
+    val verification: String = "video",
+) {
+    val verificationLabel: String get() = when (verification) {
+        "video" -> "视频已核"
+        "transcript" -> "转录原谱"
+        "inferred" -> "含规则补全"
+        "review" -> "含待核着法"
+        else -> "课程谱"
+    }
+}
+
+/** 某一局面在《布局一点通》中的课程命中记录（供变例星图高亮推荐着与跳转视频讲解）。 */
+data class CoursePositionHit(
+    val lessonId: String,
+    val lessonNumber: String,
+    val lessonTitle: String,
+    val chapter: String,
+    val varId: String,
+    val varTitle: String,
+    val lineId: Long,
+    val ply: Int,
+    val totalPlies: Int,
+    /** 在规范朝向下，该课程变化在此局面的后续规范着法 UCI（若已是终点则为 null）。 */
+    val nextMoveUci: String?,
+    val startSec: Int?,
+    val verification: String,
 )

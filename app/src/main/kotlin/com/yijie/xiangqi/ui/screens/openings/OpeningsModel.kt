@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.data.DataGraph
 import com.yijie.xiangqi.data.knowledge.BookLine
+import com.yijie.xiangqi.data.knowledge.CourseLesson
+import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.knowledge.OpeningSystem
@@ -31,11 +33,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 一个开局体系的概要：骨架、枝叶（按频次排序）、各类线数量、骨架共同主干。 */
+/** 一个开局体系的概要：骨架、枝叶（按频次排序）、课程深谱、各类线数量、骨架共同主干。 */
 data class SystemSummary(
     val system: OpeningSystem,
     val skeletons: List<BookLine>,
     val deeper: List<BookLine>,
+    val courseVars: List<CourseVariation> = emptyList(),
     val counts: Map<String, Int>,
     val trunk: List<Move>,
 ) {
@@ -43,7 +46,7 @@ data class SystemSummary(
     val startFen: String get() = skeletons.firstOrNull()?.startFen ?: com.yijie.xiangqi.core.Position.START_FEN
 }
 
-/** 开局页的共享状态：知识库、体系概要、开局卡索引、开局库、设置与今日统计。 */
+/** 开局页的共享状态：知识库、体系概要、视频课程深谱、开局卡索引、开局库、设置与今日统计。 */
 @Stable
 class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     var kb by mutableStateOf<KnowledgeBase?>(null)
@@ -51,6 +54,10 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     var loadError by mutableStateOf<String?>(null)
         private set
     var systems by mutableStateOf<List<SystemSummary>>(emptyList())
+        private set
+    var courseLessons by mutableStateOf<List<CourseLesson>>(emptyList())
+        private set
+    var courseVars by mutableStateOf<List<CourseVariation>>(emptyList())
         private set
     var cards by mutableStateOf(CardIndex.EMPTY)
         internal set
@@ -98,6 +105,8 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     }
 
     fun system(id: String?): SystemSummary? = systems.firstOrNull { it.system.id == id }
+    fun lesson(id: String): CourseLesson? = courseLessons.firstOrNull { it.id == id }
+    fun maxCoursePly(): Int = courseVars.maxOfOrNull { it.line.moves.size } ?: 0
 
     /** 开局卡（未暂停）中已到期的复习数 / 未学新卡数。 */
     fun openingDue(now: Long = System.currentTimeMillis()): Int = cards.all.count { !it.suspended && it.reps > 0 && it.due <= now }
@@ -107,9 +116,15 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     internal suspend fun load() {
         try {
             val base = graph.knowledge()
-            val list = withContext(Dispatchers.IO) { buildSummaries(base) }
+            val loaded = withContext(Dispatchers.IO) {
+                val lessons = base.courseLessons()
+                val vars = base.allCourseVariations()
+                Triple(lessons, vars, buildSummaries(base, vars))
+            }
             kb = base
-            systems = list
+            courseLessons = loaded.first
+            courseVars = loaded.second
+            systems = loaded.third
             loadError = null
         } catch (e: CancellationException) {
             throw e
@@ -119,17 +134,24 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     }
 
     companion object {
-        fun buildSummaries(base: KnowledgeBase): List<SystemSummary> = base.systems().map { s ->
-            val all = base.lines(systemId = s.id, limit = 5000)
-            val skeletons = OpeningLogic.distinctLines(all.filter { it.kind == LineKinds.SKELETON })
-                .sortedByDescending { it.games }
-            SystemSummary(
-                system = s,
-                skeletons = skeletons,
-                deeper = OpeningLogic.deeperLines(all, skeletons),
-                counts = all.groupingBy { it.kind }.eachCount(),
-                trunk = OpeningLogic.trunk(skeletons),
-            )
+        fun buildSummaries(
+            base: KnowledgeBase,
+            allCourseVars: List<CourseVariation> = base.allCourseVariations(),
+        ): List<SystemSummary> {
+            val courseBySys = allCourseVars.groupBy { it.line.systemId }
+            return base.systems().map { s ->
+                val all = base.lines(systemId = s.id, limit = 5000)
+                val skeletons = OpeningLogic.distinctLines(all.filter { it.kind == LineKinds.SKELETON })
+                    .sortedByDescending { it.games }
+                SystemSummary(
+                    system = s,
+                    skeletons = skeletons,
+                    deeper = OpeningLogic.deeperLines(all, skeletons).filter { it.kind != LineKinds.COURSE },
+                    courseVars = courseBySys[s.id].orEmpty(),
+                    counts = all.groupingBy { it.kind }.eachCount(),
+                    trunk = OpeningLogic.trunk(skeletons),
+                )
+            }
         }
     }
 }

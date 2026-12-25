@@ -122,6 +122,8 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
 
     /** 知识库是否带课程表（旧版知识库没有）。 */
     val hasCourses: Boolean by lazy { "course_lessons" in db.tables() && "course_vars" in db.tables() }
+    private val hasCourseVarMeta: Boolean by lazy { hasCourses && "branch_ply" in db.columns("course_vars") }
+    private val hasCoursePos: Boolean by lazy { hasCourses && "course_pos" in db.tables() }
 
     fun courseLessons(course: String? = null): List<CourseLesson> {
         if (!hasCourses) return emptyList()
@@ -136,17 +138,76 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
     /** 某讲的逐着变化（按讲解顺序）。 */
     fun courseVariations(lessonId: String): List<CourseVariation> {
         if (!hasCourses) return emptyList()
-        // SqlRow 只在回调内有效：先取出标量
-        return db.query(
-            "SELECT id, lesson_id, line_id, parent_id, title, start_sec, end_sec, quote, explanation, sort FROM course_vars WHERE lesson_id = ? ORDER BY sort",
-            listOf(lessonId),
-        ) { r ->
-            arrayOf<Any?>(r.string(0), r.string(1), r.long(2), r.string(3), r.string(4), r.intOrNull(5), r.intOrNull(6), r.string(7), r.string(8), r.int(9))
-        }.mapNotNull { a ->
+        return queryCourseVars("WHERE v.lesson_id = ? ORDER BY v.sort", listOf(lessonId))
+    }
+
+    /** 全部课程变化（可按开局体系过滤），按课程顺序与变化顺序返回。 */
+    fun allCourseVariations(systemId: String? = null): List<CourseVariation> {
+        if (!hasCourses) return emptyList()
+        val where = if (systemId != null) "WHERE l.system_id = ?" else ""
+        val args: List<Any?> = if (systemId != null) listOf(systemId) else emptyList()
+        return queryCourseVars("$where ORDER BY c.seq, v.sort", args)
+    }
+
+    /** 某条线路（lines.id）对应的课程变化（若该线来自视频课程）。 */
+    fun courseVariationByLineId(lineId: Long): CourseVariation? {
+        if (!hasCourses) return null
+        return queryCourseVars("WHERE v.line_id = ? LIMIT 1", listOf(lineId)).firstOrNull()
+    }
+
+    private fun queryCourseVars(tailSql: String, args: List<Any?>): List<CourseVariation> {
+        val cols = if (hasCourseVarMeta) {
+            "v.id, v.lesson_id, v.line_id, v.parent_id, v.title, v.start_sec, v.end_sec, v.quote, v.explanation, v.sort, v.branch_ply, v.verification"
+        } else {
+            "v.id, v.lesson_id, v.line_id, v.parent_id, v.title, v.start_sec, v.end_sec, v.quote, v.explanation, v.sort, 0, 'video'"
+        }
+        val sql = "SELECT $cols FROM course_vars v JOIN course_lessons c ON c.id = v.lesson_id JOIN lines l ON l.id = v.line_id $tailSql"
+        val raw = db.query(sql, args) { r ->
+            arrayOf<Any?>(
+                r.string(0), r.string(1), r.long(2), r.string(3), r.string(4),
+                r.intOrNull(5), r.intOrNull(6), r.string(7), r.string(8), r.int(9), r.int(10), r.string(11) ?: "video",
+            )
+        }
+        return raw.mapNotNull { a ->
             val line = line(a[2] as Long) ?: return@mapNotNull null
             CourseVariation(
                 id = a[0] as String, lessonId = a[1] as String, line = line, parentId = a[3] as String?, title = a[4] as String,
                 startSec = a[5] as Int?, endSec = a[6] as Int?, quote = a[7] as String?, explanation = a[8] as String?, sort = a[9] as Int,
+                branchPly = a[10] as Int, verification = a[11] as String,
+            )
+        }
+    }
+
+    /** 规范局面 [posKey] 在课程中的命中列表（供变例星图标注课程推荐着并直达视频讲解）。 */
+    fun courseMatchesAt(posKey: Long): List<CoursePositionHit> {
+        if (!hasCoursePos) return emptyList()
+        val verCol = if (hasCourseVarMeta) "v.verification" else "'video'"
+        return db.query(
+            """SELECT c.id, c.title, c.chapter, v.id, v.title, v.line_id, p.ply,
+               (CASE WHEN trim(l.moves) = '' THEN 0 ELSE length(trim(l.moves)) - length(replace(trim(l.moves), ' ', '')) + 1 END),
+               p.next_move, v.start_sec, $verCol
+               FROM course_pos p
+               JOIN course_vars v ON v.id = p.var_id
+               JOIN course_lessons c ON c.id = v.lesson_id
+               JOIN lines l ON l.id = v.line_id
+               WHERE p.pos_key = ?
+               ORDER BY c.seq, v.sort""",
+            listOf(posKey),
+        ) { r ->
+            val lessonId = r.string(0)!!
+            CoursePositionHit(
+                lessonId = lessonId,
+                lessonNumber = lessonId.removePrefix("C"),
+                lessonTitle = r.string(1)!!,
+                chapter = r.string(2).orEmpty(),
+                varId = r.string(3)!!,
+                varTitle = r.string(4)!!,
+                lineId = r.long(5),
+                ply = r.int(6),
+                totalPlies = r.int(7),
+                nextMoveUci = r.string(8),
+                startSec = r.intOrNull(9),
+                verification = r.string(10) ?: "video",
             )
         }
     }

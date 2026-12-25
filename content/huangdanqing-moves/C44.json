@@ -682,9 +682,36 @@
       "parent_ply": null,
       "source_start": "16:03",
       "source_end": "18:20",
-      "start_fen": "rnbakabnr/9/1c1c5/p1p1p1p1p/9/9/P1P1P1P1P/1C2B2C1/5N3/RNBAKA2R b - - 3 2",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
       "end_fen": "rnbakab2/9/1c1c2n2/p1p1p1p1p/5r3/2P6/P3P1P1P/1C1NB1C2/9/RNBAKA1R1 b - - 6 6",
       "moves": [
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2B2C1/9/RNBAKA1NR b - - 0 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮8平4",
+          "ucci": "h7d7",
+          "fen": "rnbakabnr/9/1c1c5/p1p1p1p1p/9/9/P1P1P1P1P/1C2B2C1/9/RNBAKA1NR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进四",
+          "ucci": "h0f1",
+          "fen": "rnbakabnr/9/1c1c5/p1p1p1p1p/9/9/P1P1P1P1P/1C2B2C1/5N3/RNBAKA2R b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
         {
           "chinese": "马八进七",
           "ucci": "h9g7",
@@ -769,7 +796,8 @@
         "fen_checked": true,
         "reviewer_checked": false
       },
-      "complete": true
+      "complete": true,
+      "branch_ply": 3
     }
   ]
 }

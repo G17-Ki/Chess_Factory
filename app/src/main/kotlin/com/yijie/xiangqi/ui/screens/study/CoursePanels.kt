@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
@@ -105,7 +107,7 @@ internal fun CourseBar(
                         onClick = { vm.selectVariation(v, seek = controller != null) },
                         label = {
                             Text(
-                                "${i + 1}. ${v.title}" + (v.startSec?.let { " · ${CourseNotes.time(it)}" } ?: ""),
+                                "${i + 1}. ${v.title} · ${v.line.moves.size}步" + (v.startSec?.let { " · ${CourseNotes.time(it)}" } ?: ""),
                                 maxLines = 1,
                             )
                         },
@@ -118,7 +120,11 @@ internal fun CourseBar(
 
 /** 本条变化的讲解原话 + 本讲讲义（可折叠）。 */
 @Composable
-internal fun CourseNotesPanel(vm: StudyViewModel, hasVideo: Boolean) {
+internal fun CourseNotesPanel(
+    vm: StudyViewModel,
+    hasVideo: Boolean,
+    onOpenTree: () -> Unit = {},
+) {
     val l = vm.lesson ?: return
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
@@ -138,7 +144,31 @@ internal fun CourseNotesPanel(vm: StudyViewModel, hasVideo: Boolean) {
                     else StatusPill("视频 ${CourseNotes.time(v.startSec)}–${CourseNotes.time(v.endSec)}", color = scheme.tertiary)
                 }
             }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusPill("全线 ${v.line.moves.size} 步", color = scheme.primary)
+                if (v.branchPly > 0) StatusPill("第 ${v.branchPly} 步分支", color = scheme.tertiary)
+                StatusPill(
+                    v.verificationLabel,
+                    color = when (v.verification) {
+                        "video" -> scheme.primary
+                        "transcript" -> scheme.tertiary
+                        else -> scheme.error
+                    },
+                )
+            }
             v.explanation?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            if (v.verification == "inferred" || v.verification == "review") {
+                Text(
+                    "提示：标有【推】/【待核】的局部着法来自转录与棋规补全，可对照视频画面校验。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             v.quote?.takeIf { it.isNotBlank() }?.let { q ->
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -146,6 +176,18 @@ internal fun CourseNotesPanel(vm: StudyViewModel, hasVideo: Boolean) {
                     Spacer(Modifier.width(8.dp))
                     Text("黄老师原话：$q", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (v.branchPly > 0 && vm.ply != 0) {
+                    AssistChip(onClick = { vm.goTo(0) }, label = { Text("从第 1 步看") })
+                }
+                AssistChip(onClick = { vm.saveOpening(Side.RED) }, label = { Text("收录盲背·红") })
+                AssistChip(onClick = { vm.saveOpening(Side.BLACK) }, label = { Text("收录盲背·黑") })
+                AssistChip(onClick = onOpenTree, label = { Text("星图延伸") })
             }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))

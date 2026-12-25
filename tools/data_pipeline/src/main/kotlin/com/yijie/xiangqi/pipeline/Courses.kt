@@ -21,7 +21,7 @@ data class CourseLessonRow(
     val notes: String,
 )
 
-/** 课程中的一条逐着变化：指向 lines 表中已校验的线路，并带视频时间段。 */
+/** 课程中的一条逐着变化：指向 lines 表中已校验的线路，并带视频时间段与分支深度。 */
 data class CourseVarRow(
     val id: String,
     val lessonId: String,
@@ -34,6 +34,18 @@ data class CourseVarRow(
     val quote: String?,
     val explanation: String?,
     val sort: Int,
+    /** 从初始局面起算，本条变化相较父线的新增分支起点（半回合数）。 */
+    val branchPly: Int = 0,
+    /** 核验级别："video"（视频画面核验）| "transcript"（转录原谱）| "inferred"（含规则补全）| "review"（含待核着法）。 */
+    val verification: String = "video",
+)
+
+/** 课程变化经过的局面索引（规范 Zobrist 键 → 所属变化与该步后续规范着法），供变例星图联动。 */
+data class CoursePosRow(
+    val posKey: Long,
+    val varId: String,
+    val ply: Int,
+    val nextMove: String?,
 )
 
 /**

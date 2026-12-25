@@ -71,6 +71,9 @@ sealed interface OpeningsPage {
 
     data class Sprint(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
 
+    /** 课程深谱：黄丹青《布局一点通》47 讲 391 条深水变化，可按体系筛选、导读默写、收录或直达视频。 */
+    data class CourseLines(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
+
     data class Drill(val scope: DrillScope) : OpeningsPage
 
     data object Repertoire : OpeningsPage
@@ -116,7 +119,7 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
                 OpeningsPage.Tree(
                     startFen = fen,
                     moves = legal,
-                    cursor = legal.size,
+                    cursor = (req.cursor ?: legal.size).coerceIn(0, legal.size),
                     preferMirror = OpeningLogic.inferPreferMirror(fen, legal),
                     orientation = side,
                 ),
@@ -139,7 +142,11 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
             when (p) {
                 OpeningsPage.Home -> OpeningsHome(model, onOpen = ::push)
                 is OpeningsPage.Tree -> OpeningTreePane(model, p, onBack = ::pop)
-                is OpeningsPage.Sprint -> SkeletonSprintPane(model, p, onBack = ::pop, onOpenTree = ::push)
+                is OpeningsPage.Sprint -> SkeletonSprintPane(
+                    model, p, onBack = ::pop, onOpenTree = ::push,
+                    onOpenCourse = { sysId, s -> push(OpeningsPage.CourseLines(sysId, s)) },
+                )
+                is OpeningsPage.CourseLines -> CourseOpeningsPane(model, p, onBack = ::pop, onOpenTree = ::push)
                 is OpeningsPage.Drill -> DrillPane(model, p, onBack = ::pop, onOpenTree = ::push)
                 OpeningsPage.Repertoire -> RepertoirePane(
                     model,
@@ -225,6 +232,14 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                             color = OpeningColors.Ochre,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Repertoire) },
+                        )
+                    }
+                    if (model.courseVars.isNotEmpty()) {
+                        CourseOpeningsBanner(
+                            lessonsCount = model.courseLessons.count { it.variationCount > 0 },
+                            variationCount = model.courseVars.size,
+                            maxPly = model.maxCoursePly(),
+                            onClick = { onOpen(OpeningsPage.CourseLines(side = rankSide)) },
                         )
                     }
                 }
@@ -389,10 +404,15 @@ private fun SystemRow(summary: SystemSummary, mastered: Int, onSprint: () -> Uni
             ThinProgress(if (total == 0) 0f else mastered.toFloat() / total, Modifier.fillMaxWidth(), color = OpeningColors.Pine)
             Spacer(Modifier.height(4.dp))
             Text(
-                "骨架 $mastered/$total · 枝叶解锁 $unlocked/${summary.deeper.size} · 共 ${summary.totalLines} 条谱线",
+                buildString {
+                    append("骨架 $mastered/$total · 枝叶 $unlocked/${summary.deeper.size}")
+                    if (summary.courseVars.isNotEmpty()) append(" · 课程深谱 ${summary.courseVars.size}")
+                    else append(" · 共 ${summary.totalLines} 条")
+                },
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Box(

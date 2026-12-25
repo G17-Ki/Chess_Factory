@@ -47,8 +47,11 @@ object KnowledgeSchema {
         """CREATE TABLE course_lessons(id TEXT PRIMARY KEY NOT NULL, course TEXT NOT NULL, seq INTEGER NOT NULL, chapter TEXT NOT NULL,
            title TEXT NOT NULL, subtitle TEXT, video_key TEXT NOT NULL, notes TEXT NOT NULL)""",
         """CREATE TABLE course_vars(id TEXT PRIMARY KEY NOT NULL, lesson_id TEXT NOT NULL, line_id INTEGER NOT NULL, parent_id TEXT,
-           title TEXT NOT NULL, start_sec INTEGER, end_sec INTEGER, quote TEXT, explanation TEXT, sort INTEGER NOT NULL)""",
+           title TEXT NOT NULL, start_sec INTEGER, end_sec INTEGER, quote TEXT, explanation TEXT, sort INTEGER NOT NULL,
+           branch_ply INTEGER NOT NULL DEFAULT 0, verification TEXT NOT NULL DEFAULT 'video')""",
         "CREATE INDEX idx_course_vars_lesson ON course_vars(lesson_id, sort)",
+        """CREATE TABLE course_pos(pos_key INTEGER NOT NULL, var_id TEXT NOT NULL, ply INTEGER NOT NULL, next_move TEXT)""",
+        "CREATE INDEX idx_course_pos_key ON course_pos(pos_key)",
     )
 }
 
@@ -100,14 +103,21 @@ class KnowledgeDbWriter(private val file: File) : AutoCloseable {
                 ps.setString(4, e.acc.name); ps.setString(5, e.acc.eco); ps.setInt(6, e.acc.total); ps.setDouble(7, Math.round(e.pct * 10) / 10.0)
                 if (e.cpLoss != null) ps.setInt(8, e.cpLoss!!) else ps.setNull(8, java.sql.Types.INTEGER)
                 ps.setString(9, e.systemId); ps.setInt(10, e.acc.redWins); ps.setInt(11, e.acc.draws); ps.setInt(12, e.acc.blackWins)
-                ps.setString(13, listOfNotNull(if (e.acc.fromGames) "games" else null, if (e.acc.fromSeed) "seed" else null).joinToString("+"))
+                ps.setString(
+                    13,
+                    listOfNotNull(
+                        if (e.acc.fromGames) "games" else null,
+                        if (e.acc.fromSeed) "seed" else null,
+                        if (e.acc.fromCourse) "course" else null,
+                    ).joinToString("+"),
+                )
                 ps.addBatch()
             }
             ps.executeBatch()
         }
     }
 
-    fun courses(lessons: List<CourseLessonRow>, vars: List<CourseVarRow>) {
+    fun courses(lessons: List<CourseLessonRow>, vars: List<CourseVarRow>, positions: List<CoursePosRow> = emptyList()) {
         conn.prepareStatement("INSERT INTO course_lessons VALUES(?,?,?,?,?,?,?,?)").use { ps ->
             for (l in lessons) {
                 ps.setString(1, l.id); ps.setString(2, l.course); ps.setInt(3, l.seq); ps.setString(4, l.chapter); ps.setString(5, l.title)
@@ -116,15 +126,25 @@ class KnowledgeDbWriter(private val file: File) : AutoCloseable {
             }
             ps.executeBatch()
         }
-        conn.prepareStatement("INSERT INTO course_vars VALUES(?,?,?,?,?,?,?,?,?,?)").use { ps ->
+        conn.prepareStatement("INSERT INTO course_vars VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").use { ps ->
             for (v in vars) {
                 ps.setString(1, v.id); ps.setString(2, v.lessonId); ps.setInt(3, v.seedIndex + 1); ps.setString(4, v.parentId); ps.setString(5, v.title)
                 if (v.startSec != null) ps.setInt(6, v.startSec) else ps.setNull(6, java.sql.Types.INTEGER)
                 if (v.endSec != null) ps.setInt(7, v.endSec) else ps.setNull(7, java.sql.Types.INTEGER)
                 ps.setString(8, v.quote); ps.setString(9, v.explanation); ps.setInt(10, v.sort)
+                ps.setInt(11, v.branchPly); ps.setString(12, v.verification)
                 ps.addBatch()
             }
             ps.executeBatch()
+        }
+        if (positions.isNotEmpty()) {
+            conn.prepareStatement("INSERT INTO course_pos VALUES(?,?,?,?)").use { ps ->
+                for (p in positions) {
+                    ps.setLong(1, p.posKey); ps.setString(2, p.varId); ps.setInt(3, p.ply); ps.setString(4, p.nextMove)
+                    ps.addBatch()
+                }
+                ps.executeBatch()
+            }
         }
     }
 

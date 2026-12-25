@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +47,7 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.BookLine
+import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.user.CardSources
@@ -66,6 +68,8 @@ import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import kotlinx.coroutines.Dispatchers
@@ -85,8 +89,8 @@ internal data class PlyInfo(
     val text: String,
 )
 
-/** 速背一条线最多导读的半回合数（约 8~12 回合）。 */
-internal const val SPRINT_MAX_PLIES = 24
+/** 速背一条线最多导读的半回合数（支持课程 25~32 步深水变化）。 */
+internal const val SPRINT_MAX_PLIES = 40
 
 internal fun sprintPlies(line: BookLine): Int = line.moves.size.coerceAtMost(SPRINT_MAX_PLIES)
 
@@ -128,10 +132,12 @@ internal fun SkeletonSprintPane(
     page: OpeningsPage.Sprint,
     onBack: () -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
+    onOpenCourse: (String?, Side) -> Unit = { _, _ -> },
 ) {
     var systemId by remember(page) { mutableStateOf(page.systemId) }
     var side by remember(page) { mutableStateOf(page.side) }
-    var active by remember(page) { mutableStateOf<BookLine?>(null) }
+    var active by remember(page) { mutableStateOf<Pair<BookLine, CourseVariation?>?>(null) }
+    val listState = rememberLazyListState()
     val summary = model.system(systemId) ?: model.systems.firstOrNull()
     val kb = model.kb
     if (kb == null || summary == null) {
@@ -141,16 +147,22 @@ internal fun SkeletonSprintPane(
         }
         return
     }
-    val line = active
-    if (line != null) {
-        SprintSession(model, kb, line, side, onExit = { active = null }, onOpenTree = onOpenTree)
+    val running = active
+    if (running != null) {
+        SprintSession(model, kb, running.first, side, courseVar = running.second, onExit = { active = null }, onOpenTree = onOpenTree)
         return
     }
+    val nav = LocalAppNavigator.current
     val sideStr = OpeningLogic.sideValue(side)
     fun progress(l: BookLine) = OpeningLogic.progressOf(model.cards.lineCards(l.id).filter { it.userSide == sideStr && !it.mirrored })
     val mastered = summary.skeletons.count { progress(it).isMastered }
     val unlocked = OpeningLogic.unlockedCount(mastered, summary.skeletons.size, summary.deeper.size)
     val shownDeeper = summary.deeper.take((unlocked + 8).coerceAtMost(summary.deeper.size))
+    val featuredCourse = remember(summary.courseVars) {
+        summary.courseVars
+            .sortedWith(compareByDescending<CourseVariation> { it.verification == "video" }.thenByDescending { it.line.moves.size })
+            .take(5)
+    }
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader("骨架速背 · ${summary.system.name}", "骨架已掌握 $mastered/${summary.skeletons.size} · 枝叶已解锁 $unlocked/${summary.deeper.size}", onBack)
@@ -159,7 +171,7 @@ internal fun SkeletonSprintPane(
                 SmallAction(s.system.name, onClick = { systemId = s.system.id }, filled = s.system.id == summary.system.id, color = OpeningColors.Vermilion)
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("我执", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
@@ -171,7 +183,45 @@ internal fun SkeletonSprintPane(
             if (summary.system.blurb.isNotBlank()) item { NoteBlock("体系要旨", summary.system.blurb, accent = OpeningColors.Indigo) }
             item { SectionLabel("主干骨架", "3~5 分钟导读 + 默写，掌握后解锁枝叶") }
             items(summary.skeletons, key = { "s${it.id}" }) { l ->
-                SprintLineRow(l, progress(l), locked = false, onClick = { active = l })
+                SprintLineRow(l, progress(l), locked = false, onClick = { active = l to null })
+            }
+            if (summary.courseVars.isNotEmpty()) {
+                item {
+                    SectionLabel(
+                        "课程深谱 · 布局一点通（${summary.courseVars.size} 条）",
+                        "免解锁 · 最深 ${summary.courseVars.maxOf { it.line.moves.size }} 步",
+                    )
+                }
+                items(featuredCourse, key = { "cv${it.id}" }) { v ->
+                    CourseVariationRow(
+                        v = v,
+                        progress = progress(v.line),
+                        onSprint = { active = v.line to v },
+                        onVideo = { nav.open(NavRequest.Study(lessonId = v.lessonId, variationId = v.id, autoSeek = true)) },
+                        onTree = {
+                            onOpenTree(
+                                OpeningsPage.Tree(
+                                    startFen = v.line.startFen,
+                                    moves = v.line.moves,
+                                    cursor = v.line.moves.size,
+                                    preferMirror = OpeningLogic.inferPreferMirror(v.line.startFen, v.line.moves),
+                                    orientation = side,
+                                ),
+                            )
+                        },
+                    )
+                }
+                if (summary.courseVars.size > featuredCourse.size) {
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                            SmallAction(
+                                "查看本体系全部 ${summary.courseVars.size} 条课程深谱 ›",
+                                onClick = { onOpenCourse(summary.system.id, side) },
+                                color = OpeningColors.Vermilion,
+                            )
+                        }
+                    }
+                }
             }
             item {
                 SectionLabel(
@@ -181,7 +231,7 @@ internal fun SkeletonSprintPane(
             }
             if (summary.deeper.isEmpty()) item { NoteBlock(null, "此体系暂无更深的谱线。", accent = OpeningColors.Ochre) }
             items(shownDeeper.withIndex().toList(), key = { "d${it.value.id}" }) { (i, l) ->
-                SprintLineRow(l, progress(l), locked = i >= unlocked, onClick = { if (i < unlocked) active = l else model.toast("先掌握更多骨架以解锁此变例") })
+                SprintLineRow(l, progress(l), locked = i >= unlocked, onClick = { if (i < unlocked) active = l to null else model.toast("先掌握更多骨架以解锁此变例") })
             }
             if (shownDeeper.size < summary.deeper.size) {
                 item {
@@ -196,10 +246,13 @@ internal fun SkeletonSprintPane(
         }
         ToolBar(Modifier.padding(bottom = 6.dp)) {
             val next = summary.skeletons.firstOrNull { !progress(it).isMastered } ?: summary.skeletons.firstOrNull()
-            ToolButton(OpeningIcons.Skeleton, "速背下一条", onClick = { next?.let { active = it } }, enabled = next != null)
+            ToolButton(OpeningIcons.Skeleton, "速背下一条", onClick = { next?.let { active = it to null } }, enabled = next != null)
             ToolButton(OpeningIcons.Tree, "体系星图", onClick = {
                 onOpenTree(OpeningsPage.Tree(summary.startFen, summary.trunk, preferMirror = true, orientation = side))
             })
+            if (summary.courseVars.isNotEmpty()) {
+                ToolButton(YiJieIcons.Study, "课程深谱", onClick = { onOpenCourse(summary.system.id, side) })
+            }
             ToolButton(YiJieIcons.Flip, if (side == Side.RED) "改执黑" else "改执红", onClick = { side = side.opponent })
         }
     }
@@ -275,17 +328,19 @@ internal fun kindLabel(kind: String) = when (kind) {
 
 private enum class SprintPhase { LEARN, QUIZ, DONE }
 
-/** 一次速背：导读（逐步讲解战略意图）→ 默写（对手自动应着）→ 记入 FSRS。 */
+/** 一次速背：导读（逐步讲解战略意图与课程原注）→ 默写（对手自动应着）→ 记入 FSRS。 */
 @Composable
-private fun SprintSession(
+internal fun SprintSession(
     model: OpeningsModel,
     kb: KnowledgeBase,
     line: BookLine,
     side: Side,
+    courseVar: CourseVariation? = null,
     onExit: () -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
 ) {
     val feedback = LocalGameFeedback.current
+    val navigator = LocalAppNavigator.current
     val start = remember(line) { Fen.parse(line.startFen, strict = false) }
     val moves = remember(line) { OpeningLogic.legalPrefix(line.startFen, line.moves.take(sprintPlies(line))) }
     val record = remember(line) { GameRecord.of(start, moves) }
@@ -387,18 +442,27 @@ private fun SprintSession(
         val boardMax = maxHeight * 0.45f
         Column(Modifier.fillMaxSize()) {
             PaneHeader(
-                line.name,
+                courseVar?.title ?: line.name,
                 when (phase) {
-                    SprintPhase.LEARN -> "导读 ${ply}/${moves.size} · ${kindLabel(line.kind)} · 我执${if (side == Side.RED) "红" else "黑"}"
+                    SprintPhase.LEARN -> "导读 ${ply}/${moves.size} · ${courseVar?.let { "第${it.lessonId.removePrefix("C")}讲" } ?: kindLabel(line.kind)} · 我执${if (side == Side.RED) "红" else "黑"}"
                     SprintPhase.QUIZ -> "默写 · 第 ${userPlies.count { it < quizPly } + 1}/${userPlies.size} 着 · 错 ${wrongAt.size}"
                     SprintPhase.DONE -> "完成 · 一次走对 ${userPlies.size - wrongAt.distinct().size}/${userPlies.size}"
                 },
                 onExit,
             ) {
-                StatusPill(
-                    "${OpeningLogic.durationText(elapsed)} / 3–5′",
-                    color = if (elapsed > 5 * 60_000) OpeningColors.Vermilion else OpeningColors.Pine,
-                )
+                if (courseVar != null) {
+                    SmallAction(
+                        "看视频",
+                        onClick = { navigator.open(NavRequest.Study(lessonId = courseVar.lessonId, variationId = courseVar.id, autoSeek = true)) },
+                        icon = YiJieIcons.Play,
+                        color = OpeningColors.Indigo,
+                    )
+                } else {
+                    StatusPill(
+                        "${OpeningLogic.durationText(elapsed)} / 3–5′",
+                        color = if (elapsed > 5 * 60_000) OpeningColors.Vermilion else OpeningColors.Pine,
+                    )
+                }
             }
             BoardWithSidebar(maxBoardHeight = boardMax) { m ->
                 val arrows = when {
@@ -446,7 +510,7 @@ private fun SprintSession(
             )
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (phase) {
-                    SprintPhase.LEARN -> LearnNotes(line, infos, ply, model.system(line.systemId)?.system?.blurb)
+                    SprintPhase.LEARN -> LearnNotes(line, infos, ply, model.system(line.systemId)?.system?.blurb, courseVar)
                     SprintPhase.QUIZ -> QuizNotes(hint, moves.getOrNull(quizPly)?.let { record.notation[quizPly] }, wrongAt.isNotEmpty() && hint)
                     SprintPhase.DONE -> DoneNotes(line, userPlies, wrongAt.toSet(), record, elapsed, saved)
                 }
@@ -486,10 +550,14 @@ private fun SprintSession(
 }
 
 @Composable
-private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: String?) {
+private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: String?, courseVar: CourseVariation? = null) {
     if (ply == 0) {
-        val intro = line.explanation?.takeIf { it.isNotBlank() } ?: blurb?.takeIf { it.isNotBlank() }
-        NoteBlock("导读", intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = OpeningColors.Indigo)
+        val intro = courseVar?.explanation?.takeIf { it.isNotBlank() } ?: line.explanation?.takeIf { it.isNotBlank() } ?: blurb?.takeIf { it.isNotBlank() }
+        val header = if (courseVar != null) "课程导读 · 全线 ${sprintPlies(line)} 步（${courseVar.verificationLabel}）" else "导读"
+        NoteBlock(header, intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = OpeningColors.Indigo)
+        courseVar?.quote?.takeIf { it.isNotBlank() }?.let { q ->
+            NoteBlock("黄老师原话", q, accent = OpeningColors.Vermilion)
+        }
         if (intro != null) NoteBlock(null, "逐步浏览后点「开始默写」：对手着法自动走出，你凭记忆走出己方每一着。", accent = OpeningColors.Pine)
         return
     }
@@ -502,12 +570,16 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("${(ply + 1) / 2}. ${if (ply % 2 == 0) "… " else ""}${info.chinese}", fontFamily = BrandKaiFamily, fontSize = 22.sp, color = if (ply % 2 == 1) palette.redInk else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(10.dp))
-        if (info.pct != null) StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
+        if (info.pct != null && info.games > 0) StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
+        else if (courseVar != null) StatusPill("课程深谱", color = OpeningColors.Pine)
         Spacer(Modifier.width(6.dp))
         StatusPill("红${OpeningLogic.evalText(info.evalRedAfter)}", color = OpeningColors.Indigo)
     }
     if (!info.name.isNullOrBlank()) {
         Text("定式：${info.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
+    }
+    line.comments.getOrNull(ply - 1)?.takeIf { it.isNotBlank() }?.let { comment ->
+        NoteBlock("黄老师注解", comment, accent = OpeningColors.Vermilion)
     }
     NoteBlock("战略意图 · ${info.headline}", info.text, accent = OpeningColors.Pine)
     if (ply == 1 && !line.explanation.isNullOrBlank()) NoteBlock("布局要旨", line.explanation!!, accent = OpeningColors.Indigo)

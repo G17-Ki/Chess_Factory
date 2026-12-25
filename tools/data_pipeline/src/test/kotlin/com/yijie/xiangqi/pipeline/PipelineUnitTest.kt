@@ -159,4 +159,29 @@ class PipelineUnitTest {
         assertTrue("无关" !in c05 && "---" !in c05)
         assertTrue("## 结构" !in notes["C07"]!!)
     }
+
+    @Test
+    fun bookRetainsDeepCourseMovesAndSeedReconstructsAllCourses() {
+        val b = BookBuilder(maxPly = 8, minGames = 5, seedMaxPly = 40)
+        val p = Position.startpos()
+        val line = uci("h2e2 h9g7 h0g2 i9h9 i0h0 b9c7 c3c4 c6c5 b0c2 a9b9")
+        for (m in line) {
+            b.addCourse(p, m, "课程深谱")
+            p.makeMove(m)
+        }
+        val (nodes, edges) = b.build()
+        assertEquals(line.size + 1, nodes.size)
+        assertEquals(line.size, edges.size)
+        assertTrue(edges.all { it.acc.fromCourse && it.acc.games == 0 })
+
+        // 验证仓库中黄丹青 47 讲 391 条变化全部自初始局面合法还原
+        val contentDir = File(com.yijie.xiangqi.engine.HostEngine.repoRoot(), "content")
+        val seed = SeedContent(contentDir, Stats())
+        val lines = seed.lines()
+        assertEquals(391, seed.courseVars.size)
+        assertEquals(47, seed.courseVars.map { it.lessonId }.distinct().size)
+        assertTrue(seed.courseVars.all { lines[it.seedIndex].startFen == Position.START_FEN })
+        assertTrue(seed.courseVars.maxOf { lines[it.seedIndex].moves.size } >= 32)
+        assertTrue(seed.coursePositions.size > 4000)
+    }
 }

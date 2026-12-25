@@ -44,10 +44,13 @@ sealed interface NavRequest {
         val userSide: com.yijie.xiangqi.core.Side? = null,
     ) : NavRequest { override val tab get() = AppTab.SPAR }
 
-    /** 在打谱台打开一盘棋：知识库名局 / 用户对局 / 任意着法序列。 */
+    /** 在打谱台打开一盘棋：知识库名局 / 用户对局 / 视频课程某讲某变化 / 任意着法序列。 */
     data class Study(
         val masterGameId: Long? = null,
         val userGameId: Long? = null,
+        val lessonId: String? = null,
+        val variationId: String? = null,
+        val autoSeek: Boolean = false,
         val startFen: String = Position.START_FEN,
         val moves: List<String> = emptyList(),
         val title: String = "",
@@ -57,11 +60,12 @@ sealed interface NavRequest {
     /** 打开飞刀实验室的指定飞刀。 */
     data class Trap(val trapId: Long) : NavRequest { override val tab get() = AppTab.TRAPS }
 
-    /** 在开局树中定位局面（startFen + moves），或打开某条 line。 */
+    /** 在开局树中定位局面（startFen + moves，[cursor] 为空时停在末尾），或打开某条 line。 */
     data class Opening(
         val startFen: String = Position.START_FEN,
         val moves: List<String> = emptyList(),
         val lineId: Long? = null,
+        val cursor: Int? = null,
     ) : NavRequest { override val tab get() = AppTab.OPENINGS }
 
     /** 打开段位成长下的某个子页（如错题本、设置）。 */

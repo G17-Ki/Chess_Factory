@@ -114,15 +114,24 @@ class RealKnowledgeDbTest {
         assertEquals(lessons.sortedBy { it.seq }.map { it.id }, lessons.map { it.id })
         assertTrue(lessons.all { it.notes.isNotBlank() && it.chapter.isNotBlank() })
         assertEquals(setOf("22", "22.2", "22.3"), lessons.filter { it.videoKey.startsWith("22") }.map { it.videoKey }.toSet())
-        val c05 = kb.courseLesson("C05")!!
-        val vars = kb.courseVariations("C05")
-        assertEquals(c05.variationCount, vars.size)
-        assertTrue(vars.isNotEmpty() && vars.all { it.startSec != null && it.line.moves.isNotEmpty() })
-        for (v in vars) {
+        assertEquals(47, lessons.count { it.variationCount > 0 })
+        val c08 = kb.courseLesson("C08")!!
+        val c08Vars = kb.courseVariations("C08")
+        assertEquals(c08.variationCount, c08Vars.size)
+        assertTrue(c08Vars.any { it.line.moves.size >= 31 && it.branchPly > 0 && it.verification == "video" })
+        val allVars = kb.allCourseVariations()
+        assertEquals(391, allVars.size)
+        assertEquals(391, lessons.sumOf { it.variationCount })
+        assertTrue("全部课程变化应从初始局面起完整展开", allVars.all { it.line.startFen == Position.START_FEN && it.line.moves.isNotEmpty() })
+        assertTrue(allVars.maxOf { it.line.moves.size } >= 32)
+        for (v in allVars) {
             val pos = Fen.parse(v.line.startFen, strict = false)
             for (m in v.line.moves) { assertTrue(v.id, pos.isLegal(m)); pos.makeMove(m) }
         }
-        assertEquals(228, lessons.sumOf { it.variationCount })
+        // 中炮首着后局面应能命中大量课程变化
+        val afterCannon = Position.startpos().also { it.makeMove(com.yijie.xiangqi.core.Move.parse("h2e2")) }
+        val hits = kb.courseMatchesAt(afterCannon.canonicalKey)
+        assertTrue("炮二平五后应命中课程变化", hits.size >= 50)
         assertEquals(null, kb.courseLesson("C99"))
     }
 }

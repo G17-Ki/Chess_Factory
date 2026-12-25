@@ -1,12 +1,13 @@
 {
-  "course": "黄丹青《布局一点通》（完整课程精选语料）",
+  "course": "黄丹青《布局一点通》（全47讲逐着开局语料）",
   "notes": [
-    "仅保留已完成并经过 UCCI/中文记谱/FEN 连续性校验的 15 门完整课程，已清除本地文件路径与未完成半成品。",
-    "所有变化尚未经 Pikafish 引擎评分，入库应用前须由数据管线统一验算。"
+    "覆盖全套课程全部 47 讲实战布局课（C02 为总论简介课，无棋盘着法）。",
+    "其中 18 讲（原 15 讲 + C08/C09/C22.2）已对照标准 MP4 视频棋盘逐着核验；其余 29 讲由第 16 节文字复原并保留【原】/【推】/【待核】标注，全部经 core-xiangqi 规则与 FEN 连续性校验。",
+    "数据管线入库时统一从初始局面还原完整路径，喂入开局 DAG 并由 Pikafish 统一验算评分。"
   ],
-  "total_courses": 15,
-  "total_variations": 228,
-  "total_moves": 1001,
+  "total_courses": 47,
+  "total_variations": 391,
+  "total_moves": 3236,
   "courses": [
     {
       "course_id": "C03",
@@ -49,6 +50,62 @@
       "move_count": 56
     },
     {
+      "course_id": "C08",
+      "title": "急进中兵定势剖析",
+      "status": "video_verified",
+      "file": "C08.json",
+      "variation_count": 6,
+      "move_count": 125
+    },
+    {
+      "course_id": "C09",
+      "title": "五九炮大套路阵势分解",
+      "status": "video_verified",
+      "file": "C09.json",
+      "variation_count": 6,
+      "move_count": 157
+    },
+    {
+      "course_id": "C10",
+      "title": "红盘河马阵势特点",
+      "status": "transcript_restored",
+      "file": "C10.json",
+      "variation_count": 5,
+      "move_count": 104
+    },
+    {
+      "course_id": "C11",
+      "title": "五六炮进攻思路",
+      "status": "transcript_restored",
+      "file": "C11.json",
+      "variation_count": 4,
+      "move_count": 70
+    },
+    {
+      "course_id": "C12",
+      "title": "五七炮进攻两种形式",
+      "status": "transcript_restored",
+      "file": "C12.json",
+      "variation_count": 6,
+      "move_count": 91
+    },
+    {
+      "course_id": "C13",
+      "title": "黑左马盘河如何应对？",
+      "status": "transcript_restored",
+      "file": "C13.json",
+      "variation_count": 5,
+      "move_count": 69
+    },
+    {
+      "course_id": "C14",
+      "title": "中炮进三兵阵势转换",
+      "status": "transcript_restored",
+      "file": "C14.json",
+      "variation_count": 9,
+      "move_count": 95
+    },
+    {
       "course_id": "C15",
       "title": "顺炮直车对横车的演变过程",
       "status": "complete",
@@ -65,6 +122,70 @@
       "move_count": 102
     },
     {
+      "course_id": "C17",
+      "title": "布局大忌一子多动",
+      "status": "transcript_restored",
+      "file": "C17.json",
+      "variation_count": 5,
+      "move_count": 66
+    },
+    {
+      "course_id": "C18",
+      "title": "骑河车的威力",
+      "status": "transcript_restored",
+      "file": "C18.json",
+      "variation_count": 4,
+      "move_count": 50
+    },
+    {
+      "course_id": "C19",
+      "title": "巡河车的运用",
+      "status": "transcript_restored",
+      "file": "C19.json",
+      "variation_count": 4,
+      "move_count": 62
+    },
+    {
+      "course_id": "C20",
+      "title": "黑边马的弱点",
+      "status": "transcript_restored",
+      "file": "C20.json",
+      "variation_count": 5,
+      "move_count": 71
+    },
+    {
+      "course_id": "C21",
+      "title": "红两头蛇的进攻方法",
+      "status": "transcript_restored",
+      "file": "C21.json",
+      "variation_count": 6,
+      "move_count": 95
+    },
+    {
+      "course_id": "C22",
+      "title": "顺炮缓开车该如何布局？",
+      "status": "transcript_restored",
+      "file": "C22.json",
+      "variation_count": 6,
+      "move_count": 68
+    },
+    {
+      "course_id": "C22.2",
+      "title": "推荐一招进攻反宫马",
+      "status": "video_verified",
+      "file": "C22.2.json",
+      "variation_count": 4,
+      "move_count": 68
+    },
+    {
+      "course_id": "C22.3",
+      "title": "推荐一招进攻反宫马",
+      "status": "transcript_restored",
+      "file": "C22.3.json",
+      "variation_count": 7,
+      "move_count": 100
+    },
+    {
       "course_id": "C23",
       "title": "推荐一招进攻反宫马",
       "status": "complete",
@@ -79,6 +200,118 @@
       "file": "C24.json",
       "variation_count": 23,
       "move_count": 114
+    },
+    {
+      "course_id": "C25",
+      "title": "对称图形怎么进攻？",
+      "status": "transcript_restored",
+      "file": "C25.json",
+      "variation_count": 4,
+      "move_count": 32
+    },
+    {
+      "course_id": "C26",
+      "title": "列手炮的另一种布阵形式",
+      "status": "transcript_restored",
+      "file": "C26.json",
+      "variation_count": 6,
+      "move_count": 75
+    },
+    {
+      "course_id": "C27",
+      "title": "单提马怕不怕中炮？",
+      "status": "transcript_restored",
+      "file": "C27.json",
+      "variation_count": 4,
+      "move_count": 46
+    },
+    {
+      "course_id": "C28",
+      "title": "进攻拐角马的要点",
+      "status": "transcript_restored",
+      "file": "C28.json",
+      "variation_count": 4,
+      "move_count": 40
+    },
+    {
+      "course_id": "C29",
+      "title": "冷僻布局鸳鸯炮",
+      "status": "transcript_restored",
+      "file": "C29.json",
+      "variation_count": 4,
+      "move_count": 42
+    },
+    {
+      "course_id": "C30",
+      "title": "巡河炮进攻龟背炮",
+      "status": "transcript_restored",
+      "file": "C30.json",
+      "variation_count": 5,
+      "move_count": 60
+    },
+    {
+      "course_id": "C31",
+      "title": "打击黑叠炮的妙招",
+      "status": "transcript_restored",
+      "file": "C31.json",
+      "variation_count": 4,
+      "move_count": 42
+    },
+    {
+      "course_id": "C32",
+      "title": "河头堡垒的利与弊",
+      "status": "transcript_restored",
+      "file": "C32.json",
+      "variation_count": 6,
+      "move_count": 77
+    },
+    {
+      "course_id": "C33",
+      "title": "黑第一步弃空头？？",
+      "status": "transcript_restored",
+      "file": "C33.json",
+      "variation_count": 5,
+      "move_count": 43
+    },
+    {
+      "course_id": "C34",
+      "title": "黑进7卒对抗过宫炮构思",
+      "status": "transcript_restored",
+      "file": "C34.json",
+      "variation_count": 4,
+      "move_count": 46
+    },
+    {
+      "course_id": "C35",
+      "title": "黑中炮对抗过宫炮要领",
+      "status": "transcript_restored",
+      "file": "C35.json",
+      "variation_count": 6,
+      "move_count": 88
+    },
+    {
+      "course_id": "C36",
+      "title": "如何对付士角炮开局？",
+      "status": "transcript_restored",
+      "file": "C36.json",
+      "variation_count": 6,
+      "move_count": 83
+    },
+    {
+      "course_id": "C37",
+      "title": "金钩炮先手微弱",
+      "status": "transcript_restored",
+      "file": "C37.json",
+      "variation_count": 6,
+      "move_count": 62
+    },
+    {
+      "course_id": "C38",
+      "title": "卒底炮的威力",
+      "status": "transcript_restored",
+      "file": "C38.json",
+      "variation_count": 4,
+      "move_count": 50
     },
     {
       "course_id": "C39",
@@ -126,7 +359,31 @@
       "status": "complete",
       "file": "C44.json",
       "variation_count": 11,
-      "move_count": 54
+      "move_count": 57
+    },
+    {
+      "course_id": "C45",
+      "title": "飞相局对士角炮基本原理",
+      "status": "transcript_restored",
+      "file": "C45.json",
+      "variation_count": 2,
+      "move_count": 37
+    },
+    {
+      "course_id": "C46",
+      "title": "飞相局对左中炮布阵详解",
+      "status": "transcript_restored",
+      "file": "C46.json",
+      "variation_count": 6,
+      "move_count": 72
+    },
+    {
+      "course_id": "C47",
+      "title": "进马局（完结篇）",
+      "status": "transcript_restored",
+      "file": "C47.json",
+      "variation_count": 5,
+      "move_count": 46
     }
   ]
 }

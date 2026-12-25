@@ -47,6 +47,7 @@ import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.cloud.CloudResult
+import com.yijie.xiangqi.data.knowledge.CoursePositionHit
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.engine.SearchLimit
@@ -84,6 +85,8 @@ internal data class TreeChild(
     val cpLoss: Int?,
     val heat: MasteryHeat,
     val weapon: Boolean,
+    val courseTag: String? = null,
+    val isCourseOnly: Boolean = false,
 )
 
 /** 星图当前节点。 */
@@ -97,6 +100,7 @@ internal data class TreeNode(
     val systemName: String?,
     val lastName: String?,
     val heat: MasteryHeat,
+    val courseHits: List<CoursePositionHit> = emptyList(),
 )
 
 internal fun buildTreeNode(
@@ -109,6 +113,8 @@ internal fun buildTreeNode(
 ): TreeNode {
     val pos = record.positionAt(cursor)
     val look = kb.graph.lookup(pos)
+    val courseHits = kb.courseMatchesAt(pos.canonicalKey)
+    val hitsByCanonMove = courseHits.filter { it.nextMoveUci != null }.groupBy { it.nextMoveUci!! }
     val weaponSet = weapons.filter { it.positionKey == pos.canonicalKey }.mapNotNull { w ->
         val wp = runCatching { Fen.parse(w.fen, strict = false) }.getOrNull() ?: return@mapNotNull null
         val wm = Move.parseOrNull(w.move) ?: return@mapNotNull null
@@ -116,6 +122,14 @@ internal fun buildTreeNode(
     }.toSet()
     val children = if (look == null) emptyList() else kb.edgesDetailed(look.key).mapNotNull { e ->
         val m = OpeningLogic.displayMove(pos, e.move, preferMirror) ?: return@mapNotNull null
+        val canonUci = OpeningLogic.canonicalMove(pos, m).uci
+        val moveHits = hitsByCanonMove[canonUci].orEmpty()
+        val distinctLessons = moveHits.map { it.lessonNumber }.distinct()
+        val tag = when {
+            distinctLessons.isEmpty() -> if ("course" in e.source) "课程" else null
+            distinctLessons.size == 1 -> "第${distinctLessons.first()}讲"
+            else -> "第${distinctLessons.first()}讲+${distinctLessons.size - 1}"
+        }
         TreeChild(
             move = m,
             chinese = Notation.toChinese(pos, m),
@@ -129,9 +143,11 @@ internal fun buildTreeNode(
             evalRed = kb.position(e.toKey)?.evalCp,
             cpLoss = e.cpLoss,
             heat = cards.heatOfMove(pos, m),
-            weapon = OpeningLogic.canonicalMove(pos, m).uci in weaponSet,
+            weapon = canonUci in weaponSet,
+            courseTag = tag,
+            isCourseOnly = e.games == 0 && "course" in e.source,
         )
-    }.distinctBy { it.move }.sortedByDescending { it.games }
+    }.distinctBy { it.move }.sortedWith(compareByDescending<TreeChild> { it.games }.thenByDescending { it.courseTag != null })
     // 沿路径寻找最近的体系与定式名
     var systemId: String? = null
     var lastName: String? = null
@@ -152,6 +168,7 @@ internal fun buildTreeNode(
         systemName = systemId?.let { kb.system(it)?.name },
         lastName = lastName,
         heat = cards.heatAt(pos.canonicalKey),
+        courseHits = courseHits,
     )
 }
 
@@ -201,6 +218,7 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
     val record = remember(start, path) { GameRecord.of(start, path) }
     val pos = record.positionAt(cursor)
     val fen = Fen.format(pos)
+    var showAllCourseHits by remember(fen) { mutableStateOf(false) }
     val node by produceState<TreeNode?>(null, record, cursor, preferMirror, model.cards, model.weapons) {
         value = withContext(Dispatchers.IO) { buildTreeNode(kb, record, cursor, preferMirror, model.cards, model.weapons) }
     }
@@ -346,6 +364,52 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                     }
                     remoteSection("引擎候选", engine, pos, ::play, null)
                 }
+                if (current != null && current.courseHits.isNotEmpty()) {
+                    val hits = if (showAllCourseHits) current.courseHits else current.courseHits.take(4)
+                    item(key = "ch-header") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 10.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "布局一点通 · 课程深化 (${current.courseHits.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = OpeningColors.Vermilion,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (current.courseHits.size > 4) {
+                                TextButton(onClick = { showAllCourseHits = !showAllCourseHits }) {
+                                    Text(if (showAllCourseHits) "收起" else "展开全部")
+                                }
+                            }
+                        }
+                    }
+                    items(hits, key = { "ch-${it.varId}-${it.ply}" }) { h ->
+                        CourseHitRow(
+                            hit = h,
+                            onExtend = {
+                                model.launch {
+                                    val line = withContext(Dispatchers.IO) { kb.line(h.lineId) }
+                                    if (line != null && line.moves.isNotEmpty()) {
+                                        val lineStart = Fen.parse(line.startFen, strict = false)
+                                        val check = lineStart.copy()
+                                        for (m in line.moves.take(h.ply)) { if (check.isLegal(m)) check.makeMove(m) }
+                                        val needMirror = check.key != pos.key && check.mirrorKey == pos.key
+                                        val (newFen, newMoves) = if (needMirror) OpeningLogic.mirrorPath(line.startFen, line.moves) else (line.startFen to line.moves)
+                                        start = Fen.parse(newFen, strict = false)
+                                        path = newMoves
+                                        cursor = h.ply.coerceIn(0, newMoves.size)
+                                        preferMirror = OpeningLogic.inferPreferMirror(newFen, newMoves)
+                                        model.toast("已载入「第${h.lessonNumber}讲 · ${h.varTitle}」（延展至 ${newMoves.size} 步）")
+                                    }
+                                }
+                            },
+                            onVideo = {
+                                navigator.open(NavRequest.Study(lessonId = h.lessonId, variationId = h.varId, autoSeek = true))
+                            },
+                        )
+                    }
+                }
                 if (cloudOpen) {
                     remoteSection("云库延伸 · ChessDB", cloud, pos, ::play) { row ->
                         model.launch {
@@ -459,17 +523,27 @@ private fun TreeChildRow(c: TreeChild, mover: Side, onClick: () -> Unit) {
                     Spacer(Modifier.width(4.dp))
                     Icon(OpeningIcons.Star, contentDescription = "秘密武器", tint = OpeningColors.Ochre, modifier = Modifier.size(16.dp))
                 }
+                if (c.courseTag != null) {
+                    Spacer(Modifier.width(6.dp))
+                    StatusPill(c.courseTag, color = OpeningColors.Vermilion)
+                }
                 Spacer(Modifier.width(8.dp))
-                Text(OpeningLogic.pctText(c.pct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = OpeningColors.Ochre)
-                Spacer(Modifier.width(6.dp))
-                Text(OpeningLogic.gamesText(c.games), fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                if (c.isCourseOnly) {
+                    Text("课程深谱", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OpeningColors.Pine)
+                } else {
+                    Text(OpeningLogic.pctText(c.pct), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = OpeningColors.Ochre, maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(6.dp))
+                    Text(OpeningLogic.gamesText(c.games), fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
             }
             val name = listOfNotNull(c.eco?.takeIf { it.isNotBlank() }, c.name?.takeIf { it.isNotBlank() }).joinToString(" ")
             if (name.isNotEmpty()) {
                 Text(name, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(4.dp))
-            WdlStrip(c.red, c.draw, c.black, Modifier.fillMaxWidth(0.9f))
+            if (!c.isCourseOnly && (c.red + c.draw + c.black) > 0) {
+                Spacer(Modifier.height(4.dp))
+                WdlStrip(c.red, c.draw, c.black, Modifier.fillMaxWidth(0.9f))
+            }
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 56.dp)) {
@@ -508,6 +582,47 @@ private fun CandidateRowView(r: CandidateRow, mover: Side, onPlay: (Move) -> Uni
             Spacer(Modifier.width(6.dp))
             SmallAction("存", onClick = { onSave(r) }, icon = OpeningIcons.Star, color = OpeningColors.Ochre)
         }
+    }
+}
+
+@Composable
+private fun CourseHitRow(hit: CoursePositionHit, onExtend: () -> Unit, onVideo: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(OpeningColors.Vermilion.copy(alpha = 0.06f))
+            .clickable(role = Role.Button, onClick = onExtend)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "第${hit.lessonNumber}讲 · ${hit.varTitle}",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    append(hit.lessonTitle)
+                    append(" · 延展至 ${hit.totalPlies} 步")
+                    hit.startSec?.let { append(" · ${formatVideoSec(it)}") }
+                },
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        SmallAction("延伸", onClick = onExtend, color = OpeningColors.Pine)
+        Spacer(Modifier.width(6.dp))
+        SmallAction("视频", onClick = onVideo, icon = YiJieIcons.Play, color = OpeningColors.Indigo)
     }
 }
 

@@ -64,18 +64,28 @@ object KnowledgeGate {
             st.executeQuery("SELECT id, start_fen, moves FROM lines").use { rs ->
                 while (rs.next()) if (replay("lines", rs.getString(2), rs.getString(3), rs.getInt(1)) != null) ok("lines")
             }
-            // 课程变化：必须指向存在的线路与课程
+            // 课程变化：必须指向存在的线路与课程，分支起点不越界
             st.executeQuery(
-                "SELECT v.id, l.id, c.id, v.start_sec, v.end_sec FROM course_vars v LEFT JOIN lines l ON l.id = v.line_id LEFT JOIN course_lessons c ON c.id = v.lesson_id",
+                "SELECT v.id, l.id, c.id, v.start_sec, v.end_sec, v.branch_ply, l.moves FROM course_vars v LEFT JOIN lines l ON l.id = v.line_id LEFT JOIN course_lessons c ON c.id = v.lesson_id",
             ).use { rs ->
                 while (rs.next()) {
                     val id = rs.getString(1)
+                    val moveCount = rs.getString(7)?.split(' ')?.count { it.isNotEmpty() } ?: 0
+                    val branchPly = rs.getInt(6)
                     when {
                         rs.getObject(2) == null -> bad("course_vars", "$id 指向不存在的线路")
                         rs.getObject(3) == null -> bad("course_vars", "$id 指向不存在的课程")
                         rs.getObject(4) != null && rs.getObject(5) != null && rs.getInt(5) < rs.getInt(4) -> bad("course_vars", "$id 时间段倒置")
+                        branchPly < 0 || branchPly > moveCount -> bad("course_vars", "$id branch_ply=$branchPly 越界($moveCount)")
                         else -> ok("course_vars")
                     }
+                }
+            }
+            st.executeQuery(
+                "SELECT p.var_id, v.id FROM course_pos p LEFT JOIN course_vars v ON v.id = p.var_id",
+            ).use { rs ->
+                while (rs.next()) {
+                    if (rs.getObject(2) == null) bad("course_pos", "${rs.getString(1)} 指向不存在的课程变化") else ok("course_pos")
                 }
             }
             st.executeQuery("SELECT id, setup, setup_fen, bait, refutation, followup, safe_move, safe_plan FROM traps").use { rs ->

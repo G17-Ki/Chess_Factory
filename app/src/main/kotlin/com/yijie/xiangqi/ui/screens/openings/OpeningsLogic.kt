@@ -346,9 +346,11 @@ object OpeningLogic {
         return String.format("%d:%02d", s / 60, s % 60)
     }
 
-    fun sourceLabel(entity: RepertoireEntity): String = when {
+    fun sourceLabel(entity: RepertoireEntity, courseLineIds: Set<Long> = emptySet()): String = when {
         entity.preset != null -> "套餐"
+        entity.source == "knowledge" && knowledgeLineId(entity) in courseLineIds -> "课程"
         entity.source == "knowledge" -> "谱库"
+        entity.source == "study" -> "打谱"
         entity.source == "obk" -> "OBK"
         entity.source == "import" -> "导入"
         else -> "自建"
