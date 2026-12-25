@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -175,7 +176,7 @@ private fun EnrollCard(s: MasterySnapshot?, busy: Boolean, message: String?, onE
                 Text(st.dim.label, style = MaterialTheme.typography.bodySmall, color = scheme.onSurface, modifier = Modifier.width(72.dp))
                 ThinProgress(st.ratio.toFloat(), Modifier.weight(1f), color = if (st.met) LocalBoardPalette.current.redInk else scheme.tertiary)
                 Text(
-                    "${st.score.roundToInt()}/${st.need.roundToInt()}",
+                    "${floor(st.score).toInt()}/${st.need.roundToInt()}",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (st.met) scheme.onSurfaceVariant else scheme.tertiary,
                     modifier = Modifier.width(56.dp).padding(start = 8.dp),

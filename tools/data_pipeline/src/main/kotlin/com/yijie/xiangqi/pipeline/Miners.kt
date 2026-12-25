@@ -115,7 +115,7 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
      * (2) 贪吃诱着：人类实战中“没人走”的吃子着（高手识破，但业余棋手常上当），粗筛损失 ≥ 180cp。
      * 两类都必须通过 TrapMiner 在复核深度下的完整判定（骤降 ≥ 250cp + 唯一惩罚着领先 ≥ 150cp）。
      */
-    suspend fun mineBookTraps(nodes: Map<Long, BookNode>, edges: List<BookEdge>): List<TrapRow> {
+    suspend fun mineBookTraps(nodes: Map<Long, BookNode>, edges: List<BookEdge>, seedKeys: Set<Long> = emptySet()): List<TrapRow> {
         val graph = OpeningGraph(DagSource(nodes, edges))
         val byFrom = edges.groupBy { it.fromKey }
         val minNodeGames = if (cfg.quick) 5 else 20
@@ -124,7 +124,7 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
         val names = edgeNameIndex(nodes, edges)
         val scanLimit = SearchLimit(depth = maxOf(8, cfg.evalDepth - 2))
         val rows = pool.map(cands, "陷阱挖掘 depth ${cfg.verifyDepth}") { key ->
-            val path = BookBuilder.actualPath(nodes, key)
+            val path = conventionalOrientation(BookBuilder.actualPath(nodes, key), seedKeys)
             val p = Position.startpos().also { q -> path.forEach { q.makeMove(it) } }
             val lk = graph.lookup(p) ?: return@map emptyList<TrapRow>()
             val evalV = nodes[key]?.evalRed?.let { if (p.sideToMove == Side.RED) it else -it } ?: return@map emptyList<TrapRow>()
@@ -249,7 +249,11 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
         val follow = Notation.lineToChinese(afterBait.copy().also { it.makeMove(t.refutation) }, t.followup.take(4)).joinToString(" ")
         val trapper = if (t.trapper == Side.RED) "红方" else "黑方"
         val safe = t.safeMove?.let { "；稳妥应法是${Notation.toChinese(v, it)}" } ?: ""
-        val lure = if (t.baitPct > 0) "实战占比 ${"%.0f".format(t.baitPct)}%" else "看似白吃一子"
+        val lure = when {
+            t.baitPct > 0 -> "实战占比 ${"%.0f".format(t.baitPct)}%"
+            v[t.bait.to] != 0 -> "看似白吃一子"
+            else -> "看似自然的一步"
+        }
         val head = "${trapper}设伏：对方若走$baitCn（$lure），即遭$refCn 痛击，局面约损失 ${t.cpDrop} 分（惩罚着领先次选 ${t.uniquenessGap} 分）。"
         val body = ex.text.trim().let { if (it.isEmpty() || it.endsWith("。")) it else "$it。" }
         val tail = if (follow.isNotEmpty() && "后续" !in body) "后续：$follow。" else ""
@@ -491,7 +495,17 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
     companion object {
         fun pieceCount(p: Position): Int = p.board.count { it != 0 }
 
-        fun cleanTitle(t: String): String = t.replace(Regex("""^\s*[0-9０-９]+[\s.、_-]*"""), "").replace('_', ' ').trim()
+        /** 去掉文件序号前缀（“12_”“3局”“第04局”）与行首分隔符（“- ”），保留“6步杀”“第1轮”“1985年”这类正文。 */
+        fun cleanTitle(t: String): String = TITLE_PREFIXES.fold(t) { acc, r -> acc.replace(r, "") }
+            .replace('_', ' ').replace(Regex("""[ \t]{2,}"""), " ").trim()
+
+        private val TITLE_PREFIXES = listOf(
+            Regex("""^\s*第[0-9０-９]+\s*[局盘][\s.、_\-:：]*"""),
+            Regex("""^\s*[0-9０-９]+\s*[局盘][\s.、_\-:：]*"""),
+            Regex("""^\s*[0-9０-９]+\s*[.、_\-]\s*[局盘][\s.、_\-:：]*"""),
+            Regex("""^\s*[0-9０-９]+(?=[\s.、_\-])[\s.、_\-]*"""),
+            Regex("""^[\s\-—_·:：]+"""),
+        )
 
         fun sourceLabel(g: CorpusGame): String = buildString {
             append(g.category.split('/').filter { it.isNotBlank() }.takeLast(2).joinToString("/").ifBlank { g.source })

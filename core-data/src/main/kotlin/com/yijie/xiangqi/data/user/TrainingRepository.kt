@@ -235,7 +235,8 @@ class TrainingRepository(
         val stats = when (side) { Side.RED -> r.red; Side.BLACK -> r.black; null -> null }
         return g.copy(
             analysisJson = GameAnalysisJson.encode(r),
-            accuracy = stats?.accuracy,
+            // 己方着法过少（如开局即认输）不计入准确率，避免抬高“复盘精准”维度
+            accuracy = stats?.takeIf { it.performance.reliable }?.accuracy,
             acpl = stats?.acpl,
             performance = stats?.performance?.label,
         )

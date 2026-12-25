@@ -41,6 +41,7 @@ class GameAnalyzerTest {
         assertTrue(GameAnalyzer.performance(55.0, 120).label.startsWith("业5"))
         val p = GameAnalyzer.performance(84.0, 40)
         assertEquals("业7+", p.label)
+        assertEquals("样本不足", p.copy(reliable = false).label)
     }
 
     @Test
@@ -58,6 +59,8 @@ class GameAnalyzerTest {
         assertTrue(report.plies[5].badge !in setOf(MoveBadge.MISTAKE, MoveBadge.BLUNDER))
         assertTrue(report.evalCurve.last() < -200) // 红方视角明显落后
         assertTrue(report.red.accuracy < report.black.accuracy)
+        // 每方仅 3 手：不给等效段位
+        assertTrue(!report.red.performance.reliable && report.red.performance.label == "样本不足")
         assertTrue(5 in report.turningPoints)
         assertNotNull(blunder.explanation)
     }

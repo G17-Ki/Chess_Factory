@@ -31,6 +31,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -138,7 +139,7 @@ internal fun RadarChart(
             paint.isFakeBoldText = false
             paint.color = dimColor.toArgb()
             val need = target?.get(d)
-            val v = "${radar[d].roundToInt()}" + (need?.let { " / ${it.roundToInt()}" } ?: "")
+            val v = "${floor(radar[d]).toInt()}" + (need?.let { " / ${it.roundToInt()}" } ?: "")
             drawContext.canvas.nativeCanvas.drawText(v, x, y + valuePx * 1.3f, paint)
         }
         if (targetLabel != null && target != null) {

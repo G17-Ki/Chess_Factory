@@ -199,7 +199,11 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                         EntryCard(
                             icon = YiJieIcons.Blind,
                             title = "FSRS 盲背",
-                            text = if (due + fresh > 0) "到期 $due · 新卡 $fresh，错步即讲即练" else "暂无卡片，先在武器库启用套餐",
+                            text = when {
+                                due + fresh > 0 -> "到期 $due · 新卡 $fresh，错步即讲即练"
+                                model.openingTotal() > 0 -> "今日已清 · 共 ${model.openingTotal()} 张卡，明日再来"
+                                else -> "暂无卡片，先在武器库启用套餐"
+                            },
                             color = OpeningColors.Indigo,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Drill(DrillScope.Due)) },
@@ -376,7 +380,7 @@ private fun SystemRow(summary: SystemSummary, mastered: Int, onSprint: () -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(summary.system.name, fontFamily = BrandKaiFamily, fontSize = 17.sp, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(8.dp))
-                Text("${OpeningLogic.gamesText(summary.system.games)}局", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                Text(OpeningLogic.gamesText(summary.system.games), fontSize = 11.sp, color = scheme.onSurfaceVariant)
             }
             if (summary.system.blurb.isNotBlank()) {
                 Text(summary.system.blurb, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

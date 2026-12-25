@@ -57,6 +57,8 @@ fun YiJieAppShell() {
     ) {
         Scaffold(
             containerColor = Color.Transparent,
+            // 透明容器推不出内容色（会回落成黑色），显式给出主题前景色，未指定颜色的文字才不会在深色主题下"隐身"
+            contentColor = scheme.onSurface,
             bottomBar = {
                 NavigationBar(containerColor = scheme.surfaceContainer.copy(alpha = 0.96f), tonalElevation = 0.dp) {
                     AppTab.entries.forEach { tab ->

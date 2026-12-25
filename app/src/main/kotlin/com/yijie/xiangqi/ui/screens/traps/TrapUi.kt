@@ -89,11 +89,15 @@ internal fun RowScope.SegmentCard(title: String, tag: String, desc: String, sele
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontFamily = BrandKaiFamily, fontSize = 18.sp, color = if (selected) accent else scheme.onSurface)
-            Spacer(Modifier.width(6.dp))
-            Text("·$tag", fontSize = 12.sp, color = if (selected) accent else scheme.onSurfaceVariant)
-        }
+        // 标签单独成行：窄屏上“标题·标签”同行会把标签挤成两行。
+        Text(
+            tag, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false,
+            color = if (selected) accent else scheme.onSurfaceVariant,
+        )
+        Text(
+            title, fontFamily = BrandKaiFamily, fontSize = 18.sp, maxLines = 1, softWrap = false,
+            color = if (selected) accent else scheme.onSurface,
+        )
         Spacer(Modifier.height(3.dp))
         Text(desc, fontSize = 11.sp, lineHeight = 15.sp, color = scheme.onSurfaceVariant, maxLines = 2)
     }

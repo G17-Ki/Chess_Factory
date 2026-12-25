@@ -74,7 +74,11 @@ class HumanLikePlayer(
                 val freqs = book.rankFrequencies(lk, params.rank)
                 val styled = freqs.mapValues { (m, f) -> f * exp(STEER_BOOK * steerBonus(pos, m, params)) }
                 val z = styled.values.sum()
-                val pick = sample(styled.mapValues { it.value / z })
+                // 左右对称局面（如初始局面）库里只存规范朝向的着法，这里随机镜像，避免陪练永远只走一侧
+                val pick = sample(styled.mapValues { it.value / z })?.let { m ->
+                    val mm = m.mirror()
+                    if (pos.key == pos.mirrorKey && mm != m && random.nextBoolean() && pos.isLegal(mm)) mm else m
+                }
                 if (pick != null) {
                     val cands = styled.map { (m, f) -> Candidate(m, 0.0, 0.0, 0, f, f / z) }.sortedByDescending { it.probability }
                     return SparringChoice(pick, ChoiceReason.BOOK, cands, 0.0, null)

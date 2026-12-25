@@ -1,10 +1,10 @@
-package com.yijie.xiangqi.ui.screens.common
+package com.yijie.xiangqi.ui.board
 
 import com.yijie.xiangqi.core.Position
-import com.yijie.xiangqi.ui.board.GameRecord
 
-/** 内置示范谱（均为经典定式主变，单元测试保证每一步合法）。 */
-object DemoLines {
+
+/** GameRecord 单元测试夹具：仅用于验证记谱/分支逻辑的合法走子序列（不进入 App，界面数据一律来自知识库）。 */
+object TestLines {
     data class Line(val name: String, val summary: String, val uci: List<String>) {
         fun record(): GameRecord = GameRecord.fromUci(Position.startpos(), uci)
     }

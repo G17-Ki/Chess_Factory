@@ -161,6 +161,7 @@ fun StoredAnalysis.toReport(startFen: String, moves: List<Move>): GameReport? {
 }
 
 fun parsePerformance(label: String): Performance {
+    if (label == Performance.UNRELIABLE_LABEL) return Performance(Rank.entries.first(), plus = false, reliable = false)
     val plus = label.endsWith("+")
     val base = label.removeSuffix("+")
     val rank = Rank.entries.firstOrNull { it.label == base } ?: Rank.entries.first()

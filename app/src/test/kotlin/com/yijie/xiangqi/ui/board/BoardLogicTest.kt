@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.toArgb
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
-import com.yijie.xiangqi.ui.screens.common.DemoLines
 import com.yijie.xiangqi.ui.theme.AppTheme
 import com.yijie.xiangqi.ui.theme.BoardTexture
 import org.junit.Assert.assertArrayEquals
@@ -49,8 +48,8 @@ class EvalMathTest {
 
 class GameRecordTest {
     @Test
-    fun demoLinesAreFullyLegal() {
-        for (line in DemoLines.all) {
+    fun testLinesAreFullyLegal() {
+        for (line in TestLines.all) {
             val r = line.record()
             assertEquals("${line.name} 应全部合法", line.uci.size, r.size)
             assertTrue(r.notation.all { it.length == 4 })
@@ -59,7 +58,7 @@ class GameRecordTest {
 
     @Test
     fun centralCannonNotation() {
-        val r = DemoLines.CentralCannonRook.record()
+        val r = TestLines.CentralCannonRook.record()
         assertEquals("炮二平五", r.notation[0])
         assertEquals("马8进7", r.notation[1])
         assertEquals("1. 炮二平五", r.label(1))
@@ -70,7 +69,7 @@ class GameRecordTest {
 
     @Test
     fun playSameMoveKeepsRecordAndDifferentMoveBranches() {
-        val r = DemoLines.PawnOpening.record()
+        val r = TestLines.PawnOpening.record()
         assertSame(r, r.play(0, Move.parse("c3c4")))
         val b = r.play(2, Move.parse("b0c2"))
         assertEquals(3, b.size)
@@ -86,7 +85,7 @@ class GameRecordTest {
 
     @Test
     fun truncateAndFromUciStopsAtIllegal() {
-        val r = DemoLines.CentralCannonRook.record()
+        val r = TestLines.CentralCannonRook.record()
         val t = r.truncate(4)
         assertEquals(4, t.size)
         assertEquals(r.positionAt(4).key, t.positionAt(4).key)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yijie.xiangqi.audio.LocalGameFeedback
@@ -191,8 +193,12 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            // 视口高度：棋盘让出至少一截分析面板，长屏上也能一眼看到当前着评注
+            BoxWithConstraints(Modifier.weight(1f)) {
+            val viewport = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 BoardWithSidebar(
+                    maxBoardHeight = (viewport - 130.dp).coerceAtLeast(260.dp),
                     sidebar = { m ->
                         val winCurve = report?.winCurve?.getOrNull(ply)?.toFloat()
                         when {
@@ -253,6 +259,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     CoachPanel(vm)
                 }
                 Spacer(Modifier.height(12.dp))
+            }
             }
             // ---------------- 底部：高频操作（单手可达）
             if (guessOn) {

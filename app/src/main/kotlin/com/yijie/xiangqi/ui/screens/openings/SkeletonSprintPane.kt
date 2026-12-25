@@ -500,11 +500,11 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
     }
     val palette = LocalBoardPalette.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${(ply + 1) / 2}. ${info.chinese}", fontFamily = BrandKaiFamily, fontSize = 22.sp, color = if (ply % 2 == 1) palette.redInk else MaterialTheme.colorScheme.onSurface)
+        Text("${(ply + 1) / 2}. ${if (ply % 2 == 0) "… " else ""}${info.chinese}", fontFamily = BrandKaiFamily, fontSize = 22.sp, color = if (ply % 2 == 1) palette.redInk else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(10.dp))
-        if (info.pct != null) StatusPill("实战 ${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
+        if (info.pct != null) StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
         Spacer(Modifier.width(6.dp))
-        StatusPill(OpeningLogic.evalText(info.evalRedAfter), color = OpeningColors.Indigo)
+        StatusPill("红${OpeningLogic.evalText(info.evalRedAfter)}", color = OpeningColors.Indigo)
     }
     if (!info.name.isNullOrBlank()) {
         Text("定式：${info.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))

@@ -101,7 +101,7 @@ class Pipeline(private val cfg: PipelineConfig) {
             val graph = OpeningGraph(DagSource(nodes, edges))
 
             // 5) 陷阱
-            val bookTraps = miners.mineBookTraps(nodes, edges)
+            val bookTraps = miners.mineBookTraps(nodes, edges, book.seedKeys)
             Log.i("开局库陷阱：${bookTraps.size}")
             val curatedTraps = miners.mineCuratedTraps(byGroup["traps"].orEmpty(), graph)
             Log.i("名家陷阱谱复核通过：${curatedTraps.size} / ${byGroup["traps"]?.size ?: 0}")
@@ -134,7 +134,7 @@ class Pipeline(private val cfg: PipelineConfig) {
             Log.i("残局关卡：${endgames.size}")
 
             // 9) 线路
-            val lb = LinesBuilder(nodes, edges)
+            val lb = LinesBuilder(nodes, edges, book.seedKeys)
             val lines = LinesBuilder.fromSeed(seedLines) + lb.skeletons(seed.systems) + lb.presets()
             Log.i("线路：${lines.size}")
 

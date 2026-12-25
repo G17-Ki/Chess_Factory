@@ -2,8 +2,11 @@ package com.yijie.xiangqi.pipeline
 
 import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Piece
+import com.yijie.xiangqi.core.PieceType
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.core.Square
 
 /** 规范朝向下的一条边的累计统计。 */
 class EdgeAcc {
@@ -56,11 +59,45 @@ fun canonicalMove(pos: Position, move: Move): Move {
 fun canonicalOriented(pos: Position): Position = if (pos.isCanonical) pos else pos.mirrored()
 
 /**
+ * 规范 DAG 走出的线路左右朝向是任意的（如“炮八平五 马2进3”）。从初始局面出发的线路整体镜像后依然合法，
+ * 这里按种子树（真实谱面朝向，ECCO 名称即据此命名）选择命中更多的一侧；平手时按习惯：
+ * 第一步不对称着若是兵卒走七路（c 路，仙人指路“兵七进一”），否则子力走右翼（“炮二平五”“马二进三”“相三进五”）。
+ */
+fun conventionalOrientation(moves: List<Move>, seedKeys: Set<Long>, prefix: Int = 8): List<Move> {
+    if (moves.isEmpty()) return moves
+    val mirrored = moves.map { it.mirror() }
+    fun hits(ms: List<Move>): Int {
+        val p = Position.startpos()
+        var s = 0
+        for (m in ms.take(prefix)) { if (!p.isLegal(m)) return -1; p.makeMove(m); if (p.key in seedKeys) s++ }
+        return s
+    }
+    val a = hits(moves)
+    val b = hits(mirrored)
+    if (a != b) return if (b > a) mirrored else moves
+    val p = Position.startpos()
+    for (m in moves) {
+        if (p.key != p.mirrorKey) break
+        if (m != m.mirror()) {
+            val file = Square.file(m.from)
+            val pawn = Piece.type(p[m.from]) == PieceType.PAWN
+            val wantMirror = if (pawn) file > 4 else file < 4
+            return if (wantMirror) mirrored else moves
+        }
+        p.makeMove(m)
+    }
+    return moves
+}
+
+/**
  * 开局 DAG 构建：大规模对局逐着计数（规范 Zobrist 合并转置与镜像），
  * 种子语料按“跨源取最大”合并频次并补充 ECCO 名称。
  */
 class BookBuilder(private val maxPly: Int, private val minGames: Int, private val seedMaxPly: Int = 40, private val seedMinGames: Int = 5) {
     val acc = HashMap<Long, HashMap<Int, EdgeAcc>>(1 shl 20)
+
+    /** 种子树经过的实际局面（非规范键，保留谱面左右朝向），供 [conventionalOrientation] 使用。 */
+    val seedKeys = HashSet<Long>()
     var gamesCounted = 0
         private set
 
@@ -83,6 +120,7 @@ class BookBuilder(private val maxPly: Int, private val minGames: Int, private va
 
     /** 种子树中的一条实际着法（调用方保证合法）。 */
     fun addSeed(pos: Position, move: Move, count: Int, name: String?, eco: String?) {
+        seedKeys += pos.key
         val e = edge(pos, move)
         e.seedGames = maxOf(e.seedGames, count)
         e.fromSeed = true

@@ -115,12 +115,12 @@ internal fun HeatDot(heat: MasteryHeat, modifier: Modifier = Modifier, size: Dp 
 /** 热力图例。 */
 @Composable
 internal fun HeatLegend(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         MasteryHeat.entries.forEach { h ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HeatDot(h, size = 8.dp)
-                Spacer(Modifier.width(3.dp))
-                Text(h.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HeatDot(h, size = 7.dp)
+                Spacer(Modifier.width(2.dp))
+                Text(h.label, fontSize = 10.sp, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

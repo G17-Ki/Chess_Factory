@@ -151,7 +151,8 @@ class RepositoriesTest {
         val id = training.recordGame(g, report)
         val saved = games.get(id)!!
         assertNotNull(saved.analysisJson)
-        assertEquals(report.red.accuracy, saved.accuracy!!, 1e-9)
+        // 每方仅 2 手：样本不足，不计准确率（不进入雷达“复盘精准”）
+        assertNull(saved.accuracy)
         val decoded = GameAnalysisJson.decode(saved.analysisJson!!)!!
         assertEquals(report.plies.size, decoded.plies.size)
         assertEquals(report.turningPoints, decoded.turningPoints)
@@ -177,7 +178,12 @@ class RepositoriesTest {
         assertNull(games.get(id2)!!.analysisJson)
         training.attachAnalysis(id2, report)
         assertNotNull(games.get(id2)!!.analysisJson)
-        assertEquals(report.black.accuracy, games.get(id2)!!.accuracy!!, 1e-9)
+        assertNull(games.get(id2)!!.accuracy)
+
+        // 样本充足的对局才记录准确率
+        val reliable = report.copy(red = report.red.copy(performance = report.red.performance.copy(reliable = true)))
+        val idLong = training.recordGame(g.copy(title = "长局"), reliable)
+        assertEquals(report.red.accuracy, games.get(idLong)!!.accuracy!!, 1e-9)
     }
 
     @Test fun masterySnapshotAndExam() = runTest {

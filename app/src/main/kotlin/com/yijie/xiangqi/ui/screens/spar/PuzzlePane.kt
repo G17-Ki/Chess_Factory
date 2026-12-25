@@ -28,6 +28,7 @@ import com.yijie.xiangqi.data.knowledge.PuzzleKinds
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -80,8 +81,13 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
     val p = pm.puzzle
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
+    val scroll = rememberScrollState()
+    // 解出/揭晓后把判定与讲解滚入视野
+    LaunchedEffect(pm.puzzle?.id, pm.status) {
+        if (pm.status != PuzzleModel.Status.SOLVING) { delay(200); scroll.animateScrollTo(scroll.maxValue) } else scroll.scrollTo(0)
+    }
     Column(modifier) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        BoardScrollColumn(Modifier.weight(1f), reserve = 150.dp, scroll = scroll) { maxBoard ->
             if (showFilters || p == null) {
                 ChoiceChips(PuzzleKindFilter.entries, pm.kind, { it.label }, { pm.chooseKind(it); newPuzzle() })
                 Spacer(Modifier.height(4.dp))
@@ -111,7 +117,7 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
                 vm.kbError != null -> Text(vm.kbError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
                 p == null -> Text(pm.loadError ?: if (pm.loading) "正在读取题库…" else "正在出题…", modifier = Modifier.padding(18.dp), color = scheme.onSurfaceVariant)
                 else -> {
-                    BoardWithSidebar { bm ->
+                    BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                         XiangqiBoard(
                             position = pm.position,
                             modifier = bm,

@@ -34,6 +34,7 @@ import com.yijie.xiangqi.data.knowledge.Endgame
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -157,8 +158,13 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
     }
 
     val status = em.verdict.status
+    val scroll = rememberScrollState()
+    // 闯关结束后把判定与得星滚入视野
+    LaunchedEffect(em.seq, status) {
+        if (status != EndgameStatus.ONGOING) { delay(200); scroll.animateScrollTo(scroll.maxValue) } else scroll.scrollTo(0)
+    }
     Column(modifier) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        BoardScrollColumn(Modifier.weight(1f), reserve = 140.dp, scroll = scroll) { maxBoard ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(e.title, fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StatusPill(if (e.isWinGoal) "例胜 · 限${em.limit}步" else "例和 · 守${em.limit}回合", color = if (e.isWinGoal) ink else scheme.primary)
@@ -169,7 +175,7 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
             )
-            BoardWithSidebar { bm ->
+            BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 XiangqiBoard(
                     position = em.position,
                     modifier = bm,

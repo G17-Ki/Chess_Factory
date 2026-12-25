@@ -13,7 +13,7 @@ import kotlin.math.exp
  * - 骨架线（Skeleton Sprint）：每个体系按路径概率最高的若干条主干；
  * - 段位预设开局库（业5→业9，红/黑）：己方每步取“流行且稳健”的一着，对方覆盖占比 ≥ 阈值的全部应着。
  */
-class LinesBuilder(private val nodes: Map<Long, BookNode>, edges: List<BookEdge>) {
+class LinesBuilder(private val nodes: Map<Long, BookNode>, edges: List<BookEdge>, private val seedKeys: Set<Long> = emptySet()) {
     private val out = edges.groupBy { it.fromKey }
     private val nameOf = HashMap<Pair<Long, Int>, String>().also { m -> edges.forEach { e -> e.acc.name?.let { m[e.fromKey to e.move.packed] = it } } }
 
@@ -64,7 +64,7 @@ class LinesBuilder(private val nodes: Map<Long, BookNode>, edges: List<BookEdge>
                 val total = next.sumOf { it.second.acc.total }.toDouble()
                 for ((m, e) in next) pq += Partial(cur.moves + m, cur.logP + kotlin.math.ln(e.acc.total / total), e.acc.total)
             }
-            for (d in done) rows += LineRow(s.id, lineName(d.moves), Position.START_FEN, d.moves, "skeleton", "开局库路径概率", d.games, null, List(d.moves.size) { null }, null, null)
+            for (d in done) rows += conventionalOrientation(d.moves, seedKeys).let { mv -> LineRow(s.id, lineName(mv), Position.START_FEN, mv, "skeleton", "开局库路径概率", d.games, null, List(mv.size) { null }, null, null) }
         }
         return rows
     }
@@ -99,7 +99,8 @@ class LinesBuilder(private val nodes: Map<Long, BookNode>, edges: List<BookEdge>
                 }
                 dfs(Position.startpos(), emptyList(), 0)
                 val tag = "${rank.name}|${if (side == Side.RED) "red" else "black"}"
-                for ((moves, games) in leaves) {
+                for ((raw, games) in leaves) {
+                    val moves = conventionalOrientation(raw, seedKeys)
                     rows += LineRow(BookBuilder.systemOf(moves), "${rank.label}·${side.chineseName}·${lineName(moves)}", Position.START_FEN, moves,
                         "preset", "开局库（己方流行稳健着 + 对方占比≥${thr.toInt()}% 应着）", games, null, List(moves.size) { null }, tag, null)
                 }

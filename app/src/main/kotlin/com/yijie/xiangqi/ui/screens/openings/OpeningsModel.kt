@@ -102,6 +102,7 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     /** 开局卡（未暂停）中已到期的复习数 / 未学新卡数。 */
     fun openingDue(now: Long = System.currentTimeMillis()): Int = cards.all.count { !it.suspended && it.reps > 0 && it.due <= now }
     fun openingNew(): Int = cards.all.count { !it.suspended && it.reps == 0 }
+    fun openingTotal(): Int = cards.all.count { !it.suspended }
 
     internal suspend fun load() {
         try {

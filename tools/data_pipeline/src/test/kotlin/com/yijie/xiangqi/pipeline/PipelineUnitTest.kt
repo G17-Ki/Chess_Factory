@@ -12,6 +12,33 @@ import java.io.File
 import java.nio.file.Files
 
 class PipelineUnitTest {
+
+    private fun uci(s: String) = s.split(' ').map { Move.parse(it) }
+
+    @Test
+    fun conventionalOrientationPrefersSeedSideThenHabit() {
+        // 无种子：中炮走右翼（炮二平五），仙人指路走七路兵
+        assertEquals(uci("h2e2 h9g7"), conventionalOrientation(uci("b2e2 b9c7"), emptySet()))
+        assertEquals(uci("h2e2 h9g7"), conventionalOrientation(uci("h2e2 h9g7"), emptySet()))
+        assertEquals(uci("c3c4 c9e7"), conventionalOrientation(uci("g3g4 g9e7"), emptySet()))
+        assertEquals(uci("e3e4 h9g7"), conventionalOrientation(uci("e3e4 b9c7"), emptySet()))
+        // 种子树朝向优先于习惯
+        val p = Position.startpos().also { it.makeMove(Move.parse("g3g4")) }
+        assertEquals(uci("g3g4 h9g7"), conventionalOrientation(uci("c3c4 b9c7"), setOf(p.key)))
+    }
+
+    @Test
+    fun cleanTitleStripsFilePrefixesOnly() {
+        assertEquals("钟 珍 先胜 董文渊", Miners.cleanTitle("第01局 钟  珍 先胜 董文渊"))
+        assertEquals("上海万春林 (和) 广东吕钦", Miners.cleanTitle("- 上海万春林 (和) 广东吕钦"))
+        assertEquals("万春林先负胡荣华", Miners.cleanTitle("2局万春林先负胡荣华"))
+        assertEquals("万春林先负胡荣华", Miners.cleanTitle("09-局万春林先负胡荣华"))
+        assertEquals("中炮 对 屏风马", Miners.cleanTitle("12_中炮_对_屏风马"))
+        assertEquals("6步杀", Miners.cleanTitle("6步杀"))
+        assertEquals("第1轮 胡荣华 先和 王斌", Miners.cleanTitle("第1轮 胡荣华 先和 王斌"))
+        assertEquals("1985年全国赛", Miners.cleanTitle("1985年全国赛"))
+    }
+
     private fun tmp(): File = Files.createTempDirectory("yijie-pipe").toFile().also { it.deleteOnExit() }
     private fun mv(s: String) = Move.parse(s)
 

@@ -1,6 +1,12 @@
 package com.yijie.xiangqi.ui.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.min
 import com.yijie.xiangqi.ui.board.BoardGeometry
 import com.yijie.xiangqi.ui.board.LocalBoardDisplay
@@ -46,5 +53,23 @@ fun BoardWithSidebar(
                 sidebar(Modifier.width(side).height(boardHeight * 0.94f))
             }
         }
+    }
+}
+
+/**
+ * 「棋盘 + 下方说明」的滚动区：按视口高度给棋盘一个上限（视口 − [reserve]），
+ * 让长屏手机上落子后的判定/讲解不被挤到折叠线以下；[content] 收到该上限用于 [BoardWithSidebar]。
+ */
+@Composable
+fun BoardScrollColumn(
+    modifier: Modifier = Modifier,
+    reserve: Dp = 130.dp,
+    minBoardHeight: Dp = 260.dp,
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.(maxBoardHeight: Dp) -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        val budget = if (constraints.hasBoundedHeight) (maxHeight - reserve).coerceAtLeast(minBoardHeight) else Dp.Unspecified
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) { content(budget) }
     }
 }

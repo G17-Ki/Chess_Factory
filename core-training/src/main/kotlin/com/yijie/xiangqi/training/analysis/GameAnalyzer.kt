@@ -53,8 +53,14 @@ data class PlyAnalysis(
 }
 
 /** 段位表现（如 业7+）。 */
-data class Performance(val rank: Rank, val plus: Boolean) {
-    val label: String get() = rank.label + if (plus) "+" else ""
+data class Performance(val rank: Rank, val plus: Boolean, val reliable: Boolean = true) {
+    val label: String get() = if (!reliable) UNRELIABLE_LABEL else rank.label + if (plus) "+" else ""
+
+    companion object {
+        /** 己方着法少于该数时样本过少，不给出等效段位（避免 1 步认输显示「业9+」）。 */
+        const val MIN_MOVES = 10
+        const val UNRELIABLE_LABEL = "样本不足"
+    }
 }
 
 data class SideStats(val accuracy: Double, val acpl: Int, val counts: Map<MoveBadge, Int>, val performance: Performance)
@@ -277,7 +283,8 @@ class GameAnalyzer(private val searcher: Searcher) {
             val acc = gameAccuracy(mine.map { it.accuracy })
             val acpl = if (mine.isEmpty()) 0 else mine.map { it.cpLoss.coerceAtMost(1000) }.average().roundToInt()
             val counts = MoveBadge.entries.associateWith { b -> mine.count { it.badge == b } }
-            return SideStats(acc, acpl, counts, performance(acc, acpl))
+            val perf = performance(acc, acpl).let { if (mine.size < Performance.MIN_MOVES) it.copy(reliable = false) else it }
+            return SideStats(acc, acpl, counts, perf)
         }
 
         /** 着法后（含 PV 前 4 步）净子力下降 ≥ 200 视为弃子。 */

@@ -56,6 +56,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** 段位总览：认证段位、五维雷达、进阶路线、练习热力日历。 */
@@ -193,7 +195,7 @@ private fun DimensionRow(st: MasteryLogic.DimStatus, selected: Boolean, hasTarge
         ThinProgress((st.score / 100.0).toFloat(), Modifier.weight(1f), color = if (!hasTarget || st.met) ink else scheme.tertiary, marker = if (hasTarget) (st.need / 100.0).toFloat() else null)
         Spacer(Modifier.width(8.dp))
         Text(
-            if (!hasTarget) "${st.score.roundToInt()}" else if (st.met) "${st.score.roundToInt()} ✓" else "${st.score.roundToInt()} 差${st.gap.roundToInt()}",
+            if (!hasTarget) "${floor(st.score).toInt()}" else if (st.met) "${floor(st.score).toInt()} ✓" else "${floor(st.score).toInt()} 差${ceil(st.gap).toInt()}",
             style = MaterialTheme.typography.labelMedium,
             color = if (hasTarget && !st.met) scheme.tertiary else scheme.onSurfaceVariant,
             modifier = Modifier.width(64.dp),
@@ -309,7 +311,7 @@ private fun RoadmapCard(s: MasterySnapshot, onOpenExams: () -> Unit) {
                                 Text(st.dim.label.take(2), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, modifier = Modifier.width(30.dp))
                                 ThinProgress(st.ratio.toFloat(), Modifier.weight(1f), color = if (st.met) ink else scheme.tertiary, height = 5.dp)
                                 Text(
-                                    if (st.met) "达标" else "差${st.gap.roundToInt()}",
+                                    if (st.met) "达标" else "差${ceil(st.gap).toInt()}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (st.met) scheme.onSurfaceVariant else scheme.tertiary,
                                     modifier = Modifier.width(40.dp).padding(start = 6.dp),

@@ -277,7 +277,9 @@ fun StatCell(label: String, value: String, modifier: Modifier = Modifier, valueC
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, color = valueColor, fontFamily = BrandKaiFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        // 「样本不足」这类四字结论在四等分格里放不下 20sp，按字数收缩避免被截成「样本」
+        val size = if (value.length >= 4 && value.none { it.isDigit() }) 14.sp else 20.sp
+        Text(value, color = valueColor, fontFamily = BrandKaiFamily, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         Text(label, color = scheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
     }
 }

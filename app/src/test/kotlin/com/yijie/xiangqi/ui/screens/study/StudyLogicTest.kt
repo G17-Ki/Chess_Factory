@@ -186,7 +186,7 @@ class StudyLogicTest {
         assertEquals(report.turningPoints, back.turningPoints)
         assertEquals(report.plies.map { it.badge }, back.plies.map { it.badge })
         assertEquals(report.red.accuracy, back.red.accuracy, 1e-6)
-        assertEquals(report.black.performance.rank, back.black.performance.rank)
+        assertEquals(report.black.performance.label, back.black.performance.label)
         // 着法不一致时不还原
         assertNull(stored.toReport(Position.START_FEN, moves.dropLast(1)))
     }

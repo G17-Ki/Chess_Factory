@@ -239,3 +239,24 @@ games(id, title, event, date, red, black, result, start_fen, moves, system_id, s
 - **ChessDB**：`queryall`/`querypv`，3 秒超时、本地 LRU 缓存；离线或失败时自动回落到本地 Pikafish。
 - **BYOK 教练**：OpenAI 兼容 `/v1/chat/completions`，密钥只存在本机加密的 DataStore 里。Prompt 里包含 FEN、中文着法、本地解说器结论和引擎 PV；请求失败时回落到本地解说器。
 - **扩展包**：NNUE 与棋谱包通过 URL 下载，先校验 SHA-256，再试加载/解析验证，通过后才启用。
+
+## 11. App 层（`:app`）
+
+```mermaid
+flowchart LR
+    act["MainActivity<br/>Splash 等待设置加载 · 音量键步进"] --> shell["YiJieAppShell<br/>5 Tab 底栏"]
+    act -->|"CompositionLocal"| locals["LocalDataGraph · LocalAppNavigator · LocalGameFeedback"]
+    shell --> o["openings/ 开局背谱"]
+    shell --> t["traps/ 飞刀实验室"]
+    shell --> s["study/ 高速打谱"]
+    shell --> p["spar/ 进阶实战"]
+    shell --> m["mastery/ 段位成长"]
+    o & t & s & p & m -->|"NavRequest"| nav["AppNavigator"]
+    nav -->|"切 Tab + 投递请求"| shell
+```
+
+- **单一数据入口**：`YiJieApp.graph: DataGraph`（core-data）持有知识库、训练/段位/棋谱仓库、设置、引擎服务、云库、教练、扩展包与导入器。设置是 DataStore 的唯一真源，`AppPreferences` / `MutableFeedbackSettings` 只是只读镜像（主题、记谱字形、坐标、动画、音效、触感、音量键步进），写入一律走 `graph.settings.update`。
+- **每个 Tab 一个 ViewModel**（Activity 作用域）：切 Tab 不丢筛选、对局、刷题进度；引擎工作放在 `LaunchedEffect`/`viewModelScope` 里，离开页面或局面变化即取消，主线程不做阻塞调用。
+- **跨 Tab 导航**：`NavRequest.Spar(startFen, moves, title, rank, source, referenceLine, examId, userSide)`、`Study(masterGameId | userGameId | startFen+moves, startPly)`、`Trap(trapId)`、`Opening(startFen, moves, lineId)`、`Mastery(section)`。目标 Tab 用 `ConsumeNavRequests(tab)` 消费，同一请求只处理一次。典型链路：陷阱详情 →「开打」陪练 → 赛后「收入错题」(FSRS) →「打谱台复盘」→ 段位考核（`examId` 回写 `MasteryRepository.recordExamGame`）。
+- **统一胜率口径**：陪练实时胜率、赛后曲线、复盘徽章都使用 `GameAnalyzer.humanWin`（cp logistic，杀棋饱和），避免引擎 WDL 在业余段位过陡。
+- **棋盘套件**（`ui/board`）：Canvas 绘制、拖拽/点选、箭头（主选金、次选青、威胁红）、着法徽章、动画、三套主题纹理；`GameRecord` 负责分支与截断，非法着法一律在规则内核处拒绝。

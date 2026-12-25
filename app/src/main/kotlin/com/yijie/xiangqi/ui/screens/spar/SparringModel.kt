@@ -356,7 +356,11 @@ class SparringModel {
             val start = Fen.parse(setup.startFen, strict = false)
             deviation = withContext(Dispatchers.IO) {
                 SparLogic.firstDeviation(start, record.moves, setup.referenceLine, lookup = { p ->
-                    kb.graph.lookup(p)?.let { lk -> BookInfo(lk.moves.map { it.move }, lk.best) }
+                    kb.graph.lookup(p)?.let { lk ->
+                        // 对称局面（如初始局面）：规范着法的镜像同样是库着（炮二平五 ≡ 炮八平五）
+                        val ms = lk.moves.map { it.move }
+                        BookInfo(if (p.key == p.mirrorKey) (ms + ms.map { it.mirror() }).distinct() else ms, lk.best)
+                    }
                 })
             }
             deviationChecked = true
