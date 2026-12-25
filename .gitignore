@@ -13,3 +13,11 @@ captures/
 tools/data_pipeline/work/
 tools/data_pipeline/cache/
 tools/engine/bin/
+tools/board_ocr/.venv/
+tools/board_ocr/work/
+tools/board_ocr/data/
+tools/board_ocr/runs/
+tools/board_ocr/**/__pycache__/
+tools/board_ocr/**/*.pt
+tools/board_ocr/**/*.pth
+tools/board_ocr/**/*.onnx

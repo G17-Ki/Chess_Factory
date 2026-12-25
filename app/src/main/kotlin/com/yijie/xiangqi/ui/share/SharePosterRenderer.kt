@@ -228,17 +228,38 @@ object SharePosterRenderer {
         }
         canvas.drawText(payload.kicker, left, 102f, kickerPaint)
 
+        val displayTitle = when (payload) {
+            is SharePosterPayload.ReviewReport -> payload.displayTitle(hidePlayerNames)
+            is SharePosterPayload.StrikeMoment -> payload.title
+        }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = kai
             textSize = 48f
             color = t.inkPrimary
         }
-        val displayTitle = when (payload) {
-            is SharePosterPayload.ReviewReport -> payload.displayTitle(hidePlayerNames)
-            is SharePosterPayload.StrikeMoment -> payload.title
+        // 长标题自适应缩放字号（48 → 32px），超长再折行 2 行，确保关键招法名零截断
+        var fittedSize = 48f
+        while (fittedSize > 32f && titlePaint.measureText(displayTitle) > maxTextWidth) {
+            fittedSize -= 2f
+            titlePaint.textSize = fittedSize
         }
-        val ellipsizedTitle = TextUtils.ellipsize(displayTitle, titlePaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(ellipsizedTitle, left, 160f, titlePaint)
+        val subBaselineY: Float
+        if (titlePaint.measureText(displayTitle) <= maxTextWidth) {
+            canvas.drawText(displayTitle, left, 158f, titlePaint)
+            subBaselineY = 198f
+        } else {
+            val titleLayout = StaticLayout.Builder.obtain(displayTitle, 0, displayTitle.length, titlePaint, maxTextWidth.roundToInt())
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(2f, 1.0f)
+                .setMaxLines(2)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
+            canvas.save()
+            canvas.translate(left, 114f)
+            titleLayout.draw(canvas)
+            canvas.restore()
+            subBaselineY = (114f + titleLayout.height + 24f).coerceAtMost(214f)
+        }
 
         val subText = when (payload) {
             is SharePosterPayload.ReviewReport -> payload.subtitle(hidePlayerNames)
@@ -250,7 +271,7 @@ object SharePosterRenderer {
             color = t.inkSecondary
         }
         val ellipsizedSub = TextUtils.ellipsize(subText, subPaint, maxTextWidth, TextUtils.TruncateAt.END).toString()
-        canvas.drawText(ellipsizedSub, left, 200f, subPaint)
+        canvas.drawText(ellipsizedSub, left, subBaselineY, subPaint)
 
         // 右上角新中式朱砂方印
         val sealW = 172f
@@ -708,7 +729,26 @@ object SharePosterRenderer {
         top: Float,
         bottom: Float,
     ) {
-        val rect = RectF(72f, top, WIDTH - 72f, bottom)
+        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = sans
+            textSize = 27f
+            color = t.inkPrimary
+        }
+        val cardWidth = WIDTH - 144f
+        val textW = (cardWidth - 64f).roundToInt().coerceAtLeast(100)
+        val layout = StaticLayout.Builder.obtain(quote, 0, quote.length, bodyPaint, textW)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(6f, 1.0f)
+            .setMaxLines(3)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+
+        // 卡片高度随正文行数自适应，消除短句下方的多余空白
+        val maxH = (bottom - top).coerceAtLeast(112f)
+        val adaptiveH = (56f + layout.height + 24f).coerceIn(112f, maxH)
+        val cardTop = top + (maxH - adaptiveH) * 0.4f
+        val rect = RectF(72f, cardTop, WIDTH - 72f, cardTop + adaptiveH)
+
         canvas.drawRoundRect(rect, 16f, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.cardFill })
         canvas.drawRoundRect(
             rect, 16f, 16f,
@@ -732,18 +772,6 @@ object SharePosterRenderer {
         }
         canvas.drawText("私教点睛", rect.left + 40f, rect.top + 42f, labelPaint)
 
-        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = sans
-            textSize = 27f
-            color = t.inkPrimary
-        }
-        val textW = (rect.width() - 64f).roundToInt().coerceAtLeast(100)
-        val layout = StaticLayout.Builder.obtain(quote, 0, quote.length, bodyPaint, textW)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setLineSpacing(6f, 1.0f)
-            .setMaxLines(3)
-            .setEllipsize(TextUtils.TruncateAt.END)
-            .build()
         canvas.save()
         canvas.translate(rect.left + 40f, rect.top + 56f)
         layout.draw(canvas)

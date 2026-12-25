@@ -22,6 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -115,6 +118,9 @@ fun ToolButton(
     }
 }
 
+/** 记录当前可见的底部 ToolBar 数量，供外壳悬浮条（如剪贴板提示）自动避让底部操作栏。 */
+val LocalToolBarCount = compositionLocalOf<MutableIntState?> { null }
+
 /** 均分的操作条容器。与右侧主按钮同行并排时可传 `horizontalPadding = 0.dp` 避免多裁一层边距。 */
 @Composable
 fun ToolBar(
@@ -122,6 +128,13 @@ fun ToolBar(
     horizontalPadding: Dp = 12.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val barCounter = LocalToolBarCount.current
+    DisposableEffect(barCounter) {
+        if (barCounter != null) barCounter.intValue += 1
+        onDispose {
+            if (barCounter != null) barCounter.intValue = (barCounter.intValue - 1).coerceAtLeast(0)
+        }
+    }
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier

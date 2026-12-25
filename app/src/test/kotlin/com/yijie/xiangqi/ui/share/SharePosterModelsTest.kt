@@ -12,7 +12,9 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.analysis.Performance
 import com.yijie.xiangqi.training.analysis.PlyAnalysis
 import com.yijie.xiangqi.training.analysis.SideStats
+import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.ui.components.sealPlacementFor
+import com.yijie.xiangqi.ui.screens.editor.WildTrapCounter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -109,5 +111,79 @@ class SharePosterModelsTest {
         assertEquals("张三 对 李四", namedTitlePayload.displayTitle(hidePlayerNames = false))
         assertEquals("实战复盘战报", namedTitlePayload.displayTitle(hidePlayerNames = true))
         assertEquals("全盘稳健", namedTitlePayload.sealTitle)
+        // B-P3-3: 标题已含双方棋手名时，副标题不重复输出“张三 对 李四”
+        assertFalse(namedTitlePayload.subtitle(hidePlayerNames = false).contains("张三 对 李四"))
+        assertTrue(namedTitlePayload.subtitle(hidePlayerNames = false).startsWith("红胜 · "))
+    }
+
+    @Test
+    fun pickHighlightPlyPrioritizesFatalPlyWhenLowAccuracyOrLostWithBlunder() {
+        val p0 = Position.startpos()
+        val m1 = Move.parse("h2e2")
+        val p1 = p0.copy().also { it.makeMove(m1) }
+        val m2 = Move.parse("h9g7")
+        val p2 = p1.copy().also { it.makeMove(m2) }
+        val m3 = Move.parse("h0g2")
+
+        val plies = listOf(
+            PlyAnalysis(
+                ply = 1, move = m1, mover = Side.RED, chinese = "炮二平五",
+                fenBefore = Fen.format(p0),
+                evalBeforeRed = 20, evalAfterRed = -550, winBefore = 0.52, winAfter = 0.14,
+                cpLoss = 570, badge = MoveBadge.BLUNDER, bestMove = Move.parse("b2e2"), bestLine = listOf(Move.parse("b2e2")),
+                secondGapCp = 40, accuracy = 30.0, explanation = null,
+            ),
+            PlyAnalysis(
+                ply = 2, move = m2, mover = Side.BLACK, chinese = "马8进7",
+                fenBefore = Fen.format(p1),
+                evalBeforeRed = -550, evalAfterRed = -520, winBefore = 0.86, winAfter = 0.84,
+                cpLoss = 0, badge = MoveBadge.GOOD, bestMove = m2, bestLine = listOf(m2),
+                secondGapCp = 15, accuracy = 96.0, explanation = null,
+            ),
+            PlyAnalysis(
+                ply = 3, move = m3, mover = Side.RED, chinese = "马二进三",
+                fenBefore = Fen.format(p2),
+                evalBeforeRed = -520, evalAfterRed = -500, winBefore = 0.16, winAfter = 0.18,
+                cpLoss = 0, badge = MoveBadge.BRILLIANT, bestMove = m3, bestLine = listOf(m3),
+                secondGapCp = 180, accuracy = 100.0, explanation = null,
+            ),
+        )
+        val report = GameReport(
+            startFen = Position.START_FEN,
+            plies = plies,
+            evalCurve = listOf(20, -550, -520, -500),
+            winCurve = listOf(0.52, 0.14, 0.16, 0.18),
+            red = SideStats(62.0, 210, mapOf(MoveBadge.BLUNDER to 1, MoveBadge.BRILLIANT to 1), Performance(Rank.L5, false)),
+            black = SideStats(95.0, 12, mapOf(MoveBadge.GOOD to 1), Performance(Rank.L8, false)),
+            turningPoints = listOf(1),
+        )
+        // B-P3-5: 己方准确率 < 75% 且有明确头号病根时，优先定格在病根步而非后续被动 !!
+        assertEquals(1, SharePosterPayload.pickHighlightPly(report, Side.RED, result = "0-1", fatalPly = 1))
+        val payload = SharePosterPayload.fromReviewReport(
+            report = report,
+            userSide = Side.RED,
+            title = "实战复盘",
+            redPlayer = "红方",
+            blackPlayer = "黑方",
+            result = "0-1",
+        )
+        assertEquals(1, payload.highlightPly)
+    }
+
+    @Test
+    fun wildTrapCounterUsesGainWordingForLargeAdvantage() {
+        val c = WildTrapCounter(
+            fen = Position.START_FEN,
+            bestMove = Move.parse("h2e2"),
+            bestCn = "炮二平五",
+            pvCn = "炮二平五",
+            scoreCpForMover = 950,
+            isMate = false,
+            scoreDisplay = "+9.50",
+            depth = 16,
+        )
+        val summary = c.plainSummary(Side.RED, CoachTone.DIRECT, proMode = false)
+        assertFalse("大优不应误用丢子措辞: $summary", summary.contains("白丢"))
+        assertTrue("应使用正收益大白话: $summary", summary.contains("净赚一车"))
     }
 }

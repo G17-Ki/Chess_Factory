@@ -1,10 +1,25 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+val sdkDir: String = run {
+    val p = Properties()
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { p.load(it) }
+    p.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+        ?: error("Android SDK not found: set sdk.dir in local.properties")
+}
+val ocrNdkVer = "27.2.12479018"
+val ocrCmakeVer = "3.22.1"
+val ocrAbis = listOf("arm64-v8a", "x86_64")
+val ocrCppDir = file("src/main/cpp/board_ocr")
+val ocrJniOut = layout.buildDirectory.dir("generated/boardocr/jniLibs")
+val ocrHostLibFile = layout.buildDirectory.file("generated/boardocr-host/libboardocr_host.so")
 
 android {
     namespace = "com.yijie.xiangqi"
@@ -44,12 +59,61 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    sourceSets["main"].jniLibs.srcDir(ocrJniOut)
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
+// Cycle 2C：零依赖自研 C++17 INT8 识盘微核（复用 NDK 27 + CMake 3.22 + Ninja，无外部 ML 依赖）
+val buildBoardOcrTasks = ocrAbis.map { abi ->
+    tasks.register<Exec>("buildBoardOcr_${abi.replace('-', '_')}") {
+        val cmake = "$sdkDir/cmake/$ocrCmakeVer/bin/cmake"
+        val buildDir = layout.buildDirectory.dir("boardocr-cmake/$abi").get().asFile
+        val outFile = ocrJniOut.get().file("$abi/libboardocr.so").asFile
+        inputs.dir(ocrCppDir)
+        outputs.file(outFile)
+        environment("PATH", "$sdkDir/cmake/$ocrCmakeVer/bin:" + System.getenv("PATH"))
+        commandLine(
+            "bash", "-c",
+            listOf(
+                "set -e",
+                "'$cmake' -S '${ocrCppDir.absolutePath}' -B '${buildDir.absolutePath}' -G Ninja " +
+                    "-DCMAKE_BUILD_TYPE=Release -DCMAKE_MAKE_PROGRAM='$sdkDir/cmake/$ocrCmakeVer/bin/ninja' " +
+                    "-DCMAKE_TOOLCHAIN_FILE='$sdkDir/ndk/$ocrNdkVer/build/cmake/android.toolchain.cmake' " +
+                    "-DANDROID_ABI=$abi -DANDROID_PLATFORM=android-29 -DANDROID_STL=none > /dev/null",
+                "'$cmake' --build '${buildDir.absolutePath}' -j4 > /dev/null",
+                "mkdir -p '${outFile.parentFile.absolutePath}'",
+                "cp '${buildDir.absolutePath}/libboardocr.so' '${outFile.absolutePath}'",
+            ).joinToString(" && "),
+        )
+    }
+}
+tasks.named("preBuild") { dependsOn(buildBoardOcrTasks) }
+
+// 宿主机同源 C++17 动态库（供 JVM 单测直接验证 Python .xqocr 导出与 C++ 推理数值误差 < 1e-2）
+val buildHostBoardOcr by tasks.registering(Exec::class) {
+    val outFile = ocrHostLibFile.get().asFile
+    val javaHome = System.getProperty("java.home")
+    inputs.dir(ocrCppDir)
+    outputs.file(outFile)
+    commandLine(
+        "bash", "-c",
+        listOf(
+            "set -e",
+            "mkdir -p '${outFile.parentFile.absolutePath}'",
+            "g++ -O3 -std=c++17 -shared -fPIC -fno-exceptions -fno-rtti " +
+                "-I'$javaHome/include' -I'$javaHome/include/linux' " +
+                "'${ocrCppDir.absolutePath}/board_ocr_jni.cpp' -o '${outFile.absolutePath}' -lpthread -lm",
+        ).joinToString(" && "),
+    )
+}
+
 tasks.withType<Test>().configureEach {
+    dependsOn(buildHostBoardOcr)
     maxHeapSize = "512m"
+    systemProperty("yijie.boardOcrHostLib", ocrHostLibFile.get().asFile.absolutePath)
+    systemProperty("yijie.repoRoot", rootProject.projectDir.absolutePath)
     testLogging { events("passed", "failed"); showStandardStreams = false }
 }
 

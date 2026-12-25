@@ -32,8 +32,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,6 +84,7 @@ import com.yijie.xiangqi.ui.theme.redSideAccent
 fun BoardEditorOverlay(
     seed: BoardEditorSeed,
     onDismiss: () -> Unit,
+    onRequestReCrop: (() -> Unit)? = null,
 ) {
     val graph = LocalDataGraph.current
     val nav = LocalAppNavigator.current
@@ -93,6 +97,7 @@ fun BoardEditorOverlay(
     val scope = rememberCoroutineScope()
 
     val model = remember(seed) { BoardEditorModel(graph, scope, seed) }
+    var showTurnConfirmHint by remember(seed) { mutableStateOf(seed.fromOcr) }
     val boardState = rememberBoardState()
     BackHandler(onBack = onDismiss)
     DisposableEffect(model) {
@@ -183,10 +188,19 @@ fun BoardEditorOverlay(
             .navigationBarsPadding(),
     ) {
         ScreenHeader(
-            title = "摆盘查飞刀",
+            title = if (seed.fromOcr) "截屏识盘核对" else "摆盘查飞刀",
             subtitle = seed.sourceLabel ?: if (model.mode == EditorMode.WALK_OPENING) "连走 3~6 步查飞刀与破招" else "点选棋子摆盘 · 拖动移位",
             onBack = onDismiss,
         ) {
+            if (seed.ocrImagePath != null && onRequestReCrop != null) {
+                EditorPill(
+                    text = "重框棋盘",
+                    selected = false,
+                    accent = scheme.tertiary,
+                    onClick = onRequestReCrop,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             StatusPill(
                 if (model.sideToMove == Side.RED) "红先" else "黑先",
                 color = if (model.sideToMove == Side.RED) crimson else scheme.onSurface,
@@ -215,9 +229,12 @@ fun BoardEditorOverlay(
             Spacer(Modifier.weight(1f))
             EditorPill(
                 text = if (model.sideToMove == Side.RED) "换黑先" else "换红先",
-                selected = false,
-                accent = scheme.tertiary,
-                onClick = { model.toggleSideToMove() },
+                selected = showTurnConfirmHint,
+                accent = if (showTurnConfirmHint) crimson else scheme.tertiary,
+                onClick = {
+                    showTurnConfirmHint = false
+                    model.toggleSideToMove()
+                },
             )
             EditorPill(
                 text = "清空",
@@ -227,7 +244,45 @@ fun BoardEditorOverlay(
             )
         }
 
-        BoardScrollColumn(Modifier.weight(1f), reserve = if (model.mode == EditorMode.SETUP_POSITION) 220.dp else 180.dp) { maxBoard ->
+        if (showTurnConfirmHint) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(crimson.copy(alpha = 0.11f))
+                    .border(1.dp, crimson.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    buildString {
+                        append(if (seed.autoFlipped) "已自动翻转黑下视角" else "识盘初稿已就绪")
+                        append(" · 请核对当前「")
+                        append(if (model.sideToMove == Side.RED) "红先" else "黑先")
+                        append("」")
+                    },
+                    fontSize = 11.sp,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "确认",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = crimson,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { showTurnConfirmHint = false }
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+
+        BoardScrollColumn(Modifier.weight(1f), reserve = if (model.mode == EditorMode.SETUP_POSITION) 224.dp else 224.dp) { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 XiangqiBoard(
                     position = pos,
@@ -521,19 +576,19 @@ private fun LookupResultCard(
                 }
                 else -> CoachNarrator.narrateTrapPreview(trap.explanation, trap.cpDrop, tone, proMode, trap.baitCaptures)
             }
-            Text(tip, fontSize = 13.sp, lineHeight = 19.sp, color = scheme.onSurface)
-            Spacer(Modifier.height(8.dp))
+            Text(tip, fontSize = 13.sp, lineHeight = 18.sp, color = scheme.onSurface)
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { onOpenTrap(trap.id) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Text("练这把飞刀 ›", fontSize = 12.sp, color = crimson, fontWeight = FontWeight.SemiBold)
                 }
                 if (trapHit.backPlies == 0 && isAfterBait && pos.isLegal(trapHit.refutation)) {
                     OutlinedButton(
                         onClick = { onPlayMove(trapHit.refutation) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     ) {
                         Text("走反杀着 ${keyMoveCn ?: ""}", fontSize = 12.sp)
                     }

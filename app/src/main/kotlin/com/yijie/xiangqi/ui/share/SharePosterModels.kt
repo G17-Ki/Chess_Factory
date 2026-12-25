@@ -84,7 +84,7 @@ sealed interface SharePosterPayload {
             } else {
                 val r = redPlayer.ifBlank { "红方" }
                 val b = blackPlayer.ifBlank { "黑方" }
-                "$r 对 $b"
+                if (title.contains(r) && title.contains(b)) null else "$r 对 $b"
             }
             return listOf(match, resultLabel.takeIf { it.isNotBlank() && it != "*" }, dateLabel)
                 .filterNotNull()
@@ -117,15 +117,31 @@ sealed interface SharePosterPayload {
 
         /**
          * 为整盘复盘自动挑选最具传播张力的“高光局面步”：
-         * 优先级：己方妙手/飞刀（!! / ⚡）> 胜负手 > 己方头号漏着 > 终局末步。
+         * - 若本局存在明确头号病根 [fatalPly] 且己方准确率 < 75%（或败局且有大漏），优先定格至病根步，确保棋盘与「私教点睛」完全呼应；
+         * - 否则优先级：己方妙手/飞刀（!! / ⚡）> 胜负手 > 己方头号漏着 > 终局末步。
          */
-        fun pickHighlightPly(report: GameReport, userSide: Side): Int {
+        fun pickHighlightPly(
+            report: GameReport,
+            userSide: Side,
+            result: String = "*",
+            fatalPly: Int? = null,
+        ): Int {
+            val stats = if (userSide == Side.RED) report.red else report.black
             val mine = report.plies.filter { it.mover == userSide }
+            val userLost = (userSide == Side.RED && result == "0-1") || (userSide == Side.BLACK && result == "1-0")
+            val resolvedFatal = fatalPly ?: mine
+                .filter { it.badge == MoveBadge.BLUNDER || it.badge == MoveBadge.MISTAKE }
+                .maxByOrNull { it.winDrop * 1000.0 + it.cpLoss }
+                ?.ply
+            val hasBlunder = mine.any { it.badge == MoveBadge.BLUNDER }
+            if (resolvedFatal != null && resolvedFatal in 1..report.plies.size) {
+                if (stats.accuracy < 75.0 || (userLost && hasBlunder)) {
+                    return resolvedFatal
+                }
+            }
             mine.firstOrNull { it.badge == MoveBadge.BRILLIANT || it.badge == MoveBadge.STRIKE }?.let { return it.ply }
             report.turningPoints.firstOrNull()?.takeIf { it in 1..report.plies.size }?.let { return it }
-            mine.filter { it.badge == MoveBadge.BLUNDER || it.badge == MoveBadge.MISTAKE }
-                .maxByOrNull { it.winDrop * 1000.0 + it.cpLoss }
-                ?.let { return it.ply }
+            if (resolvedFatal != null && resolvedFatal in 1..report.plies.size) return resolvedFatal
             return report.plies.size.coerceAtLeast(0)
         }
 
@@ -146,7 +162,15 @@ sealed interface SharePosterPayload {
             val mine = report.plies.filter { it.mover == userSide }
             val highlights = mine.count { it.badge == MoveBadge.BRILLIANT || it.badge == MoveBadge.STRIKE }
             val errors = mine.count { it.badge == MoveBadge.BLUNDER || it.badge == MoveBadge.MISTAKE }
-            val highlightPly = pickHighlightPly(report, userSide)
+            val diag = CoachNarrator.diagnoseGame(
+                report = report,
+                userSide = userSide,
+                offBookPly = offBookPly,
+                offBookName = offBookName,
+                tone = tone,
+                proMode = proMode,
+            )
+            val highlightPly = pickHighlightPly(report, userSide, result = result, fatalPly = diag.fatalPly)
 
             val pos = Fen.parse(report.startFen, strict = false)
             for (i in 0 until highlightPly.coerceAtMost(report.plies.size)) {
@@ -174,14 +198,6 @@ sealed interface SharePosterPayload {
                 "全盘共 ${report.plies.size} 步"
             }
 
-            val diag = CoachNarrator.diagnoseGame(
-                report = report,
-                userSide = userSide,
-                offBookPly = offBookPly,
-                offBookName = offBookName,
-                tone = tone,
-                proMode = proMode,
-            )
             val midMetric = if (guardSaves != null && guardSaves > 0) {
                 PosterMetric("防漏救险", "$guardSaves 次", emphasize = true)
             } else {

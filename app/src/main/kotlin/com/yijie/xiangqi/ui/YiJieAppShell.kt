@@ -2,6 +2,10 @@ package com.yijie.xiangqi.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -42,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,11 +72,16 @@ import com.yijie.xiangqi.data.importer.ClipboardCandidate
 import com.yijie.xiangqi.data.importer.ClipboardDeduper
 import com.yijie.xiangqi.data.importer.ClipboardSniffer
 import com.yijie.xiangqi.data.importer.ShareLinkResult
+import com.yijie.xiangqi.ocr.BoardOcrEngine
+import com.yijie.xiangqi.ocr.BoardOcrResult
+import com.yijie.xiangqi.ocr.GridBox
+import com.yijie.xiangqi.ui.components.LocalToolBarCount
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.screens.editor.BoardCropOverlay
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorOverlay
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed
 import com.yijie.xiangqi.ui.screens.editor.EditorMode
@@ -84,6 +95,7 @@ import com.yijie.xiangqi.ui.screens.traps.TrapLabScreen
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -105,9 +117,18 @@ private val AppTab.icon: ImageVector
         AppTab.MASTERY -> YiJieIcons.Mastery
     }
 
-/** App 外壳：材质渐变背景 + 五页底部导航 + 首次 30 秒破冰浮层 + 合规前台剪贴板嗅探条 + 摆盘/导局全屏入口。 */
+private data class ManualCropRequest(
+    val cachedImagePath: String,
+    val initialBox: GridBox? = null,
+)
+
+/** App 外壳：材质渐变背景 + 五页底部导航 + 首次 30 秒破冰浮层 + 合规前台剪贴板嗅探条 + 摆盘/导局/端侧截屏识盘全屏入口。 */
 @Composable
-fun YiJieAppShell(focusTick: Int = 0) {
+fun YiJieAppShell(
+    focusTick: Int = 0,
+    sharedImageRequest: Pair<Int, Uri>? = null,
+    onSharedImageConsumed: (Int) -> Unit = {},
+) {
     val nav = LocalAppNavigator.current
     val graph = LocalDataGraph.current
     val tabIndex = nav.tab.ordinal
@@ -129,6 +150,95 @@ fun YiJieAppShell(focusTick: Int = 0) {
     var clipCandidate by remember { mutableStateOf<ClipboardCandidate?>(null) }
     var linkFetching by remember { mutableStateOf(false) }
     var shareFallback by remember { mutableStateOf<ShareLinkResult.NeedsFallback?>(null) }
+    val activeToolBarCount = remember { mutableIntStateOf(0) }
+
+    // Cycle 2C 端侧截屏识盘状态（零存储权限）
+    var ocrBusy by remember { mutableStateOf(false) }
+    var ocrNotDetected by remember { mutableStateOf<BoardOcrResult.BoardNotDetected?>(null) }
+    var ocrDecodeError by remember { mutableStateOf<String?>(null) }
+    var manualCropReq by remember { mutableStateOf<ManualCropRequest?>(null) }
+
+    fun applyOcrResult(res: BoardOcrResult) {
+        when (res) {
+            is BoardOcrResult.Success -> {
+                val dec = res.decoded
+                val label = buildString {
+                    append(if (res.usedManualCrop) "框选识盘" else "识盘")
+                    append(" · ${res.totalMs}ms")
+                    if (dec.uncertainSquares.isNotEmpty()) append(" · ${dec.uncertainSquares.size}格待核")
+                }
+                ocrNotDetected = null
+                ocrDecodeError = null
+                manualCropReq = null
+                editorSeed = BoardEditorSeed(
+                    initialFen = dec.fen,
+                    startMode = EditorMode.SETUP_POSITION,
+                    uncertainSquares = dec.uncertainSquares,
+                    sourceLabel = label,
+                    ocrImagePath = res.cachedImagePath,
+                    ocrGridBox = res.gridBox,
+                    fromOcr = true,
+                    autoFlipped = dec.autoFlipped,
+                )
+            }
+            is BoardOcrResult.BoardNotDetected -> {
+                ocrDecodeError = null
+                manualCropReq = null
+                ocrNotDetected = res
+            }
+            is BoardOcrResult.DecodeFailed -> {
+                ocrNotDetected = null
+                manualCropReq = null
+                ocrDecodeError = res.reason
+            }
+        }
+    }
+
+    fun startOcrFromUri(uri: Uri) {
+        if (ocrBusy) return
+        showImportHub = false
+        showColdStartOnboarding = false
+        showReplayOnboarding = false
+        ocrBusy = true
+        scope.launch {
+            try {
+                val res = BoardOcrEngine.recognizeUri(context, uri)
+                applyOcrResult(res)
+            } finally {
+                ocrBusy = false
+            }
+        }
+    }
+
+    fun startOcrWithManualBox(cachedImagePath: String, box: GridBox) {
+        if (ocrBusy) return
+        manualCropReq = null
+        ocrBusy = true
+        scope.launch {
+            try {
+                val res = BoardOcrEngine.recognizeCachedWithManualBox(context, cachedImagePath, box)
+                applyOcrResult(res)
+            } finally {
+                ocrBusy = false
+            }
+        }
+    }
+
+    val ocrRepickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            ocrNotDetected = null
+            ocrDecodeError = null
+            manualCropReq = null
+            startOcrFromUri(uri)
+        }
+    }
+
+    // 入口 2：系统分享 ACTION_SEND (image/*) 冷启动 / 热启动直达端侧识盘
+    LaunchedEffect(sharedImageRequest) {
+        val req = sharedImageRequest ?: return@LaunchedEffect
+        onSharedImageConsumed(req.first)
+        startOcrFromUri(req.second)
+    }
 
     LaunchedEffect(Unit) {
         val show = withContext(Dispatchers.IO) {
@@ -153,10 +263,32 @@ fun YiJieAppShell(focusTick: Int = 0) {
         val raw = runCatching {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-        }.getOrNull() ?: return@LaunchedEffect
-        val cand = withContext(Dispatchers.Default) { ClipboardSniffer.sniff(raw) } ?: return@LaunchedEffect
+        }.getOrNull()
+        if (raw.isNullOrBlank()) {
+            clipCandidate = null
+            return@LaunchedEffect
+        }
+        val cand = withContext(Dispatchers.Default) { ClipboardSniffer.sniff(raw) }
+        if (cand == null) {
+            clipCandidate = null
+            return@LaunchedEffect
+        }
         if (deduper.shouldPrompt(cand.hash)) {
             clipCandidate = cand
+        } else if (clipCandidate?.hash != cand.hash) {
+            clipCandidate = null
+        }
+    }
+
+    // 11 秒自动收起未操作的剪贴板提示条，避免长时间滞留干扰视线
+    LaunchedEffect(clipCandidate?.hash, linkFetching) {
+        val active = clipCandidate
+        if (active != null && !linkFetching) {
+            delay(11_000L)
+            if (clipCandidate?.hash == active.hash && !linkFetching) {
+                deduper.markHandled(active.hash)
+                clipCandidate = null
+            }
         }
     }
 
@@ -243,6 +375,7 @@ fun YiJieAppShell(focusTick: Int = 0) {
         LocalReplayOnboarding provides { showReplayOnboarding = true },
         LocalOpenBoardEditor provides { seed -> editorSeed = seed },
         LocalOpenImportHub provides { showImportHub = true },
+        LocalToolBarCount provides activeToolBarCount,
     ) {
         Box(
             Modifier
@@ -297,15 +430,25 @@ fun YiJieAppShell(focusTick: Int = 0) {
                 }
             }
 
-            // 克制单行底部浮条（仅剪贴板命中高置信棋谱/链接，或正在抓取分享页时浮现）
+            // 克制单行浮条：实战陪练 Tab 自动隐藏；详情底栏页（ToolBar 可见时）停靠顶栏下方避免遮挡操作按钮
+            val dockAtTop = activeToolBarCount.intValue > 0
+            val showClipBar = (linkFetching || (clipCandidate != null && nav.tab != AppTab.SPAR)) &&
+                editorSeed == null && !showColdStartOnboarding && !showReplayOnboarding && !showImportHub
             AnimatedVisibility(
-                visible = (clipCandidate != null || linkFetching) && editorSeed == null && !showColdStartOnboarding && !showReplayOnboarding,
-                enter = slideInVertically { it / 2 } + fadeIn(tween(180)),
-                exit = slideOutVertically { it / 2 } + fadeOut(tween(140)),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 86.dp),
+                visible = showClipBar,
+                enter = slideInVertically { if (dockAtTop) -it / 2 else it / 2 } + fadeIn(tween(180)),
+                exit = slideOutVertically { if (dockAtTop) -it / 2 else it / 2 } + fadeOut(tween(140)),
+                modifier = if (dockAtTop) {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 86.dp)
+                },
             ) {
                 val shape = RoundedCornerShape(16.dp)
                 val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
@@ -372,6 +515,7 @@ fun YiJieAppShell(focusTick: Int = 0) {
                     onDismiss = { showImportHub = false },
                     onOpenBoardEditor = { seed -> editorSeed = seed },
                     onNeedShareFallback = { fb -> shareFallback = fb },
+                    onRecognizeImage = { uri -> startOcrFromUri(uri) },
                 )
             }
 
@@ -411,7 +555,117 @@ fun YiJieAppShell(focusTick: Int = 0) {
 
             val seed = editorSeed
             if (seed != null) {
-                BoardEditorOverlay(seed = seed, onDismiss = { editorSeed = null })
+                BoardEditorOverlay(
+                    seed = seed,
+                    onDismiss = { editorSeed = null },
+                    onRequestReCrop = seed.ocrImagePath?.let { imgPath ->
+                        { manualCropReq = ManualCropRequest(imgPath, seed.ocrGridBox) }
+                    },
+                )
+            }
+
+            val cropReq = manualCropReq
+            if (cropReq != null) {
+                BoardCropOverlay(
+                    cachedImagePath = cropReq.cachedImagePath,
+                    initialBox = cropReq.initialBox,
+                    onConfirm = { box -> startOcrWithManualBox(cropReq.cachedImagePath, box) },
+                    onRepickImage = {
+                        ocrRepickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onCancel = { manualCropReq = null },
+                )
+            }
+
+            val notFound = ocrNotDetected
+            if (notFound != null) {
+                AlertDialog(
+                    onDismissRequest = { ocrNotDetected = null },
+                    title = { Text("未自动识别到象棋棋盘") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(notFound.reason, fontSize = 14.sp, color = scheme.onSurface)
+                            Text(
+                                "若截图中确实包含棋盘，点「手动框选棋盘」拖动四角对齐外框即可 2 秒完成识盘。",
+                                fontSize = 12.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            ocrNotDetected = null
+                            manualCropReq = ManualCropRequest(notFound.cachedImagePath, initialBox = null)
+                        }) {
+                            Text("手动框选棋盘", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = {
+                                ocrNotDetected = null
+                                ocrRepickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) {
+                                Text("重选图片")
+                            }
+                            TextButton(onClick = {
+                                ocrNotDetected = null
+                                editorSeed = BoardEditorSeed(startMode = EditorMode.SETUP_POSITION, sourceLabel = "手工摆盘")
+                            }) {
+                                Text("手工摆盘")
+                            }
+                        }
+                    },
+                )
+            }
+
+            val errMsg = ocrDecodeError
+            if (errMsg != null) {
+                AlertDialog(
+                    onDismissRequest = { ocrDecodeError = null },
+                    title = { Text("图片读取失败") },
+                    text = { Text(errMsg, fontSize = 14.sp, color = scheme.onSurface) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            ocrDecodeError = null
+                            ocrRepickLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) {
+                            Text("重选图片", fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            ocrDecodeError = null
+                            editorSeed = BoardEditorSeed(startMode = EditorMode.SETUP_POSITION, sourceLabel = "手工摆盘")
+                        }) {
+                            Text("手工摆盘")
+                        }
+                    },
+                )
+            }
+
+            if (ocrBusy) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.36f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val pillShape = RoundedCornerShape(16.dp)
+                    Row(
+                        Modifier
+                            .shadow(10.dp, pillShape)
+                            .clip(pillShape)
+                            .background(scheme.surfaceContainerHigh)
+                            .border(1.dp, crimson.copy(alpha = 0.45f), pillShape)
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.4.dp, color = crimson)
+                        Text("端侧离线识盘中…", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                    }
+                }
             }
 
             if (showColdStartOnboarding || showReplayOnboarding) {

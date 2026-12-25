@@ -45,7 +45,8 @@ data class WildTrapCounter(
             when {
                 isMate && scoreCpForMover > 0 -> "可直接连将入杀！"
                 isMate && scoreCpForMover < 0 -> "己方已告急，这是最顽强的防守"
-                scoreCpForMover >= 500 -> "直接吃大子或胜势（${CoachNarrator.cpToShortLoss(scoreCpForMover)}）"
+                scoreCpForMover >= 900 -> "净赚一车，胜势在握"
+                scoreCpForMover >= 500 -> "净赚大子，优势巨大"
                 scoreCpForMover >= 180 -> "能稳稳抢占明显优势"
                 scoreCpForMover <= -300 -> "局面偏危，这是最抗揍的化解招"
                 else -> "两边大抵均势，稳住阵脚即可"

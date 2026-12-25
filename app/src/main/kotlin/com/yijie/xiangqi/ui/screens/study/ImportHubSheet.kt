@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +78,7 @@ fun ImportHubSheet(
     onDismiss: () -> Unit,
     onOpenBoardEditor: (BoardEditorSeed) -> Unit,
     onNeedShareFallback: (ShareLinkResult.NeedsFallback) -> Unit,
+    onRecognizeImage: (Uri) -> Unit = {},
 ) {
     val graph = LocalDataGraph.current
     val nav = LocalAppNavigator.current
@@ -182,6 +184,13 @@ fun ImportHubSheet(
         }
     }
 
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) {
+            onDismiss()
+            onRecognizeImage(uri)
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null || busy) return@rememberLauncherForActivityResult
         busy = true
@@ -237,25 +246,37 @@ fun ImportHubSheet(
                 .padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("导局抓漏 & 摆盘查飞刀", fontFamily = BrandKaiFamily, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+            Text("导局抓漏 & 截屏识盘", fontFamily = BrandKaiFamily, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
             Text(
-                "输棋切回来粘贴 UBB / 分享链接 / PGN / 中文谱，1 秒自动倒序复盘；遇到野路子飞刀直接摆盘 15 秒算破招。",
+                "选一张《天天象棋》对局截屏，端侧离线 0.1 秒还原棋盘查飞刀破招；也可粘贴 UBB / 分享链接 / PGN 倒序抓漏。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = scheme.onSurfaceVariant,
             )
 
+            // 模块 0：零权限端侧截屏识盘主入口（Photo Picker，DEC-005 合规）
+            val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
+            Button(
+                onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("截屏识盘（相册选图 · 纯离线）", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+            }
+
             // 模块 1：直接摆盘 / 走步查飞刀
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
-                Button(
+                FilledTonalButton(
                     onClick = {
                         onDismiss()
                         onOpenBoardEditor(BoardEditorSeed(startMode = EditorMode.WALK_OPENING))
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
                     shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("走 3~6 步查飞刀", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
@@ -266,7 +287,7 @@ fun ImportHubSheet(
                         onOpenBoardEditor(BoardEditorSeed(startMode = EditorMode.SETUP_POSITION))
                     },
                     shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("15 秒自由摆残局", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
