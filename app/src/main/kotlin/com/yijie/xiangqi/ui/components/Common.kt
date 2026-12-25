@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,25 +30,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
 
-/** 页面抬头：宋体标题 + 朱砂短竖 + 副标题，右侧可放状态胶囊。 */
+/** 页面抬头：宋体标题 + 朱砂短竖 + 副标题，左侧可选返回箭头，右侧可放状态胶囊。 */
 @Composable
 fun ScreenHeader(
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
+            .padding(start = if (onBack != null) 8.dp else 18.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onBack != null) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(YiJieIcons.Back, contentDescription = "返回", tint = scheme.onSurface)
+            }
+            Spacer(Modifier.width(2.dp))
+        }
         Box(
             Modifier
                 .width(4.dp)
@@ -57,9 +75,9 @@ fun ScreenHeader(
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
+            Text(title, style = MaterialTheme.typography.titleLarge, color = scheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         trailing()
@@ -97,14 +115,18 @@ fun ToolButton(
     }
 }
 
-/** 均分的操作条容器。 */
+/** 均分的操作条容器。与右侧主按钮同行并排时可传 `horizontalPadding = 0.dp` 避免多裁一层边距。 */
 @Composable
-fun ToolBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun ToolBar(
+    modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 12.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = horizontalPadding)
             .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainer.copy(alpha = 0.85f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
@@ -126,6 +148,33 @@ fun StatusPill(text: String, modifier: Modifier = Modifier, color: Color = Mater
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** 顶栏一键切换「标准私教 / Pro」紧凑胶囊（DEC-002：一套代码双视角，零跳转成本）。 */
+@Composable
+fun ProModePill(
+    proMode: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = if (proMode) redSideAccent() else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (proMode) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(1.dp, if (proMode) accent.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .clickable(role = Role.Switch, onClick = onToggle)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+    ) {
+        Text(
+            if (proMode) "Pro 开" else "Pro",
+            color = accent,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
 

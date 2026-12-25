@@ -21,6 +21,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,19 +38,35 @@ import com.yijie.xiangqi.data.knowledge.Trap
 import com.yijie.xiangqi.data.knowledge.isClassic
 import com.yijie.xiangqi.data.knowledge.minedGames
 import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.LocalReplayOnboarding
+import com.yijie.xiangqi.ui.components.ProModePill
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import kotlinx.coroutines.launch
 
 /** 飞刀库：双维度（主动飞刀 / 排雷反飞刀）× 开局体系 × 杀伤评级 × 段位遭遇率。 */
 @Composable
 internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val graph = LocalDataGraph.current
+    val scope = rememberCoroutineScope()
+    val proMode = LocalAppPreferences.current.proMode
+    val replayOnboarding = LocalReplayOnboarding.current
     val due = vm.dueCount()
     val crimson = cinnabar()
+    var showFilters by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize()) {
         ScreenHeader("飞刀实验室", "名家陷阱 · 实战挖掘 · 共 ${vm.total} 把") {
+            ProModePill(
+                proMode = proMode,
+                onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
+            )
+            Spacer(Modifier.width(6.dp))
             StatusPill(if (due > 0) "待复习 $due" else "复习已清", color = if (due > 0) crimson else scheme.tertiary)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -63,7 +84,36 @@ internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
                     ) { vm.updateRole(TrapRole.COUNTER) }
                 }
             }
-            item("filters") { Filters(vm) }
+            item("filters") {
+                if (proMode) {
+                    Filters(vm)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
+                    }
+                } else {
+                    val activeFilterCount = listOfNotNull(
+                        vm.userSide,
+                        vm.systemId,
+                        vm.minStars.takeIf { it > 1 },
+                    ).size
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TrapChip(
+                            if (showFilters) "收起筛选" else if (activeFilterCount > 0) "筛选（$activeFilterCount）" else "筛选条件",
+                            selected = showFilters || activeFilterCount > 0,
+                            onClick = { showFilters = !showFilters },
+                        )
+                        TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
+                    }
+                    if (showFilters) Filters(vm)
+                }
+            }
             when {
                 vm.error != null -> item("err") { EmptyNote(vm.error!!) }
                 vm.loading && vm.classic.isEmpty() && vm.mined.isEmpty() -> item("loading") {
@@ -133,6 +183,7 @@ private fun Filters(vm: TrapLabViewModel) {
 private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
     val scheme = MaterialTheme.colorScheme
     val crimson = cinnabar()
+    val proMode = LocalAppPreferences.current.proMode
     val info = vm.cardInfo[t.id]
     val now = System.currentTimeMillis()
     val shape = RoundedCornerShape(18.dp)
@@ -170,13 +221,14 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
             } else {
                 "${vm.rank.label}遭遇 ${freqText(t.frequency(vm.rank))}"
             }
+            val damageLabel = if (proMode) "骤降 ${t.cpDrop}" else CoachNarrator.cpToShortLoss(t.cpDrop, t.cpDrop >= 1200)
             Text(
                 listOfNotNull(
                     vm.systemName(t.systemId),
                     "你执${if (userSide == Side.RED) "红" else "黑"}",
-                    "骤降 ${t.cpDrop}",
-                    freqLabel,
-                    games?.let { "$it 局" },
+                    damageLabel,
+                    if (proMode || t.isClassic) freqLabel else null,
+                    if (proMode) games?.let { "$it 局" } else null,
                 ).joinToString(" · "),
                 fontSize = 12.sp,
                 color = scheme.onSurfaceVariant,
@@ -187,8 +239,12 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
         }
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.Top) {
+            val prefs = LocalAppPreferences.current
+            val previewText = remember(t.id, t.explanation, t.cpDrop, prefs.coachTone, proMode) {
+                CoachNarrator.narrateTrapPreview(t.explanation, t.cpDrop, prefs.coachTone, proMode)
+            }
             Text(
-                t.explanation,
+                previewText,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.85f),

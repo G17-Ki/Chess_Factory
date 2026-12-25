@@ -98,6 +98,7 @@ internal fun DrillSession(
     var note by remember { mutableStateOf<DrillNote?>(null) }
     var correct by remember { mutableIntStateOf(0) }
     var answered by remember { mutableIntStateOf(0) }
+    var learnedNewInRound by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(round) {
@@ -117,7 +118,7 @@ internal fun DrillSession(
                 .onFailure { error = it.message ?: it.toString() }
                 .getOrDefault(emptyList())
         }
-        index = 0; phase = DrillPhase.ANSWER; played = null; hinted = false; note = null; correct = 0; answered = 0
+        index = 0; phase = DrillPhase.ANSWER; played = null; hinted = false; note = null; correct = 0; answered = 0; learnedNewInRound = 0
         shownAt = System.currentTimeMillis()
     }
 
@@ -145,6 +146,7 @@ internal fun DrillSession(
         val usedHint = hinted
         scope.launch {
             runCatching { graph.training.submit(cur, m.uci, latency, usedHint = usedHint) }
+                .onSuccess { o -> if (o.wasNew) learnedNewInRound += 1 }
             note = withContext(Dispatchers.Default) {
                 runCatching {
                     val best = cur.expectedMove
@@ -156,6 +158,15 @@ internal fun DrillSession(
         }
     }
 
+    val liveBatch = batch?.let { b ->
+        b.copy(
+            learnedNewToday = b.learnedNewToday + learnedNewInRound,
+            totalNewAvailable = (b.totalNewAvailable - learnedNewInRound).coerceAtLeast(0),
+        )
+    }
+    val quotaTag = liveBatch?.takeIf { it.dailyNewLimit > 0 && (it.totalNewAvailable > 0 || it.learnedNewToday > 0) }
+        ?.let { "今日新卡 ${it.learnedNewToday}/${it.dailyNewLimit}" }
+
     Column(Modifier.fillMaxSize()) {
         // 抬头：标题 + 进度
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -163,9 +174,14 @@ internal fun DrillSession(
                 Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                 val sub = when {
                     list == null -> "加载中…"
-                    list.isEmpty() -> batch?.takeIf { it.newQuotaExhausted }?.let { "今日新卡 ${it.learnedNewToday}/${it.dailyNewLimit}" } ?: "暂无到期题目"
-                    index >= list.size -> "本轮完成"
-                    else -> "第 ${index + 1} / ${list.size} 题 · ${kindLabel(item!!.kind)}${if (item.card.title.isNotBlank() && item.card.title != "错题") " · " + item.card.title else ""}"
+                    list.isEmpty() -> quotaTag ?: "暂无到期题目"
+                    index >= list.size -> listOfNotNull("本轮完成", quotaTag).joinToString(" · ")
+                    else -> listOfNotNull(
+                        "第 ${index + 1} / ${list.size} 题",
+                        kindLabel(item!!.kind),
+                        item.card.title.takeIf { it.isNotBlank() && it != "错题" },
+                        quotaTag,
+                    ).joinToString(" · ")
                 }
                 Caption(sub)
             }
@@ -181,7 +197,7 @@ internal fun DrillSession(
                 error != null || list.isEmpty() || index >= list.size -> DrillSummary(
                     error = error,
                     empty = list.isEmpty(),
-                    quotaBatch = batch?.takeIf { list.isEmpty() && it.newQuotaExhausted },
+                    quotaBatch = liveBatch?.takeIf { it.newQuotaExhausted },
                     correct = correct,
                     answered = answered,
                     canReload = reload != null && list.isNotEmpty(),
@@ -288,7 +304,7 @@ private fun DrillSummary(
                 Text("加载失败", style = MaterialTheme.typography.titleMedium)
                 Caption(error)
             }
-            quotaBatch != null -> {
+            empty && quotaBatch != null -> {
                 Text(
                     "今日新卡配额已达 ${quotaBatch.learnedNewToday}/${quotaBatch.dailyNewLimit}",
                     style = MaterialTheme.typography.titleMedium,
@@ -305,13 +321,18 @@ private fun DrillSummary(
                 RankSeal(if (answered == 0) "毕" else "${(100 * correct / answered.coerceAtLeast(1))}", lit = true, size = 72.dp, fontSize = 24.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("本轮完成：答对 $correct / $answered", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Caption("答错的题会在短间隔后再次出现。")
+                if (quotaBatch != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Caption("今日新卡配额已达 ${quotaBatch.learnedNewToday}/${quotaBatch.dailyNewLimit}，为防次日复习爆仓，其余 ${quotaBatch.totalNewAvailable} 张未学新卡已暂缓释放。")
+                } else {
+                    Caption("答错的题会在短间隔后再次出现。")
+                }
             }
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (quotaBatch != null && onAddExtraNew != null) {
-                InkButton("加练 5 张新卡", Modifier.widthIn(min = 120.dp), primary = false, onClick = onAddExtraNew)
+                InkButton("手动加练 5 张新卡", Modifier.widthIn(min = 132.dp), primary = false, onClick = onAddExtraNew)
             } else if (canReload) {
                 InkButton("再来一轮", Modifier.widthIn(min = 120.dp), primary = false, onClick = onReload)
             }

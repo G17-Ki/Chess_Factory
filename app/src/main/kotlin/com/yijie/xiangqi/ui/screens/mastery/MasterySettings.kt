@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,8 @@ import com.yijie.xiangqi.engine.android.EngineState
 import com.yijie.xiangqi.engine.android.PikafishManager
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
+import com.yijie.xiangqi.training.explain.CoachTone
+import com.yijie.xiangqi.ui.LocalReplayOnboarding
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardDisplayOptions
@@ -77,6 +80,7 @@ import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.theme.AppTheme
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.YiJieTheme
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.toAppTheme
 import com.yijie.xiangqi.ui.toBoardTheme
 import kotlinx.coroutines.Dispatchers
@@ -92,36 +96,56 @@ internal enum class SettingsPage(val label: String) { ENGINE("引擎"), NETWORK(
 /** 设置：全部经 [com.yijie.xiangqi.data.settings.SettingsRepository.update] 持久化。 */
 @Composable
 internal fun MasterySettings(settings: Settings?, page: SettingsPage, onPage: (SettingsPage) -> Unit) {
+    val graph = LocalDataGraph.current
+    val scope = rememberCoroutineScope()
+    val proMode = settings?.proMode == true
     Column(Modifier.fillMaxSize()) {
-        // 6 个子页采用 2×3 均衡网格，全部选项（含「关于」）一屏直出、零截断
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SettingsPage.entries.chunked(3).forEach { rowPages ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    rowPages.forEach { p ->
-                        val selected = p == page
-                        val scheme = MaterialTheme.colorScheme
-                        val shape = RoundedCornerShape(12.dp)
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .clip(shape)
-                                .background(if (selected) scheme.primary.copy(alpha = 0.18f) else scheme.surfaceVariant.copy(alpha = 0.35f))
-                                .border(1.dp, if (selected) scheme.primary.copy(alpha = 0.7f) else scheme.outlineVariant.copy(alpha = 0.6f), shape)
-                                .clickable { onPage(p) }
-                                .padding(horizontal = 8.dp, vertical = 7.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                p.label,
-                                fontSize = 13.sp,
-                                color = if (selected) scheme.primary else scheme.onSurface,
-                                maxLines = 1,
-                            )
+        if (settings != null) {
+            InterfaceModeBanner(
+                proMode = proMode,
+                onSelect = { target ->
+                    if (target != proMode) {
+                        scope.launch { graph.settings.update { it.copy(proMode = target) } }
+                    }
+                },
+            )
+        }
+        if (proMode) {
+            // Pro 模式：6 个子页 2×3 全量直出（引擎 / 云库·教练 / 外观·声效 / 训练 / 扩展资产 / 关于）
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SettingsPage.entries.chunked(3).forEach { rowPages ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowPages.forEach { p ->
+                            SettingsTabCell(p.label, selected = p == page, Modifier.weight(1f)) { onPage(p) }
                         }
                     }
+                }
+            }
+        } else {
+            // 标准私教模式：4 项高频入口（外观·声效 / 私教·训练 / 引擎·云库 / 关于），工程参数折叠收纳，零断链
+            val advancedSelected = page == SettingsPage.ENGINE || page == SettingsPage.NETWORK || page == SettingsPage.PACKS
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SettingsTabCell("外观·声效", selected = page == SettingsPage.LOOK, Modifier.weight(1f)) { onPage(SettingsPage.LOOK) }
+                SettingsTabCell("私教·训练", selected = page == SettingsPage.TRAINING, Modifier.weight(1f)) { onPage(SettingsPage.TRAINING) }
+                SettingsTabCell("引擎·资产", selected = advancedSelected, Modifier.weight(1f)) {
+                    if (!advancedSelected) onPage(SettingsPage.ENGINE)
+                }
+                SettingsTabCell("关于", selected = page == SettingsPage.ABOUT, Modifier.weight(1f)) { onPage(SettingsPage.ABOUT) }
+            }
+            if (advancedSelected) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SettingsTabCell("本地引擎", selected = page == SettingsPage.ENGINE, Modifier.weight(1f)) { onPage(SettingsPage.ENGINE) }
+                    SettingsTabCell("云库·教练", selected = page == SettingsPage.NETWORK, Modifier.weight(1f)) { onPage(SettingsPage.NETWORK) }
+                    SettingsTabCell("扩展资产", selected = page == SettingsPage.PACKS, Modifier.weight(1f)) { onPage(SettingsPage.PACKS) }
                 }
             }
         }
@@ -129,7 +153,9 @@ internal fun MasterySettings(settings: Settings?, page: SettingsPage, onPage: (S
             Caption("读取设置中…", Modifier.padding(18.dp))
             return@Column
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        LaunchedEffect(page) { scroll.scrollTo(0) }
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
             when (page) {
                 SettingsPage.ENGINE -> EngineSettingsPage(settings) { onPage(SettingsPage.PACKS) }
                 SettingsPage.NETWORK -> { CloudCard(settings); ByokCard(settings) }
@@ -139,6 +165,85 @@ internal fun MasterySettings(settings: Settings?, page: SettingsPage, onPage: (S
                 SettingsPage.ABOUT -> AboutPage(settings)
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsTabCell(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) scheme.primary.copy(alpha = 0.18f) else scheme.surfaceVariant.copy(alpha = 0.35f))
+            .border(1.dp, if (selected) scheme.primary.copy(alpha = 0.7f) else scheme.outlineVariant.copy(alpha = 0.6f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = if (selected) scheme.primary else scheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 设置页顶部 C 位「界面模式」切换卡（DEC-002：标准私教模式 vs 专业棋手模式 Pro）。 */
+@Composable
+private fun InterfaceModeBanner(proMode: Boolean, onSelect: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = 0.92f))
+            .border(1.dp, if (proMode) crimson.copy(alpha = 0.55f) else scheme.outlineVariant.copy(alpha = 0.6f), shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("界面模式", style = MaterialTheme.typography.titleSmall, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            StatusPill(
+                if (proMode) "专业棋手 Pro" else "标准私教",
+                color = if (proMode) crimson else scheme.tertiary,
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val stdSelected = !proMode
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (stdSelected) scheme.tertiary.copy(alpha = 0.16f) else scheme.surfaceVariant.copy(alpha = 0.35f))
+                    .border(1.dp, if (stdSelected) scheme.tertiary.copy(alpha = 0.7f) else scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .clickable { onSelect(false) }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+                Column {
+                    Text("标准私教模式", fontSize = 13.sp, color = if (stdSelected) scheme.tertiary else scheme.onSurface, maxLines = 1)
+                    Text("大白话战场账 · 专注涨棋", fontSize = 10.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (proMode) crimson.copy(alpha = 0.16f) else scheme.surfaceVariant.copy(alpha = 0.35f))
+                    .border(1.dp, if (proMode) crimson.copy(alpha = 0.7f) else scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                    .clickable { onSelect(true) }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+                Column {
+                    Text("专业棋手 Pro", fontSize = 13.sp, color = if (proMode) crimson else scheme.onSurface, maxLines = 1)
+                    Text("多变 PV · 精确 cp/ACPL", fontSize = 10.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
         }
     }
 }
@@ -492,6 +597,7 @@ private fun SoundCard(s: Settings) {
             Pill("试听 落子", false) { feedback.event(MoveEvent.MOVE) }
             Pill("吃子", false) { feedback.event(MoveEvent.CAPTURE) }
             Pill("将军", false) { feedback.event(MoveEvent.CHECK) }
+            Pill("妙手/飞刀", false) { feedback.strike() }
             Pill("绝杀", false) { feedback.event(MoveEvent.MATE) }
             Pill("错误", false) { feedback.error() }
             Pill("成功", false) { feedback.success() }
@@ -505,7 +611,24 @@ private fun SoundCard(s: Settings) {
 private fun TrainingCard(s: Settings) {
     val graph = LocalDataGraph.current
     val scope = rememberCoroutineScope()
+    val replayOnboarding = LocalReplayOnboarding.current
     fun upd(t: (Settings) -> Settings) { scope.launch { graph.settings.update(t) } }
+    SectionCard("私教口吻与体验") {
+        Text("私教点评风格", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Caption("离线大白话私教与 BYOK 远程大模型统一遵循此风格")
+        Spacer(Modifier.height(6.dp))
+        ChoiceChips(CoachTone.entries, s.coachTone, { it.label }) { tone -> upd { it.copy(coachTone = tone) } }
+        Spacer(Modifier.height(4.dp))
+        Caption(s.coachTone.blurb)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("30 秒破冰体验", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Caption("随时重温首启「选印章 → 破飞刀」引导，不会覆盖当前档案")
+            }
+            InkButton("重温体验", primary = false) { replayOnboarding() }
+        }
+    }
     SectionCard("训练偏好") {
         Text("训练段位", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         Caption("决定开局套餐、遭遇率权重与新题难度")
@@ -552,6 +675,11 @@ private fun TrainingCard(s: Settings) {
         Spacer(Modifier.height(6.dp))
         SwitchRow("大漏防漏自查", "陪练走子亏 ≥2.5 分时暂停拦截提醒（段位考核局强制关闭）", s.sparringBlunderGuard) { v ->
             upd { it.copy(sparringBlunderGuard = v) }
+        }
+        if (s.proMode) {
+            SwitchRow("竞技专注（隐藏实时胜率条）", "Pro 专属：陪练对局中关闭侧边胜率条与胜率百分比，模拟纯实战", s.sparringHideWdl) { v ->
+                upd { it.copy(sparringHideWdl = v) }
+            }
         }
     }
     BackupCard()

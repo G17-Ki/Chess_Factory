@@ -152,4 +152,7 @@ object YiJieIcons {
     }
 
     val Check: ImageVector by lazy { icon("check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
+
+    /** 返回：左折箭头。 */
+    val Back: ImageVector by lazy { icon("back") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) } }
 }

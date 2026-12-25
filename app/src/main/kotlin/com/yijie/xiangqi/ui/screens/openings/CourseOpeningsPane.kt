@@ -41,10 +41,13 @@ import com.yijie.xiangqi.data.knowledge.BookLine
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.components.ProModePill
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.theme.redSideAccent
 
 private enum class CourseDepthFilter(val label: String) {
     INTRO("入门 ≤15步"),
@@ -109,6 +112,7 @@ internal fun LearnPane(
 
     val skeletonTotal = remember(model.systems) { model.systems.sumOf { it.skeletons.size } }
     var collecting by remember { mutableStateOf(false) }
+    val proMode = LocalAppPreferences.current.proMode
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader(
@@ -120,7 +124,14 @@ internal fun LearnPane(
             },
             onBack = onBack,
         ) {
-            if (collecting) StatusPill("收录中…", color = OpeningColors.Ochre)
+            if (collecting) {
+                StatusPill("收录中…", color = OpeningColors.Ochre)
+                Spacer(Modifier.width(6.dp))
+            }
+            ProModePill(
+                proMode = proMode,
+                onToggle = { model.launch { model.graph.settings.update { it.copy(proMode = !it.proMode) } } },
+            )
         }
         LearnModeSwitcher(
             mode = mode,
@@ -164,6 +175,9 @@ private fun LearnModeSwitcher(
     onSelect: (LearnMode) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val tabLum = 0.299f * crimson.red + 0.587f * crimson.green + 0.114f * crimson.blue
+    val activeFg = if (tabLum > 0.55f) Color(0xFF1A1612) else Color.White
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
@@ -185,7 +199,7 @@ private fun LearnModeSwitcher(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(if (on) OpeningColors.Vermilion else Color.Transparent)
+                    .background(if (on) crimson else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(m) }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
@@ -194,7 +208,7 @@ private fun LearnModeSwitcher(
                     label,
                     fontSize = 13.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                    color = if (on) Color.White else scheme.onSurface,
+                    color = if (on) activeFg else scheme.onSurface,
                     maxLines = 1,
                 )
             }
@@ -287,6 +301,9 @@ private fun CourseOpeningsContent(
 
     val trainable = remember(filtered) { filtered.filter { it.line.moves.size > 2 }.ifEmpty { filtered } }
     val nextVar = trainable.firstOrNull { !progressOf(it).isMastered } ?: trainable.firstOrNull()
+    val crimson = redSideAccent()
+    val proMode = LocalAppPreferences.current.proMode
+    var showExtraFilters by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
         ChipRow(Modifier.padding(vertical = 3.dp)) {
@@ -294,7 +311,7 @@ private fun CourseOpeningsContent(
                 "全部(${model.courseVars.size})",
                 onClick = { onSystemChange(null) },
                 filled = systemId == null,
-                color = OpeningColors.Vermilion,
+                color = crimson,
             )
             model.systems.forEach { s ->
                 val cnt = systemCounts[s.system.id] ?: 0
@@ -303,28 +320,30 @@ private fun CourseOpeningsContent(
                         "${s.system.name}($cnt)",
                         onClick = { onSystemChange(s.system.id) },
                         filled = systemId == s.system.id,
-                        color = OpeningColors.Vermilion,
+                        color = crimson,
                     )
                 }
             }
         }
-        ChipRow(Modifier.padding(vertical = 2.dp)) {
-            CourseDepthFilter.entries.forEach { df ->
-                val cnt = depthCounts[df] ?: 0
-                SmallAction(
-                    "${df.label}($cnt)",
-                    onClick = { depthFilter = df },
-                    filled = depthFilter == df,
-                    color = OpeningColors.Ochre,
-                )
-            }
-            if (hasUnverified) {
-                SmallAction(
-                    if (videoOnly) "仅视频已核 ✓" else "视频已核",
-                    onClick = { videoOnly = !videoOnly },
-                    filled = videoOnly,
-                    color = OpeningColors.Pine,
-                )
+        if (proMode || showExtraFilters) {
+            ChipRow(Modifier.padding(vertical = 2.dp)) {
+                CourseDepthFilter.entries.forEach { df ->
+                    val cnt = depthCounts[df] ?: 0
+                    SmallAction(
+                        "${df.label}($cnt)",
+                        onClick = { depthFilter = df },
+                        filled = depthFilter == df,
+                        color = OpeningColors.Ochre,
+                    )
+                }
+                if (hasUnverified) {
+                    SmallAction(
+                        if (videoOnly) "仅视频已核 ✓" else "视频已核",
+                        onClick = { videoOnly = !videoOnly },
+                        filled = videoOnly,
+                        color = OpeningColors.Pine,
+                    )
+                }
             }
         }
         Row(
@@ -333,12 +352,20 @@ private fun CourseOpeningsContent(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             PillChoice(listOf("执红", "执黑"), if (side == Side.RED) 0 else 1, { onSideChange(if (it == 0) Side.RED else Side.BLACK) })
+            if (!proMode) {
+                SmallAction(
+                    if (showExtraFilters) "收起" else depthFilter.label.substringBefore(" "),
+                    onClick = { showExtraFilters = !showExtraFilters },
+                    filled = showExtraFilters || videoOnly || depthFilter != CourseDepthFilter.INTRO,
+                    color = OpeningColors.Ochre,
+                )
+            }
             Spacer(Modifier.weight(1f))
             SmallAction(
                 "速背下一条",
                 onClick = { nextVar?.let(onStartSprint) },
                 icon = OpeningIcons.Skeleton,
-                color = OpeningColors.Vermilion,
+                color = crimson,
                 enabled = nextVar != null,
                 filled = true,
             )
@@ -509,7 +536,7 @@ internal fun CourseVariationRow(
                 if (isDemo) "${line.moves.size} 步 · 演示" else "${line.moves.size} 步",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isDemo) OpeningColors.Indigo else OpeningColors.Vermilion,
+                color = if (isDemo) OpeningColors.Indigo else redSideAccent(),
             )
         }
         Row(
@@ -548,7 +575,7 @@ internal fun CourseVariationRow(
                 if (isDemo) "看演示" else "导读默写",
                 onClick = onSprint,
                 icon = OpeningIcons.Skeleton,
-                color = if (isDemo) OpeningColors.Indigo else OpeningColors.Vermilion,
+                color = if (isDemo) OpeningColors.Indigo else redSideAccent(),
                 filled = !isDemo,
             )
             SmallAction("视频", onClick = onVideo, icon = YiJieIcons.Play, color = OpeningColors.Indigo)

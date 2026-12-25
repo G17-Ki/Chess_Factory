@@ -8,7 +8,10 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.settings.ByokConfig
 import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchResult
+import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameReport
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.training.explain.EngineContext
 import com.yijie.xiangqi.training.explain.Explanation
 import com.yijie.xiangqi.training.explain.MotifExplainer
@@ -61,6 +64,9 @@ class ByokCoach(
     private val config: suspend () -> ByokConfig,
     connectTimeoutMs: Long = 10_000,
     readTimeoutMs: Long = 60_000,
+    private val tone: suspend () -> CoachTone = { CoachTone.DIRECT },
+    private val rank: suspend () -> Rank = { Rank.L5 },
+    private val proMode: suspend () -> Boolean = { false },
 ) {
     private val http = client.newBuilder()
         .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
@@ -69,13 +75,17 @@ class ByokCoach(
         .build()
 
     suspend fun explain(req: CoachRequest): CoachReply {
-        val prompt = runCatching { PromptBuilder.build(req) }.getOrElse { e ->
+        val activeTone = try { tone() } catch (e: CancellationException) { throw e } catch (_: Exception) { CoachTone.DIRECT }
+        val activeRank = try { rank() } catch (e: CancellationException) { throw e } catch (_: Exception) { Rank.L5 }
+        val activePro = try { proMode() } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+        val prompt = runCatching { PromptBuilder.build(req, activeTone, activePro) }.getOrElse { e ->
             return CoachReply("局面或着法无效：${e.message}", CoachSource.LOCAL, null, e.message)
         }
         val cfg = try { config() } catch (e: CancellationException) { throw e } catch (e: Exception) { ByokConfig() }
         if (!cfg.isConfigured) return CoachReply(prompt.localText, CoachSource.LOCAL, prompt.local)
+        val sysPrompt = CoachNarrator.systemPrompt(activeTone, activeRank)
         return try {
-            val text = withContext(Dispatchers.IO) { call(cfg, prompt) }
+            val text = withContext(Dispatchers.IO) { call(cfg, sysPrompt, prompt) }
             CoachReply(text, CoachSource.REMOTE, prompt.local)
         } catch (e: CancellationException) {
             throw e
@@ -84,10 +94,10 @@ class ByokCoach(
         }
     }
 
-    private fun call(cfg: ByokConfig, p: Prompt): String {
+    private fun call(cfg: ByokConfig, systemPrompt: String, p: Prompt): String {
         val body = ChatRequest(
             model = cfg.model,
-            messages = listOf(ChatMessage("system", SYSTEM_PROMPT), ChatMessage("user", p.user)),
+            messages = listOf(ChatMessage("system", systemPrompt), ChatMessage("user", p.user)),
             temperature = 0.3,
         )
         val req = Request.Builder()
@@ -144,7 +154,7 @@ data class Prompt(val user: String, val localText: String, val local: Explanatio
 /** 提示词构造（纯函数，可单测）。 */
 object PromptBuilder {
 
-    fun build(req: CoachRequest): Prompt {
+    fun build(req: CoachRequest, tone: CoachTone = CoachTone.DIRECT, proMode: Boolean = false): Prompt {
         val pos = Fen.parse(req.fen, strict = false)
         val a = req.analysis
         val bestPv = a?.best
@@ -154,22 +164,23 @@ object PromptBuilder {
 
         val evalBeforeRed = a?.let { it.redCp() }
         val stm = pos.sideToMove
-        val explanation = move?.let {
+        val moveCtx = move?.let {
             val pvAfter = pvAfterMove(pos, a, it)
             // EngineContext 的评估为着法执行方视角
             val before = a?.best?.score?.toCp()
             val after = req.evalAfterRed?.let { red -> red * stm.sign }
                 ?: a?.lines?.firstOrNull { l -> l.move == it.uci }?.score?.toCp()
-            MotifExplainer.explain(
-                pos, it,
-                EngineContext(
-                    evalBeforeCp = before,
-                    evalAfterCp = after,
-                    pvAfter = pvAfter,
-                    bestMove = bestMove,
-                ),
+            EngineContext(
+                evalBeforeCp = before,
+                evalAfterCp = after,
+                pvAfter = pvAfter,
+                bestMove = bestMove,
             )
         }
+        val explanation = if (move != null && moveCtx != null) MotifExplainer.explain(pos, move, moveCtx) else null
+        val narrated = if (move != null && moveCtx != null) {
+            CoachNarrator.narrateMove(pos, move, badge = null, ctx = moveCtx, tone = tone, proMode = proMode)
+        } else null
 
         val user = buildString {
             appendLine("局面 FEN：${Fen.format(pos)}")
@@ -191,12 +202,23 @@ object PromptBuilder {
             appendLine()
             append(req.question?.takeIf { it.isNotBlank() } ?: "请讲解这步棋的意图、好坏与后续计划。")
         }
-        return Prompt(user, localText(pos, move, explanation, a, req.report), explanation)
+        return Prompt(user, localText(pos, move, explanation, a, req.report, narrated, proMode), explanation)
     }
 
-    /** 未配置或远程失败时的确定性回退文本。 */
-    fun localText(pos: Position, move: Move?, e: Explanation?, a: SearchResult?, report: GameReport?): String = buildString {
-        if (e != null) {
+    /** 未配置或远程失败时的确定性回退文本（与离线私教双风格保持一致）。 */
+    fun localText(
+        pos: Position,
+        move: Move?,
+        e: Explanation?,
+        a: SearchResult?,
+        report: GameReport?,
+        narrated: com.yijie.xiangqi.training.explain.CoachComment? = null,
+        proMode: Boolean = false,
+    ): String = buildString {
+        if (narrated != null) {
+            append(narrated.headline.trimEnd('。')).append("。")
+            if (narrated.body.isNotBlank()) append(narrated.body.trimEnd('。')).append("。")
+        } else if (e != null) {
             append(e.headline)
             if (e.text.isNotBlank() && e.text != e.headline) append("。").append(e.text.trimEnd('。')).append("。")
         } else if (move != null) {
@@ -206,7 +228,11 @@ object PromptBuilder {
         }
         a?.best?.let { b ->
             val pv = pvChinese(pos, b, 6)
-            if (pv.isNotEmpty()) append("引擎主变：").append(pv).append("（").append(scoreText(b, pos.sideToMove)).append("）。")
+            if (pv.isNotEmpty()) {
+                append("引擎主变：").append(pv)
+                if (proMode) append("（").append(scoreText(b, pos.sideToMove)).append("）")
+                append("。")
+            }
         }
         report?.let { append("复盘：").append(reportSummary(it)).append("。") }
     }.trim()

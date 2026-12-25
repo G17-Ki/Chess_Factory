@@ -43,6 +43,7 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.data.user.MistakeEntity
+import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
 import com.yijie.xiangqi.ui.LocalAppPreferences
@@ -103,7 +104,9 @@ internal fun MasteryMistakes(onDrill: (DrillRequest) -> Unit) {
         value = withContext(Dispatchers.Default) { r.map(::buildMistakeView) }
     }
     var filter by remember { mutableStateOf(MasteryLogic.MistakeFilter()) }
+    var showFilters by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf<Long?>(null) }
+    val proMode = LocalAppPreferences.current.proMode
 
     val all = views
     val shown = remember(all, filter) { all?.let { MasteryLogic.filterMistakes(it, filter, { v -> v.m }, { v -> v.motifs }) } }
@@ -130,7 +133,11 @@ internal fun MasteryMistakes(onDrill: (DrillRequest) -> Unit) {
                 Caption("对局复盘中的漏着/大漏与复习中的答错会自动汇入本册；在局面中找到正解即视为掌握。")
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InkButton("FSRS 错题复习（$dueMistakeCards）", Modifier.weight(1f), enabled = dueMistakeCards > 0) {
+                    InkButton(
+                        if (proMode) "FSRS 错题复习（$dueMistakeCards）" else "错题复习（$dueMistakeCards）",
+                        Modifier.weight(1f),
+                        enabled = dueMistakeCards > 0,
+                    ) {
                         onDrill(DrillRequest("错题复习") { graph.training.drill(setOf(CardKind.MISTAKE), limit = 30) })
                     }
                     val f = filter
@@ -147,17 +154,32 @@ internal fun MasteryMistakes(onDrill: (DrillRequest) -> Unit) {
         }
         item {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-                ChoiceChips(MasteryLogic.OriginFilter.entries, filter.origin, { it.label }) { filter = filter.copy(origin = it) }
-                Spacer(Modifier.height(6.dp))
-                ChoiceChips(MasteryLogic.Severity.entries, filter.severity, { it.label }) { filter = filter.copy(severity = it) }
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Caption("排序", Modifier.padding(end = 6.dp))
-                    ChoiceChips(MasteryLogic.SortBy.entries, filter.sort, { it.label }) { filter = filter.copy(sort = it) }
+                if (!proMode) {
+                    val hasFilter = filter != MasteryLogic.MistakeFilter()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Pill(
+                            if (showFilters) "收起筛选" else if (hasFilter) "筛选（已启用）" else "筛选条件",
+                            selected = showFilters || hasFilter,
+                        ) { showFilters = !showFilters }
+                        if (hasFilter) {
+                            Pill("重置", selected = false) { filter = MasteryLogic.MistakeFilter() }
+                        }
+                    }
+                    if (showFilters) Spacer(Modifier.height(6.dp))
                 }
-                if (motifOptions.isNotEmpty()) {
+                if (proMode || showFilters) {
+                    ChoiceChips(MasteryLogic.OriginFilter.entries, filter.origin, { it.label }) { filter = filter.copy(origin = it) }
                     Spacer(Modifier.height(6.dp))
-                    ChoiceChips(listOf<String?>(null) + motifOptions, filter.motif, { it ?: "全部母题" }) { filter = filter.copy(motif = it) }
+                    ChoiceChips(MasteryLogic.Severity.entries, filter.severity, { it.label }) { filter = filter.copy(severity = it) }
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Caption("排序", Modifier.padding(end = 6.dp))
+                        ChoiceChips(MasteryLogic.SortBy.entries, filter.sort, { it.label }) { filter = filter.copy(sort = it) }
+                    }
+                    if (motifOptions.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        ChoiceChips(listOf<String?>(null) + motifOptions, filter.motif, { it ?: "全部母题" }) { filter = filter.copy(motif = it) }
+                    }
                 }
             }
         }
@@ -198,8 +220,14 @@ private fun MistakeRow(v: MistakeView, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
+            val proMode = LocalAppPreferences.current.proMode
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(MasteryLogic.formatLoss(v.m.cpLoss), color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    if (proMode) MasteryLogic.formatLoss(v.m.cpLoss) else CoachNarrator.cpToShortLoss(v.m.cpLoss, v.m.cpLoss >= 1200),
+                    color = ink,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(if (v.m.origin == "game") "实战 · 第 ${v.m.ply} 手" else "练习错题", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 if (v.m.count > 1) { Spacer(Modifier.width(6.dp)); StatusPill("重犯×${v.m.count}", color = scheme.tertiary) }

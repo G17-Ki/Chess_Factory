@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.yijie.xiangqi.audio.MutableFeedbackSettings
 import com.yijie.xiangqi.data.settings.BoardTheme
 import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.ui.board.BoardDisplayOptions
 import com.yijie.xiangqi.ui.board.PieceGlyphStyle
 import com.yijie.xiangqi.ui.theme.AppTheme
@@ -33,6 +34,10 @@ class AppPreferences(
         internal set
     var volumeKeyStepping: Boolean by mutableStateOf(true)
         internal set
+    var proMode: Boolean by mutableStateOf(false)
+        internal set
+    var coachTone: CoachTone by mutableStateOf(CoachTone.DIRECT)
+        internal set
 
     val display: BoardDisplayOptions
         get() = BoardDisplayOptions(glyphStyle = glyphStyle, showCoordinates = showCoordinates, animateMoves = animateMoves)
@@ -57,6 +62,8 @@ fun AppPreferences.applyFrom(s: Settings) {
     showCoordinates = s.showCoordinates
     animateMoves = s.animateMoves
     volumeKeyStepping = s.volumeKeyStepping
+    proMode = s.proMode
+    coachTone = s.coachTone
 }
 
 fun MutableFeedbackSettings.applyFrom(s: Settings) {

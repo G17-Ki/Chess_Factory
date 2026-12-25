@@ -37,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +66,8 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchLimit
+import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.AutoplayEffect
 import com.yijie.xiangqi.ui.board.BoardArrow
@@ -78,7 +81,10 @@ import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
+import com.yijie.xiangqi.ui.components.HighlightSealOverlay
+import com.yijie.xiangqi.ui.components.ProModePill
 import com.yijie.xiangqi.ui.components.ScreenHeader
+import com.yijie.xiangqi.ui.components.SealEvent
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
@@ -223,6 +229,29 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val badges = listOfNotNull(lastMove?.let { m -> badgeByPly[ply]?.let { BoardBadge(m.to, it) } })
     val evalNow = vm.evalCurve().getOrNull(ply)
     val liveWdl = liveLines.minByOrNull { it.multipv }?.let { EvalMath.humanRedWdl(it, pos.sideToMove) }
+    val proMode = LocalAppPreferences.current.proMode
+    var sealEvent by remember { mutableStateOf<SealEvent?>(null) }
+    var sealCounter by remember { mutableIntStateOf(0) }
+    var lastSealedKey by remember { mutableStateOf<String?>(null) }
+
+    // 步入妙手 !! / 飞刀 ⚡ 瞬间落朱砂印章 + 金鸣音效（克制仪式感）
+    LaunchedEffect(vm.game?.key, ply, badgeByPly[ply], guessOn) {
+        if (guessOn) return@LaunchedEffect
+        val badge = badgeByPly[ply]
+        if (badge == MoveBadge.BRILLIANT || badge == MoveBadge.STRIKE) {
+            val k = "${vm.game?.key}:$ply:${badge.name}"
+            if (lastSealedKey != k) {
+                lastSealedKey = k
+                sealCounter++
+                sealEvent = SealEvent(
+                    stamp = sealCounter,
+                    title = if (badge == MoveBadge.BRILLIANT) "妙手 !!" else "飞刀 ⚡",
+                    subtitle = record.notation.getOrNull(ply - 1),
+                )
+                feedback.strike()
+            }
+        }
+    }
 
     val videoOpen = lesson != null && controller != null && showVideo
     Box(modifier) {
@@ -259,6 +288,11 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
                     modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
                 ) {
+                    ProModePill(
+                        proMode = proMode,
+                        onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
+                    )
+                    Spacer(Modifier.width(6.dp))
                     when {
                         vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
@@ -309,22 +343,25 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                             onMove = { mv -> feedback.move(pos, mv); vm.submitGuess(mv) },
                         )
                     } else {
-                        XiangqiBoard(
-                            position = pos,
-                            modifier = m,
-                            orientation = orientation,
-                            lastMove = lastMove,
-                            arrows = arrows,
-                            badges = badges,
-                            state = boardState,
-                            onSwipe = { d -> playing = false; step(d) },
-                            onIllegalMove = { feedback.error() },
-                            onMove = { mv: Move ->
-                                playing = false
-                                feedback.move(pos, mv)
-                                vm.play(mv)
-                            },
-                        )
+                        Box(m) {
+                            XiangqiBoard(
+                                position = pos,
+                                modifier = Modifier.fillMaxSize(),
+                                orientation = orientation,
+                                lastMove = lastMove,
+                                arrows = arrows,
+                                badges = badges,
+                                state = boardState,
+                                onSwipe = { d -> playing = false; step(d) },
+                                onIllegalMove = { feedback.error() },
+                                onMove = { mv: Move ->
+                                    playing = false
+                                    feedback.move(pos, mv)
+                                    vm.play(mv)
+                                },
+                            )
+                            HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))

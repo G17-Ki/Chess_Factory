@@ -8,8 +8,10 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.BookLine
 import com.yijie.xiangqi.data.knowledge.Endgame
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.knowledge.Puzzle
 import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
@@ -73,6 +75,36 @@ class TrainingRepository(
         for (l in lines) n += addLine(l, side, rank, withMirror)
         return n
     }
+
+    /**
+     * 首次 30 秒破冰完成后自动勾选的轻量骨架包：从知识库挑出 [count] 条主流骨架线（尽量覆盖不同开局体系），
+     * 避免新手一上来就被几十条谱线淹没。返回新增卡片数。
+     */
+    suspend fun enableStarterSkeletons(rank: Rank, count: Int = 3): Int {
+        val all = knowledge().lines(kind = LineKinds.SKELETON, limit = 500)
+            .filter { it.moves.size in 6..18 }
+        if (all.isEmpty()) return 0
+        val picked = ArrayList<BookLine>(count)
+        val usedSystems = HashSet<String>()
+        for (l in all) {
+            if (picked.size >= count) break
+            val sys = l.systemId
+            if (sys == null || usedSystems.add(sys)) picked += l
+        }
+        if (picked.size < count) {
+            for (l in all) {
+                if (picked.size >= count) break
+                if (picked.none { it.id == l.id }) picked += l
+            }
+        }
+        var n = 0
+        for (l in picked) n += addLine(l, l.userSide, rank, withMirror = false)
+        return n
+    }
+
+    /** 冷启动破冰引导展示判定：老用户（任一历史资产存在或已引导）100% 静默免打扰。 */
+    suspend fun shouldShowOnboarding(settings: Settings): Boolean =
+        !OnboardingPolicy.shouldSkip(settings, cards.countAll(), games.countAll())
 
     /** 把知识库开局线加入开局库并建卡（已存在则跳过）。 */
     suspend fun addLine(line: BookLine, side: Side = line.userSide, rank: Rank, withMirror: Boolean = false): Int {
@@ -439,4 +471,22 @@ data class DrillBatch(
 ) {
     val remainingNewQuota: Int get() = (dailyNewLimit - learnedNewToday).coerceAtLeast(0)
     val newQuotaExhausted: Boolean get() = remainingNewQuota == 0 && totalNewAvailable > 0
+}
+
+/**
+ * 冷启动 30 秒破冰引导的老用户静默豁免规则（纯函数，可单测）。
+ * 只要满足以下任一条件即跳过引导并静默置位 `onboarded = true`：
+ * 1. 已完成过引导（`settings.onboarded == true`）
+ * 2. 已有学习卡片（`cardCount > 0`）
+ * 3. 已有对局/复盘记录（`gameCount > 0`）
+ * 4. 已看过至少一讲课程（`watchedLessons.isNotEmpty()`）
+ * 5. 已授权本地视频目录（`!courseFolderUri.isNullOrBlank()`）
+ */
+object OnboardingPolicy {
+    fun shouldSkip(settings: Settings, cardCount: Int, gameCount: Int): Boolean =
+        settings.onboarded ||
+            cardCount > 0 ||
+            gameCount > 0 ||
+            settings.watchedLessons.isNotEmpty() ||
+            !settings.courseFolderUri.isNullOrBlank()
 }

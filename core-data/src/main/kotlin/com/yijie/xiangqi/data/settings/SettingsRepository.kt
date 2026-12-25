@@ -17,6 +17,7 @@ import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.engine.android.EngineConfig
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
+import com.yijie.xiangqi.training.explain.CoachTone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -78,6 +79,8 @@ data class Settings(
     val sparringBlunderGuard: Boolean = true,
     /** 陪练实战棋钟默认预设。 */
     val sparringClock: ClockPreset = ClockPreset.UNLIMITED,
+    /** Pro 竞技专注：陪练对局中隐藏实时胜率条。 */
+    val sparringHideWdl: Boolean = false,
     /** 用户自评 / 当前训练段位（决定遭遇率与套餐）。 */
     val trainingRank: Rank = Rank.L5,
     /** 每日目标复习卡数。 */
@@ -87,6 +90,10 @@ data class Settings(
     val mirrorRandom: Boolean = false,
     /** 飞刀快反限时（秒）。 */
     val reflexTimeLimitSec: Int = 8,
+    /** 专业棋手模式（DEC-002：一套代码双视角，默认 false 为标准私教大白话模式）。 */
+    val proMode: Boolean = false,
+    /** 私教口吻风格（默认直白实战派，离线讲解与 BYOK 共用）。 */
+    val coachTone: CoachTone = CoachTone.DIRECT,
     /** 首次运行引导已完成。 */
     val onboarded: Boolean = false,
     /** 视频课程所在文件夹（SAF 树 URI，已取得持久读权限）；null 表示未选择。 */
@@ -142,11 +149,14 @@ class SettingsRepository(
             sparringStyle = enumOr(p[K.SPAR_STYLE], d.sparringStyle),
             sparringBlunderGuard = p[K.SPAR_GUARD] ?: d.sparringBlunderGuard,
             sparringClock = enumOr(p[K.SPAR_CLOCK], d.sparringClock),
+            sparringHideWdl = p[K.SPAR_HIDE_WDL] ?: d.sparringHideWdl,
             trainingRank = enumOr(p[K.TRAIN_RANK], d.trainingRank),
             dailyGoal = p[K.DAILY_GOAL] ?: d.dailyGoal,
             dailyNewCardLimit = p[K.DAILY_NEW_LIMIT] ?: d.dailyNewCardLimit,
             mirrorRandom = p[K.MIRROR] ?: d.mirrorRandom,
             reflexTimeLimitSec = p[K.REFLEX] ?: d.reflexTimeLimitSec,
+            proMode = p[K.PRO_MODE] ?: d.proMode,
+            coachTone = enumOr(p[K.COACH_TONE], d.coachTone),
             onboarded = p[K.ONBOARDED] ?: d.onboarded,
             courseFolderUri = p[K.COURSE_DIR]?.takeIf { it.isNotBlank() },
             watchedLessons = p[K.WATCHED] ?: d.watchedLessons,
@@ -196,11 +206,14 @@ class SettingsRepository(
         p[K.SPAR_STYLE] = s.sparringStyle.name
         p[K.SPAR_GUARD] = s.sparringBlunderGuard
         p[K.SPAR_CLOCK] = s.sparringClock.name
+        p[K.SPAR_HIDE_WDL] = s.sparringHideWdl
         p[K.TRAIN_RANK] = s.trainingRank.name
         p[K.DAILY_GOAL] = s.dailyGoal.coerceIn(1, 1000)
         p[K.DAILY_NEW_LIMIT] = s.dailyNewCardLimit.coerceIn(0, 200)
         p[K.MIRROR] = s.mirrorRandom
         p[K.REFLEX] = s.reflexTimeLimitSec.coerceIn(2, 120)
+        p[K.PRO_MODE] = s.proMode
+        p[K.COACH_TONE] = s.coachTone.name
         p[K.ONBOARDED] = s.onboarded
         if (s.courseFolderUri.isNullOrBlank()) p.remove(K.COURSE_DIR) else p[K.COURSE_DIR] = s.courseFolderUri
         p[K.WATCHED] = s.watchedLessons
@@ -242,11 +255,14 @@ class SettingsRepository(
         val SPAR_STYLE = stringPreferencesKey("sparring_style")
         val SPAR_GUARD = booleanPreferencesKey("sparring_blunder_guard")
         val SPAR_CLOCK = stringPreferencesKey("sparring_clock")
+        val SPAR_HIDE_WDL = booleanPreferencesKey("sparring_hide_wdl")
         val TRAIN_RANK = stringPreferencesKey("training_rank")
         val DAILY_GOAL = intPreferencesKey("daily_goal")
         val DAILY_NEW_LIMIT = intPreferencesKey("daily_new_card_limit")
         val MIRROR = booleanPreferencesKey("mirror_random")
         val REFLEX = intPreferencesKey("reflex_time_limit_sec")
+        val PRO_MODE = booleanPreferencesKey("pro_mode")
+        val COACH_TONE = stringPreferencesKey("coach_tone")
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val COURSE_DIR = stringPreferencesKey("course_folder_uri")
         val WATCHED = stringSetPreferencesKey("course_watched")

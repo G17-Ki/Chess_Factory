@@ -62,6 +62,7 @@ import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.sideAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -181,7 +182,7 @@ internal fun RepertoirePane(
             if (busy != null) {
                 StatusPill(busy!!, color = OpeningColors.Ochre)
             } else {
-                SmallAction("导入谱", onClick = { picker.launch(arrayOf("*/*")) }, icon = OpeningIcons.Import, color = OpeningColors.Vermilion)
+                SmallAction("导入谱", onClick = { picker.launch(arrayOf("*/*")) }, icon = OpeningIcons.Import, color = redSideAccent())
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
@@ -336,7 +337,7 @@ internal fun RepertoirePane(
                         model.graph.library.deleteLine(e.id)
                         model.toast("已删除「${e.name}」")
                     }
-                }) { Text("删除", color = OpeningColors.Vermilion) }
+                }) { Text("删除", color = redSideAccent()) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
         )
@@ -461,6 +462,7 @@ private fun CoursePackCard(
     onEnable: (String, List<CourseVariation>, Side) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
     val (chapterName, vars) = chapters[selectedIdx]
     val maxPly = vars.maxOfOrNull { it.line.moves.size } ?: 0
     Column(
@@ -468,7 +470,7 @@ private fun CoursePackCard(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(OpeningColors.Vermilion.copy(alpha = 0.06f))
+            .background(crimson.copy(alpha = 0.07f))
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +485,7 @@ private fun CoursePackCard(
                     "${ch.take(8)}(${list.size})",
                     onClick = { onSelectChapter(idx) },
                     filled = idx == selectedIdx,
-                    color = OpeningColors.Vermilion,
+                    color = crimson,
                 )
             }
         }
@@ -580,7 +582,7 @@ private fun RepertoireRow(
                 SmallAction("星图", onClick = onTree, icon = OpeningIcons.Tree, color = OpeningColors.Indigo)
                 SmallAction("批注", onClick = onNotes, icon = OpeningIcons.Note, color = OpeningColors.Indigo)
                 SmallAction(if (entity.pruned) "恢复" else "剪枝", onClick = onPrune, icon = if (entity.pruned) OpeningIcons.Restore else OpeningIcons.Prune, color = OpeningColors.Ochre)
-                if (onDelete != null) SmallAction("删除", onClick = onDelete, icon = OpeningIcons.Close, color = OpeningColors.Vermilion)
+                if (onDelete != null) SmallAction("删除", onClick = onDelete, icon = OpeningIcons.Close, color = redSideAccent())
             }
         }
     }
@@ -611,7 +613,7 @@ private fun WeaponRow(w: WeaponEntity, onOpen: () -> Unit, onDelete: () -> Unit)
             ).joinToString(" · ")
             Text(detail, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        SmallAction("删", onClick = onDelete, icon = OpeningIcons.Close, color = OpeningColors.Vermilion)
+        SmallAction("删", onClick = onDelete, icon = OpeningIcons.Close, color = redSideAccent())
     }
 }
 

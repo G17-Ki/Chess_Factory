@@ -135,4 +135,22 @@ class RealKnowledgeDbTest {
         assertTrue("炮二平五后应命中课程变化", hits.size >= 50)
         assertEquals(null, kb.courseLesson("C99"))
     }
+
+    @Test fun onboardingTrapsArePresentAndLegal() {
+        val kb = kb!!
+        // 3 秒破冰三档预设飞刀：业3~4(ID=170)、业5~6(ID=41)、业7+(ID=34)
+        for ((id, minUserMoves) in listOf(170L to 2, 41L to 2, 34L to 4)) {
+            val trap = kb.trap(id)
+            assertNotNull("破冰飞刀 ID=$id 必须存在于知识库", trap)
+            val lines = trap!!.lines()
+            val pos = Fen.parse(lines.startFen, strict = false)
+            var userMoves = 0
+            for ((idx, m) in lines.main.withIndex()) {
+                assertTrue("破冰飞刀 ID=$id 第 $idx 步 ${m.uci} 必须合法", pos.isLegal(m))
+                if (idx > lines.baitIndex && pos.sideToMove == trap.trapper) userMoves++
+                pos.makeMove(m)
+            }
+            assertTrue("破冰飞刀 ID=$id 应包含至少 $minUserMoves 步用户反杀（实为 $userMoves）", userMoves >= minUserMoves)
+        }
+    }
 }

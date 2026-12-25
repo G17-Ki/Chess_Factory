@@ -76,6 +76,7 @@ class FakeCardDao : CardDao {
         t.replaceAll { if (it.source == source && it.sourceId == sourceId) it.copy(suspended = suspended) else it }
     override suspend fun deleteBySource(source: String, sourceId: Long) = t.delete { it.source == source && it.sourceId == sourceId }
     override fun observeCount() = t.rows.map { it.size }
+    override suspend fun countAll() = t.all().size
 }
 
 class FakeReviewLogDao : ReviewLogDao {
@@ -141,6 +142,7 @@ class FakeUserGameDao : UserGameDao {
     override suspend fun recentAnalyzed(limit: Int) =
         t.all().filter { it.accuracy != null && it.userSide != null }.sortedByDescending { it.playedAt }.take(limit)
     override fun observeCount() = t.rows.map { it.size }
+    override suspend fun countAll() = t.all().size
     override suspend fun delete(id: Long) = t.delete { it.id == id }
 }
 

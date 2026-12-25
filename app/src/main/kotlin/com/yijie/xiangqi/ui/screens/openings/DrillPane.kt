@@ -40,10 +40,12 @@ import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.ReviewItem
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.EngineContext
 import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
 import com.yijie.xiangqi.training.fsrs.Rating
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -58,6 +60,7 @@ import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.MasterySection
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.sideAccent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -299,8 +302,9 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
         }
     }
 
+    val proMode = LocalAppPreferences.current.proMode
     val title = when (val s = page.scope) {
-        DrillScope.Due -> if (practice) "错步重练" else "FSRS 盲背"
+        DrillScope.Due -> if (practice) "错步重练" else if (proMode) "FSRS 盲背" else "抗遗忘盲背"
         is DrillScope.Entity -> s.entity.name
     }
 
@@ -564,12 +568,13 @@ private fun DrillNotes(
 ) {
     val expected = item.expectedMove
     val expectedChinese = remember(item) { runCatching { Notation.toChinese(pos, expected) }.getOrDefault(expected.uci) }
+    val crimson = redSideAccent()
     when (phase) {
         DrillPhase.ANSWER -> {
+            val turnSuffix = quotaHint?.let { " · $it" } ?: ""
             NoteBlock(
                 if (practice) "错步重练" else "该你走了",
-                "在此局面走出你的谱着（${if (pos.sideToMove == Side.RED) "红方" else "黑方"}第 ${item.card.step / 2 + 1} 回合）。" +
-                    (quotaHint?.let { " · $it" } ?: "") +
+                "在此局面走出你的谱着（${if (pos.sideToMove == Side.RED) "红方" else "黑方"}第 ${item.card.step / 2 + 1} 回合$turnSuffix）。" +
                     if (hint) "\n提示：箭头所示即谱着「$expectedChinese」。" else "",
                 accent = if (hint) OpeningColors.Ochre else OpeningColors.Indigo,
             )
@@ -577,33 +582,48 @@ private fun DrillNotes(
         DrillPhase.CHECKING -> LoadingBox(if (timedOut) "超时！正在分析…" else "正在找出对手的惩罚着…", Modifier.height(120.dp))
         DrillPhase.WRONG -> {
             if (ref == null) {
-                NoteBlock("走错了", "正着是「$expectedChinese」（绿色箭头）。", accent = OpeningColors.Vermilion)
+                NoteBlock("走错了", "正着是「$expectedChinese」（绿色箭头）。", accent = crimson)
             } else if (timedOut) {
-                NoteBlock("超时", "${ref.headline}。${ref.text}", accent = OpeningColors.Vermilion)
+                NoteBlock("超时", "${ref.headline}。${ref.text}", accent = crimson)
             } else {
+                val proMode = LocalAppPreferences.current.proMode
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(ref.wrongChinese, fontFamily = BrandKaiFamily, fontSize = 22.sp, color = OpeningColors.Vermilion)
+                    Text(ref.wrongChinese, fontFamily = BrandKaiFamily, fontSize = 22.sp, color = crimson)
                     Spacer(Modifier.width(8.dp))
-                    Text("✗", fontSize = 20.sp, color = OpeningColors.Vermilion)
+                    Text("✗", fontSize = 20.sp, color = crimson)
                     Spacer(Modifier.width(12.dp))
                     Text("正着 $expectedChinese", fontFamily = BrandKaiFamily, fontSize = 20.sp, color = OpeningColors.Pine)
                     Spacer(Modifier.weight(1f))
-                    if (ref.cpLoss != null) StatusPill("损 ${ref.cpLoss}", color = OpeningColors.Vermilion)
+                    if (ref.cpLoss != null) {
+                        StatusPill(
+                            if (proMode) "损 ${ref.cpLoss}" else CoachNarrator.cpToShortLoss(ref.cpLoss, ref.cpLoss >= 1200),
+                            color = crimson,
+                        )
+                    }
                 }
                 if (ref.reply != null) {
                     NoteBlock(
                         "对手惩罚：${ref.replyChinese}（红色箭头 · ${ref.replySource}）",
                         ref.replyText.orEmpty(),
-                        accent = OpeningColors.Vermilion,
+                        accent = crimson,
                     )
                 }
-                NoteBlock("棋理 · ${ref.headline}", ref.text, accent = OpeningColors.Ochre)
+                if (proMode || ref.reply == null) {
+                    NoteBlock("棋理 · ${ref.headline}", ref.text, accent = OpeningColors.Ochre)
+                }
                 ref.inBookNote?.let { NoteBlock(null, it, accent = OpeningColors.Indigo) }
             }
-            Text(
-                "评估 ${OpeningLogic.evalText(ref?.evalBeforeRed)} → ${OpeningLogic.evalText(ref?.evalAfterRed)}（红方视角）· 点「错步重练」重走此步",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-            )
+            if (LocalAppPreferences.current.proMode) {
+                Text(
+                    "评估 ${OpeningLogic.evalText(ref?.evalBeforeRed)} → ${OpeningLogic.evalText(ref?.evalAfterRed)}（红方视角）· 点「错步重练」重走此步",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            } else {
+                Text(
+                    "点下方「错步重练」再走一遍，把正着刻进手感里。",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+            }
         }
         DrillPhase.RETRY -> NoteBlock(
             "错步重练",
@@ -645,7 +665,7 @@ private fun SummaryView(stats: DrillStats, wrong: List<ReviewItem>, practice: Bo
                 val mv = p?.let { runCatching { Notation.toChinese(it, w.expectedMove) }.getOrNull() } ?: w.expectedMove.uci
                 "· ${w.card.title}：$mv"
             },
-            accent = OpeningColors.Vermilion,
+            accent = redSideAccent(),
         )
     }
     Row(Modifier.padding(horizontal = 18.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

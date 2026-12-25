@@ -3,6 +3,7 @@ package com.yijie.xiangqi.data.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
+import com.yijie.xiangqi.training.explain.CoachTone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,7 +42,10 @@ class SettingsRepositoryTest {
         assertEquals(Style.SOLID, s.sparringStyle)
         assertTrue(s.sparringBlunderGuard)
         assertEquals(ClockPreset.UNLIMITED, s.sparringClock)
+        assertFalse(s.sparringHideWdl)
         assertEquals(15, s.dailyNewCardLimit)
+        assertFalse(s.proMode)
+        assertEquals(CoachTone.DIRECT, s.coachTone)
         assertEquals(3, s.engine.multiPv)
         assertNull(s.engine.nnuePath)
     }
@@ -54,6 +58,7 @@ class SettingsRepositoryTest {
                 cloudEnabled = false, theme = BoardTheme.JADE_NIGHT, soundOn = false, soundVolume = 0.3f, haptics = false,
                 volumeKeyStepping = false, showCoordinates = false, animateMoves = false, sparringRank = Rank.L8,
                 sparringStyle = Style.TRAPPY, sparringBlunderGuard = false, sparringClock = ClockPreset.RAPID_10_10,
+                sparringHideWdl = true, proMode = true, coachTone = CoachTone.CALM,
                 trainingRank = Rank.L7, dailyGoal = 55, dailyNewCardLimit = 20, mirrorRandom = true, reflexTimeLimitSec = 5,
                 onboarded = true, courseFolderUri = "content://tree/primary%3AMovies", watchedLessons = setOf("C05", "C22.2"),
                 lastLessonId = "C07",
@@ -74,6 +79,9 @@ class SettingsRepositoryTest {
         assertEquals(Style.TRAPPY, s.sparringStyle)
         assertFalse(s.sparringBlunderGuard)
         assertEquals(ClockPreset.RAPID_10_10, s.sparringClock)
+        assertTrue(s.sparringHideWdl)
+        assertTrue(s.proMode)
+        assertEquals(CoachTone.CALM, s.coachTone)
         assertEquals(Rank.L7, s.trainingRank)
         assertEquals(55, s.dailyGoal)
         assertEquals(20, s.dailyNewCardLimit)

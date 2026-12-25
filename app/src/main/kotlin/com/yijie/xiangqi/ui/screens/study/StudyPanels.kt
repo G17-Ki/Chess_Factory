@@ -53,6 +53,9 @@ import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.analysis.SideStats
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.training.explain.EngineContext
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.BadgeStyle
 import com.yijie.xiangqi.ui.board.EvalGraph
 import com.yijie.xiangqi.ui.components.SectionCard
@@ -114,12 +117,18 @@ internal fun BadgeChip(badge: MoveBadge, modifier: Modifier = Modifier, count: I
 @Composable
 internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrowsOn: Boolean, onToggleArrows: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val prefs = LocalAppPreferences.current
+    val proMode = prefs.proMode
+    val tone = prefs.coachTone
+    val crimson = redSideAccent()
     val r = vm.record
     val ply = vm.ply
     val g = vm.game
     val report = vm.report
     val pa = report?.plies?.getOrNull(ply - 1)
     val ev = vm.evalCurve()
+    var expandPv by rememberSaveable { mutableStateOf(false) }
+
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
             .background(scheme.surfaceContainer.copy(alpha = 0.9f)).border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
@@ -131,9 +140,21 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
             )
             pa?.let { BadgeChip(it.badge); Spacer(Modifier.width(6.dp)) }
-            Text(evalText(ev.getOrNull(ply)), style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+            val redCp = ev.getOrNull(ply)
+            val evalLabel = if (proMode) {
+                evalText(redCp)
+            } else {
+                when {
+                    redCp == null -> "—"
+                    abs(redCp) >= 1200 -> if (redCp > 0) "红方胜势" else "黑方胜势"
+                    abs(redCp) >= 250 -> if (redCp > 0) "红方大优" else "黑方大优"
+                    abs(redCp) >= 80 -> if (redCp > 0) "红方占先" else "黑方占先"
+                    else -> "双方均势"
+                }
+            }
+            Text(evalLabel, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
         }
-        if (pa != null) {
+        if (pa != null && proMode) {
             val before = r.positionAt(ply - 1)
             val best = pa.bestMove?.takeIf { it != pa.move && before.isLegal(it) }
             Text(
@@ -150,16 +171,31 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
             Spacer(Modifier.height(6.dp))
             Text("棋谱注释：$c", style = MaterialTheme.typography.bodyMedium)
         }
-        val expl = remember(r, ply, report) { vm.explanationAt(ply) }
-        if (expl != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(expl.headline, style = MaterialTheme.typography.titleSmall, color = LocalBoardPalette.current.redInk)
-            if (expl.text.isNotBlank() && expl.text != expl.headline) {
-                Text(expl.text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+        // 结果优先的离线私教解说（彻底根治大漏“先夸后骂”）
+        val coach = remember(r, ply, report, tone, proMode) {
+            when {
+                ply <= 0 || ply > r.size -> null
+                report != null && ply <= report.plies.size -> CoachNarrator.narratePly(report, ply - 1, tone, proMode)
+                else -> runCatching {
+                    CoachNarrator.narrateMove(r.positionAt(ply - 1), r.moves[ply - 1], null, EngineContext(), tone, proMode)
+                }.getOrNull()
             }
-            if (expl.motifs.isNotEmpty()) {
+        }
+        if (coach != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                coach.headline,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (coach.isAlert || coach.isHighlight) crimson else LocalBoardPalette.current.redInk,
+            )
+            if (coach.body.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(coach.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, lineHeight = 21.sp)
+            }
+            if (coach.motifs.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    expl.motifs.take(4).forEach { StatusPill(it.motif.label, color = scheme.tertiary) }
+                    coach.motifs.take(4).forEach { StatusPill(it.motif.label, color = if (coach.isAlert) crimson else scheme.tertiary) }
                 }
             }
         } else if (ply == 0) {
@@ -168,41 +204,46 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
             )
         }
-        // 引擎多 PV
+        // 引擎多 PV：Pro 模式默认展开，标准模式折叠为「展开引擎多变」保持视觉清爽
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("引擎多变", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (proMode) "引擎多变" else "引擎辅助", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (!proMode) {
+                FilterChip(selected = expandPv, onClick = { expandPv = !expandPv }, label = { Text(if (expandPv) "收起多变" else "展开引擎多变") })
+            }
             FilterChip(selected = arrowsOn, onClick = onToggleArrows, label = { Text(if (arrowsOn) "箭头 开" else "箭头 关") })
         }
-        val pos = r.positionAt(ply)
-        val lines = liveLines.ifEmpty { vm.cachedLines(pos) }.sortedBy { it.multipv }
-        if (!arrowsOn) {
-            Text("已关闭实时分析。", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        } else if (lines.isEmpty()) {
-            Text(
-                if (vm.analysisRunning) "复盘进行中，完成后显示本步多变。" else if (pos.legalMoves().isEmpty()) "对局已结束。" else "引擎思考中…",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-            )
-        } else {
-            lines.take(3).forEachIndexed { i, l ->
-                val color = if (i == 0) Color(0xFF12A37A) else Color(0xFF3D6FE0)
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
-                    Spacer(Modifier.width(6.dp))
-                    val stmCp = l.score.toCp()
-                    val red = if (pos.sideToMove == Side.RED) stmCp else -stmCp
-                    Text(
-                        pvChinese(pos, l.pv),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        (if (l.score.isMate) "杀 ${l.score.mate}" else evalText(clampCp(red))) + " · d${l.depth}",
-                        style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
-                    )
+        if (proMode || expandPv) {
+            val pos = r.positionAt(ply)
+            val lines = liveLines.ifEmpty { vm.cachedLines(pos) }.sortedBy { it.multipv }
+            if (!arrowsOn) {
+                Text("已关闭实时分析。", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            } else if (lines.isEmpty()) {
+                Text(
+                    if (vm.analysisRunning) "复盘进行中，完成后显示本步多变。" else if (pos.legalMoves().isEmpty()) "对局已结束。" else "引擎思考中…",
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                )
+            } else {
+                lines.take(3).forEachIndexed { i, l ->
+                    val color = if (i == 0) Color(0xFF12A37A) else Color(0xFF3D6FE0)
+                    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(color))
+                        Spacer(Modifier.width(6.dp))
+                        val stmCp = l.score.toCp()
+                        val red = if (pos.sideToMove == Side.RED) stmCp else -stmCp
+                        Text(
+                            pvChinese(pos, l.pv),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            (if (l.score.isMate) "杀 ${l.score.mate}" else evalText(clampCp(red))) + " · d${l.depth}",
+                            style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -220,12 +261,70 @@ internal fun ReportPanel(
     onPracticeCourseVar: (CourseOffBook) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val prefs = LocalAppPreferences.current
     val report = vm.report
     val g = vm.game
     val evals = vm.evalCurve()
     val turning = vm.turningPoints()
     val offBook = vm.courseOffBook
-    SectionCard("专业复盘报告") {
+    val diagSide = g?.userSide ?: defaultSide
+    SectionCard(if (prefs.proMode) "专业复盘报告" else "私教复盘诊断") {
+        // 顶部 C 位：一句话病根 + 明日处方直达
+        if (report != null) {
+            val diag = remember(report, diagSide, offBook?.deviationPly, prefs.coachTone, prefs.proMode) {
+                CoachNarrator.diagnoseGame(
+                    report = report,
+                    userSide = diagSide,
+                    offBookPly = offBook?.deviationPly,
+                    offBookName = offBook?.hit?.lessonTitle,
+                    tone = prefs.coachTone,
+                    proMode = prefs.proMode,
+                )
+            }
+            val crimson = redSideAccent()
+            val accent = if (diag.fatalPly != null) crimson else Color(0xFF3E8A68)
+            val saved = vm.reportMistakeSaved[diagSide]
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accent.copy(alpha = 0.09f))
+                    .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill("私教诊断 · ${prefs.coachTone.shortLabel}", color = accent)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (diagSide == Side.RED) "执红视角" else "执黑视角", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                }
+                Text(diag.headline, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface, lineHeight = 21.sp)
+                Text(diag.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, lineHeight = 19.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val fatalPly = diag.fatalPly
+                    if (fatalPly != null) {
+                        FilledTonalButton(onClick = { onSelectPly(fatalPly) }, modifier = Modifier.weight(1f)) {
+                            Text("直达头号失误", maxLines = 1)
+                        }
+                    }
+                    val totalBad = diag.blunderCount + diag.mistakeCount
+                    if (totalBad > 0) {
+                        OutlinedButton(
+                            onClick = { vm.collectReportMistakes(diagSide) },
+                            enabled = !vm.reportMistakeSaving && saved == null,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(if (saved != null) "✓ 已收错题" else "收进错题快反($totalBad)", maxLines = 1)
+                        }
+                    } else if (offBook != null) {
+                        OutlinedButton(onClick = { onPracticeCourseVar(offBook) }, modifier = Modifier.weight(1f)) {
+                            Text("去补脱谱开局", maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         EvalGraph(
             evals = evals,
             currentPly = vm.ply,
@@ -414,12 +513,18 @@ private fun ReportSummary(r: GameReport, g: StudyGame?) {
 @Composable
 private fun SideCard(side: String, name: String?, s: SideStats, ink: Color, modifier: Modifier, isUser: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    val proMode = LocalAppPreferences.current.proMode
+    val badTotal = (s.counts[MoveBadge.MISTAKE] ?: 0) + (s.counts[MoveBadge.BLUNDER] ?: 0)
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.06f)).border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(10.dp),
     ) {
         Text(side + (if (isUser) "（我）" else "") + (name?.let { " · $it" } ?: ""), color = ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         Text("${s.accuracy.roundToInt()}%", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("准确率 · 平均损失 ${s.acpl} 分", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Text(
+            if (proMode) "准确率 · 平均损失 ${s.acpl} 分" else if (badTotal == 0) "准确率 · 全盘稳健" else "准确率 · 关键失误 $badTotal 处",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(4.dp))
         Text("本局表现：${s.performance.label}", style = MaterialTheme.typography.titleSmall, color = ink)
         Spacer(Modifier.height(6.dp))

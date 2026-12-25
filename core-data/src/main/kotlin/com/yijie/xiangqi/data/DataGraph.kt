@@ -72,7 +72,15 @@ class DataGraph private constructor(context: Context) {
 
     val advisor: MoveAdvisor by lazy { MoveAdvisor(cloud, engine) { settings.current().cloudEnabled } }
 
-    val coach: ByokCoach by lazy { ByokCoach(http, config = { settings.current().byok }) }
+    val coach: ByokCoach by lazy {
+        ByokCoach(
+            http,
+            config = { settings.current().byok },
+            tone = { settings.current().coachTone },
+            rank = { settings.current().trainingRank },
+            proMode = { settings.current().proMode },
+        )
+    }
 
     val packs: PackDownloader by lazy {
         PackDownloader(

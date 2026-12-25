@@ -57,6 +57,8 @@ data class SparSetup(
     val blunderGuard: Boolean = true,
     /** 实战棋钟预设。 */
     val clock: ClockPreset = ClockPreset.UNLIMITED,
+    /** Pro 竞技专注：对局中隐藏实时胜率条。 */
+    val hideWdl: Boolean = false,
 ) {
     val isExam: Boolean get() = examId != null
     val effectiveBlunderGuard: Boolean get() = blunderGuard && !isExam

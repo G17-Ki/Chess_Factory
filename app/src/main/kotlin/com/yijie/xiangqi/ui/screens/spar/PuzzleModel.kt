@@ -74,6 +74,10 @@ class PuzzleModel {
     var attempts by mutableIntStateOf(0)
         private set
 
+    /** 标准私教模式的自然语言复习反馈（隐藏冷冰冰的 FSRS 评级术语）。 */
+    var plainReviewNote by mutableStateOf<String?>(null)
+        private set
+
     fun syncStore(store: SparProgressStore) {
         rating = store.puzzleRating
         attempts = store.puzzleAttempts
@@ -203,6 +207,7 @@ class PuzzleModel {
         usedHint = false
         ratingDelta = null
         fsrsNote = null
+        plainReviewNote = null
         alternativeAccepted = false
         firstMove = null
         firstAccepted = false
@@ -371,11 +376,17 @@ class PuzzleModel {
                 )
                 fsrsNote = (if (added > 0) "已加入复习卡 · " else "") + "FSRS 评级「${o.rating.chinese()}」" +
                     if (!o.correct && firstMove != null) " · 错着已记入错题本" else ""
+                plainReviewNote = when {
+                    !o.correct && firstMove != null -> "已收进错题本，明天再回来把这题稳稳拿下"
+                    o.correct && wrong == 0 && !usedHint -> "一气呵成！已排入抗遗忘巩固计划"
+                    else -> "已记入复习计划，过几天再来巩固一遍"
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
             fsrsNote = "写入复习记录失败：${t.message}"
+            plainReviewNote = null
         }
     }
 }

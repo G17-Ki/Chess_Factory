@@ -9,7 +9,9 @@ import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.Score
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.engine.SearchResult
+import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameAnalyzer
+import com.yijie.xiangqi.training.explain.CoachTone
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -138,5 +140,41 @@ class ByokCoachTest {
         val bare = PromptBuilder.build(CoachRequest("4k4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1"))
         assertTrue(bare.localText.contains("红方走棋"))
         assertFalse(bare.user.contains("讲解着法"))
+    }
+
+    @Test fun toneAndRankFlowIntoRemoteSystemPromptAndLocalFallback() = runBlocking<Unit> {
+        val base = server.url("/v1").toString()
+        val cfg = ByokConfig(base, "qwen-max", "sk-tone")
+
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"role":"assistant","content":"ok direct"}}]}"""))
+        val directCoach = ByokCoach(
+            OkHttpClient(),
+            config = { cfg },
+            tone = { CoachTone.DIRECT },
+            rank = { Rank.L5 },
+            proMode = { false },
+            connectTimeoutMs = 1_000,
+            readTimeoutMs = 1_000,
+        )
+        assertEquals("ok direct", directCoach.explain(request()).text)
+        val directSys = Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+            .jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(directSys.contains("直白实战派") && directSys.contains("业5"))
+        assertTrue(directSys.contains("严禁使用低俗或过时网络烂梗"))
+
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"role":"assistant","content":"ok calm"}}]}"""))
+        val calmCoach = ByokCoach(
+            OkHttpClient(),
+            config = { cfg },
+            tone = { CoachTone.CALM },
+            rank = { Rank.L7 },
+            proMode = { true },
+            connectTimeoutMs = 1_000,
+            readTimeoutMs = 1_000,
+        )
+        assertEquals("ok calm", calmCoach.explain(request()).text)
+        val calmSys = Json.parseToJsonElement(server.takeRequest().body.readUtf8())
+            .jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(calmSys.contains("沉稳名师派") && calmSys.contains("业7"))
     }
 }

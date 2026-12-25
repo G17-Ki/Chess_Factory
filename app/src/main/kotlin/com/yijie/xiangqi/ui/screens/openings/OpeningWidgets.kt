@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
 
 /** 新中式配色：朱砂、赭石、松绿、黛蓝。 */
 internal object OpeningColors {
@@ -104,7 +105,7 @@ internal fun PaneHeader(
 /** 掌握热力圆点（未收录为空心）。 */
 @Composable
 internal fun HeatDot(heat: MasteryHeat, modifier: Modifier = Modifier, size: Dp = 10.dp) {
-    val c = OpeningColors.heat(heat)
+    val c = if (heat == MasteryHeat.SHAKY) redSideAccent() else OpeningColors.heat(heat)
     Box(
         modifier
             .size(size)
@@ -241,7 +242,7 @@ internal fun CountdownRing(fraction: Float, label: String, modifier: Modifier = 
     val color = when {
         fraction > 0.5f -> OpeningColors.Pine
         fraction > 0.25f -> OpeningColors.Ochre
-        else -> OpeningColors.Vermilion
+        else -> redSideAccent()
     }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {

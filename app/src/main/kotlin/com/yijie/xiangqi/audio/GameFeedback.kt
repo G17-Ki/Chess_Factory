@@ -30,12 +30,15 @@ interface GameFeedback {
     fun event(event: MoveEvent)
     fun error()
     fun success()
+    /** 高光时刻（妙手 / 飞刀命中 / 绝杀破冰）：清脆金鸣 + 触觉脉冲。 */
+    fun strike() = success()
 
     /** 静默实现（预览与无声环境）。 */
     object Silent : GameFeedback {
         override fun event(event: MoveEvent) = Unit
         override fun error() = Unit
         override fun success() = Unit
+        override fun strike() = Unit
     }
 }
 
@@ -53,6 +56,11 @@ class SoundHapticFeedback(private val sound: SoundEngine, private val haptics: H
     override fun success() {
         sound.play(Sfx.SUCCESS)
         haptics.perform(HapticLevel.SUCCESS)
+    }
+
+    override fun strike() {
+        sound.play(Sfx.STRIKE)
+        haptics.perform(HapticLevel.STRONG)
     }
 }
 

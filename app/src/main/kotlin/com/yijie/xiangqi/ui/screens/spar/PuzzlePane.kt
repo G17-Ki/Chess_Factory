@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.PuzzleKinds
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
@@ -199,7 +200,8 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
                         )
                     }
                     if (finished) {
-                        pm.fsrsNote?.let {
+                        val note = if (LocalAppPreferences.current.proMode) pm.fsrsNote else (pm.plainReviewNote ?: pm.fsrsNote)
+                        note?.let {
                             Text(
                                 it,
                                 style = MaterialTheme.typography.labelSmall,

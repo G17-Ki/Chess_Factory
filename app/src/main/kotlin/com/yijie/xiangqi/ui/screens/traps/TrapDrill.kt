@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -44,7 +47,9 @@ import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
+import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.InfoLine
+import com.yijie.xiangqi.ui.components.SealEvent
 import com.yijie.xiangqi.ui.components.SectionCard
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -83,6 +88,8 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
     val settings by vm.settings.collectAsState()
     var remaining by remember(c) { mutableLongStateOf(c.timeLimitMs) }
     var live by remember(c) { mutableStateOf(false) }
+    var sealEvent by remember(c) { mutableStateOf<SealEvent?>(null) }
+    var sealCounter by remember(c) { mutableIntStateOf(0) }
     val boardState = rememberBoardState()
 
     // 状态机驱动：离开页面即取消（引擎搜索随协程取消而停止）
@@ -100,7 +107,18 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
             }
             DrillPhase.FAILED, DrillPhase.SUCCESS -> if (!c.reported) {
                 vm.report(c)
-                if (c.phase == DrillPhase.SUCCESS) feedback.success() else feedback.error()
+                if (c.phase == DrillPhase.SUCCESS) {
+                    sealCounter++
+                    val label = when {
+                        c.role == TrapRole.COUNTER -> "排雷成功"
+                        c.script.branch == DrillBranch.BAIT -> "飞刀命中 ⚡"
+                        else -> "预案稳妥"
+                    }
+                    sealEvent = SealEvent(sealCounter, label)
+                    feedback.strike()
+                } else {
+                    feedback.error()
+                }
             }
         }
     }
@@ -153,23 +171,26 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             PromptPanel(c, remaining, crimson)
             BoardWithSidebar(sidebar = if (live && c.finished) ({ m -> WdlBar(analysis?.redWdl, m, script.userSide) }) else null) { m ->
-                XiangqiBoard(
-                    position = pos,
-                    modifier = m,
-                    orientation = script.userSide,
-                    lastMove = lastMove,
-                    arrows = arrows,
-                    badges = boardBadges,
-                    hints = hints,
-                    selectableSide = if (c.phase == DrillPhase.AWAIT_USER) script.userSide else null,
-                    inputLocked = c.phase != DrillPhase.AWAIT_USER,
-                    state = boardState,
-                    onIllegalMove = { feedback.error() },
-                    onMove = { mv ->
-                        val before = c.position
-                        if (c.onUserMove(mv)) feedback.move(before, mv)
-                    },
-                )
+                Box(m) {
+                    XiangqiBoard(
+                        position = pos,
+                        modifier = Modifier.fillMaxSize(),
+                        orientation = script.userSide,
+                        lastMove = lastMove,
+                        arrows = arrows,
+                        badges = boardBadges,
+                        hints = hints,
+                        selectableSide = if (c.phase == DrillPhase.AWAIT_USER) script.userSide else null,
+                        inputLocked = c.phase != DrillPhase.AWAIT_USER,
+                        state = boardState,
+                        onIllegalMove = { feedback.error() },
+                        onMove = { mv ->
+                            val before = c.position
+                            if (c.onUserMove(mv)) feedback.move(before, mv)
+                        },
+                    )
+                    HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                }
             }
             Spacer(Modifier.height(4.dp))
             MoveListStrip(
@@ -184,7 +205,7 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
         }
         // ---------------------------------------------------------------- 底部操作栏
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolBar(Modifier.weight(1f)) {
+            ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
                 ToolButton(YiJieIcons.Undo, "退出", onClick = { vm.back() })
                 ToolButton(YiJieIcons.Hint, "提示", onClick = { scope.launch { c.hint(engine) } }, enabled = c.phase == DrillPhase.AWAIT_USER)
                 ToolButton(YiJieIcons.Restart, "重练", onClick = { vm.retry() })
@@ -272,7 +293,14 @@ private fun ResultPanel(vm: TrapLabViewModel, session: DrillSession, c: DrillCon
             chinese(pos, f.played)?.let { InfoLine("你的着法（猩红箭头）", accent = it, accentColor = crimson) }
             val punish = f.played?.takeIf { pos.isLegal(it) }?.let { p -> pos.copy().also { it.makeMove(p) } }?.let { chinese(it, f.punish) }
             punish?.let { InfoLine("对手的惩罚", accent = it, accentColor = crimson) }
-            f.lossCp?.let { InfoLine("局势损失", accent = "$it cp", accentColor = crimson) }
+            f.lossCp?.let {
+                val proMode = LocalAppPreferences.current.proMode
+                InfoLine(
+                    if (proMode) "局势损失" else "战场代偿",
+                    accent = if (proMode) "$it cp" else CoachNarrator.cpToShortLoss(it, it >= 1200),
+                    accentColor = crimson,
+                )
+            }
             if (f.reason == FailReason.ENGINE_UNAVAILABLE) InfoLine("引擎暂不可用，非谱着无法判定；请按谱走或稍后重练")
             Spacer(Modifier.height(6.dp))
         }

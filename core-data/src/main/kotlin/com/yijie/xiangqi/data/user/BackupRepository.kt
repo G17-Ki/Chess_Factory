@@ -6,6 +6,7 @@ import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.data.settings.SettingsRepository
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
+import com.yijie.xiangqi.training.explain.CoachTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -104,9 +105,13 @@ class BackupRepository(
             if (doc.exams.isNotEmpty()) exams.upsertAll(doc.exams.map(ExamDto::toEntity))
             if (doc.weapons.isNotEmpty()) weapons.upsertAll(doc.weapons.map(WeaponDto::toEntity))
         }
+        val hasRestoredData = doc.cards.isNotEmpty() || doc.userGames.isNotEmpty() ||
+            doc.repertoire.isNotEmpty() || doc.mistakes.isNotEmpty()
         doc.settings?.let { dto ->
-            settings.update { cur -> dto.applyOnto(cur) }
-        }
+            settings.update { cur -> dto.applyOnto(cur, forceOnboarded = true) }
+        } ?: if (hasRestoredData) {
+            settings.update { cur -> cur.copy(onboarded = true) }
+        } else Unit
         BackupSummary(
             cards = doc.cards.size,
             repertoire = doc.repertoire.size,
@@ -162,17 +167,20 @@ private data class SettingsDto(
     val sparringStyle: String = Style.SOLID.name,
     val sparringBlunderGuard: Boolean = true,
     val sparringClock: String = ClockPreset.UNLIMITED.name,
+    val sparringHideWdl: Boolean = false,
     val trainingRank: String = Rank.L5.name,
     val dailyGoal: Int = 30,
     val dailyNewCardLimit: Int = 15,
     val mirrorRandom: Boolean = false,
     val reflexTimeLimitSec: Int = 8,
+    val proMode: Boolean = false,
+    val coachTone: String = CoachTone.DIRECT.name,
     val onboarded: Boolean = false,
     val watchedLessons: List<String> = emptyList(),
     val lastLessonId: String? = null,
     val lastLessonWatchedDay: Long = 0L,
 ) {
-    fun applyOnto(cur: Settings): Settings = cur.copy(
+    fun applyOnto(cur: Settings, forceOnboarded: Boolean = false): Settings = cur.copy(
         cloudEnabled = cloudEnabled,
         byok = cur.byok.copy(
             baseUrl = byokBaseUrl.ifBlank { cur.byok.baseUrl },
@@ -192,12 +200,15 @@ private data class SettingsDto(
         sparringStyle = enumValues<Style>().firstOrNull { it.name == sparringStyle } ?: cur.sparringStyle,
         sparringBlunderGuard = sparringBlunderGuard,
         sparringClock = enumValues<ClockPreset>().firstOrNull { it.name == sparringClock } ?: cur.sparringClock,
+        sparringHideWdl = sparringHideWdl,
         trainingRank = enumValues<Rank>().firstOrNull { it.name == trainingRank } ?: cur.trainingRank,
         dailyGoal = dailyGoal,
         dailyNewCardLimit = dailyNewCardLimit,
         mirrorRandom = mirrorRandom,
         reflexTimeLimitSec = reflexTimeLimitSec,
-        onboarded = onboarded,
+        proMode = proMode,
+        coachTone = enumValues<CoachTone>().firstOrNull { it.name == coachTone } ?: cur.coachTone,
+        onboarded = if (forceOnboarded) true else onboarded,
         watchedLessons = watchedLessons.toSet(),
         lastLessonId = lastLessonId,
         lastLessonWatchedDay = lastLessonWatchedDay,
@@ -220,11 +231,14 @@ private data class SettingsDto(
             sparringStyle = s.sparringStyle.name,
             sparringBlunderGuard = s.sparringBlunderGuard,
             sparringClock = s.sparringClock.name,
+            sparringHideWdl = s.sparringHideWdl,
             trainingRank = s.trainingRank.name,
             dailyGoal = s.dailyGoal,
             dailyNewCardLimit = s.dailyNewCardLimit,
             mirrorRandom = s.mirrorRandom,
             reflexTimeLimitSec = s.reflexTimeLimitSec,
+            proMode = s.proMode,
+            coachTone = s.coachTone.name,
             onboarded = s.onboarded,
             watchedLessons = s.watchedLessons.sorted(),
             lastLessonId = s.lastLessonId,

@@ -17,6 +17,7 @@ import com.yijie.xiangqi.data.testutil.FakeUserGameDao
 import com.yijie.xiangqi.data.testutil.FakeWeaponDao
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
+import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.training.fsrs.CardKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -219,6 +220,9 @@ class DailyQuotaAndBackupTest {
                 sparringStyle = Style.TRAPPY,
                 sparringBlunderGuard = false,
                 sparringClock = ClockPreset.BLITZ_5_0,
+                sparringHideWdl = true,
+                proMode = true,
+                coachTone = CoachTone.CALM,
                 dailyGoal = 40,
                 dailyNewCardLimit = 10,
                 watchedLessons = setOf("C03", "C10", "C22.2"),
@@ -288,6 +292,10 @@ class DailyQuotaAndBackupTest {
         assertEquals(Rank.L7, s2.trainingRank)
         assertEquals(ClockPreset.BLITZ_5_0, s2.sparringClock)
         assertFalse(s2.sparringBlunderGuard)
+        assertTrue(s2.sparringHideWdl)
+        assertTrue(s2.proMode)
+        assertEquals(CoachTone.CALM, s2.coachTone)
+        assertTrue("恢复备份后必须静默豁免首次引导", s2.onboarded)
         assertEquals(10, s2.dailyNewCardLimit)
         assertEquals(setOf("C03", "C10", "C22.2"), s2.watchedLessons)
         assertEquals("C22.2", s2.lastLessonId)
@@ -296,5 +304,65 @@ class DailyQuotaAndBackupTest {
         assertEquals("sk-NEW-DEVICE-KEY", s2.byok.apiKey)
         assertEquals("content://new-phone/videos", s2.courseFolderUri)
         assertEquals("https://api.example.com/v1", s2.byok.baseUrl)
+    }
+
+    @Test fun backupRestoreCycle1LegacyJsonUsesSafeDefaultsAndExemptsOnboarding() = runBlocking {
+        val cards = FakeCardDao()
+        val logs = FakeReviewLogDao()
+        val rep = FakeRepertoireDao()
+        val games = FakeUserGameDao()
+        val mistakes = FakeMistakeDao()
+        val daily = FakeDailyStatDao()
+        val exams = FakeExamDao()
+        val weapons = FakeWeaponDao()
+        val settings = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "legacy.preferences_pb") }),
+            cipher,
+        )
+        // 旧版 Cycle 1 JSON 不含 proMode / coachTone / sparringHideWdl 字段
+        val legacyJson = """
+            {
+              "version": 1,
+              "exportedAt": 1700000000000,
+              "settings": {
+                "theme": "PAPER",
+                "trainingRank": "L6",
+                "dailyGoal": 25
+              }
+            }
+        """.trimIndent()
+        val backup = BackupRepository(cards, logs, rep, games, mistakes, daily, exams, weapons, Transactor.DIRECT, settings)
+        backup.restoreJson(legacyJson)
+        val s = settings.current()
+        assertEquals(BoardTheme.PAPER, s.theme)
+        assertEquals(Rank.L6, s.trainingRank)
+        assertFalse(s.proMode)
+        assertEquals(CoachTone.DIRECT, s.coachTone)
+        assertFalse(s.sparringHideWdl)
+        assertTrue("导入旧版备份后应自动跳过新户引导", s.onboarded)
+    }
+
+    @Test fun onboardingPolicySilentlyExemptsExistingUsers() = runBlocking {
+        val fresh = com.yijie.xiangqi.data.settings.Settings()
+        // 纯新用户：触发 3 秒破冰
+        assertFalse(OnboardingPolicy.shouldSkip(fresh, cardCount = 0, gameCount = 0))
+        // 任一老用户痕迹均静默豁免
+        assertTrue(OnboardingPolicy.shouldSkip(fresh.copy(onboarded = true), cardCount = 0, gameCount = 0))
+        assertTrue(OnboardingPolicy.shouldSkip(fresh, cardCount = 1, gameCount = 0))
+        assertTrue(OnboardingPolicy.shouldSkip(fresh, cardCount = 0, gameCount = 1))
+        assertTrue(OnboardingPolicy.shouldSkip(fresh.copy(watchedLessons = setOf("C01")), cardCount = 0, gameCount = 0))
+        assertTrue(OnboardingPolicy.shouldSkip(fresh.copy(courseFolderUri = "content://course"), cardCount = 0, gameCount = 0))
+
+        val cards = FakeCardDao()
+        val games = FakeUserGameDao()
+        val repo = TrainingRepository(
+            cards, FakeReviewLogDao(), FakeRepertoireDao(), games, FakeMistakeDao(), FakeDailyStatDao(),
+            Transactor.DIRECT, knowledge = { error("not needed") },
+        )
+        assertTrue(repo.shouldShowOnboarding(fresh))
+        assertFalse(repo.shouldShowOnboarding(fresh.copy(watchedLessons = setOf("C01"))))
+        assertFalse(repo.shouldShowOnboarding(fresh.copy(courseFolderUri = "content://course")))
+        cards.insertAll(listOf(openingCard(1)))
+        assertFalse(repo.shouldShowOnboarding(fresh))
     }
 }

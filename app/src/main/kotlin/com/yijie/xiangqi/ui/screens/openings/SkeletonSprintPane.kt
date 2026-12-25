@@ -71,6 +71,7 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -151,13 +152,14 @@ internal fun SkeletonSprintContent(
     val nextSkeleton = summary.skeletons.firstOrNull { !progress(it).isMastered } ?: summary.skeletons.firstOrNull()
 
     Column(modifier.fillMaxWidth()) {
+        val redAccent = redSideAccent()
         ChipRow(Modifier.padding(vertical = 3.dp)) {
             model.systems.forEach { s ->
                 SmallAction(
                     s.system.name,
                     onClick = { onSystemChange(s.system.id) },
                     filled = s.system.id == summary.system.id,
-                    color = OpeningColors.Vermilion,
+                    color = redAccent,
                 )
             }
         }
@@ -172,7 +174,7 @@ internal fun SkeletonSprintContent(
                 "速背下一条",
                 onClick = { nextSkeleton?.let { onStartSprint(it, null) } },
                 icon = OpeningIcons.Skeleton,
-                color = OpeningColors.Vermilion,
+                color = redAccent,
                 enabled = nextSkeleton != null,
                 filled = true,
             )
@@ -463,7 +465,7 @@ internal fun SprintSession(
                 } else {
                     StatusPill(
                         "${OpeningLogic.durationText(elapsed)} / 3–5′",
-                        color = if (elapsed > 5 * 60_000) OpeningColors.Vermilion else OpeningColors.Pine,
+                        color = if (elapsed > 5 * 60_000) redSideAccent() else OpeningColors.Pine,
                     )
                 }
             }
@@ -559,7 +561,7 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
         val header = if (courseVar != null) "课程导读 · 全线 ${sprintPlies(line)} 步（${courseVar.verificationLabel}）" else "导读"
         NoteBlock(header, intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = OpeningColors.Indigo)
         courseVar?.quote?.takeIf { it.isNotBlank() }?.let { q ->
-            NoteBlock("黄老师原话", q, accent = OpeningColors.Vermilion)
+            NoteBlock("黄老师原话", q, accent = redSideAccent())
         }
         if (intro != null) NoteBlock(null, "逐步浏览后点「开始默写」：对手着法自动走出，你凭记忆走出己方每一着。", accent = OpeningColors.Pine)
         return
@@ -582,7 +584,7 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
         Text("定式：${info.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
     }
     line.comments.getOrNull(ply - 1)?.takeIf { it.isNotBlank() }?.let { comment ->
-        NoteBlock("黄老师注解", comment, accent = OpeningColors.Vermilion)
+        NoteBlock("黄老师注解", comment, accent = redSideAccent())
     }
     NoteBlock("战略意图 · ${info.headline}", info.text, accent = OpeningColors.Pine)
     if (ply == 1 && !line.explanation.isNullOrBlank()) NoteBlock("布局要旨", line.explanation!!, accent = OpeningColors.Indigo)
@@ -592,7 +594,7 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
 private fun QuizNotes(hint: Boolean, expected: String?, wrong: Boolean) {
     when {
         expected == null -> Unit
-        wrong -> NoteBlock("走错了", "正着是「$expected」（棋盘上的箭头）。请走出正着继续。", accent = OpeningColors.Vermilion)
+        wrong -> NoteBlock("走错了", "正着是「$expected」（棋盘上的箭头）。请走出正着继续。", accent = redSideAccent())
         hint -> NoteBlock("提示", "箭头所示即本线着法「$expected」。用过提示的步会以「困难」记分。", accent = OpeningColors.Ochre)
         else -> NoteBlock("默写", "凭记忆走出本线的己方着法；对手着法会自动走出。", accent = OpeningColors.Indigo)
     }
@@ -611,7 +613,7 @@ private fun DoneNotes(line: BookLine, userPlies: List<Int>, wrong: Set<Int>, rec
         NoteBlock(
             "需加强",
             wrong.sorted().joinToString("、") { "第${(it + 2) / 2}回合 ${record.notation[it]}" } + "：已按「重来」记分，会更早出现在盲背中。",
-            accent = OpeningColors.Vermilion,
+            accent = redSideAccent(),
         )
     }
     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

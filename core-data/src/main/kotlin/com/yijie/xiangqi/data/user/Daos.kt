@@ -74,6 +74,9 @@ interface CardDao {
 
     @Query("SELECT COUNT(*) FROM cards")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM cards")
+    suspend fun countAll(): Int
 }
 
 @Dao
@@ -192,6 +195,9 @@ interface UserGameDao {
 
     @Query("SELECT COUNT(*) FROM user_games")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM user_games")
+    suspend fun countAll(): Int
 
     @Query("DELETE FROM user_games WHERE id = :id")
     suspend fun delete(id: Long)

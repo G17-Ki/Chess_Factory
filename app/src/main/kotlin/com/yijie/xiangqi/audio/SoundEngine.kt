@@ -57,7 +57,7 @@ class SoundEngine(context: Context, private val settings: FeedbackSettings) {
         val id = ids[sfx] ?: return
         if (id !in loaded) return
         val priority = when (sfx) {
-            Sfx.MATE, Sfx.CHECK -> 3
+            Sfx.MATE, Sfx.CHECK, Sfx.STRIKE -> 3
             Sfx.CAPTURE, Sfx.ERROR, Sfx.SUCCESS -> 2
             Sfx.MOVE -> 1
         }

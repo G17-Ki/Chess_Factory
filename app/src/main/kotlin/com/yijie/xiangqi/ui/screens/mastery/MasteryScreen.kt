@@ -62,7 +62,7 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
     val snapshot by remember { graph.mastery.observe() }.collectAsState(null as MasterySnapshot?)
     val settings by remember { graph.settings.settings }.collectAsState(null as Settings?)
     var section by rememberSaveable { mutableStateOf(MasterySection.OVERVIEW) }
-    var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.ENGINE) }
+    var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.LOOK) }
     var drill by remember { mutableStateOf<DrillRequest?>(null) }
 
     ConsumeNavRequests(AppTab.MASTERY) { req ->
@@ -112,9 +112,9 @@ private fun subtitle(section: MasterySection, s: MasterySnapshot?, settings: Set
         val next = com.yijie.xiangqi.training.Rank.entries.getOrNull(s.currentRank.ordinal + 1)
         if (next == null) "已认证业9 · 保持状态" else "认证 ${s.currentRank.label} · 冲击 ${next.label}"
     }
-    MasterySection.MISTAKES -> "实战漏招与练习错题 · FSRS 间隔复习"
+    MasterySection.MISTAKES -> if (settings?.proMode == true) "实战漏招与练习错题 · FSRS 间隔复习" else "实战漏招与练习错题 · 抗遗忘巩固"
     MasterySection.EXAMS -> "段位认证考核 · 对阵目标段位拟人陪练"
-    MasterySection.SETTINGS -> "引擎 · 云库 · 教练 · 外观 · 训练 · 资产"
+    MasterySection.SETTINGS -> if (settings?.proMode == true) "专业模式 · 引擎 · 云库 · 外观 · 训练 · 资产" else "界面模式 · 外观声效 · 私教训练 · 高级工具"
 }
 
 /** 顶部分区切换条（与 Tab 4「进阶实战」SegmentedTabs 风格统一）。 */

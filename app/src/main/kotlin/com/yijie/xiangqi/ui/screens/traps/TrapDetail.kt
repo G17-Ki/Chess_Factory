@@ -31,6 +31,8 @@ import com.yijie.xiangqi.data.knowledge.isClassic
 import com.yijie.xiangqi.data.knowledge.minedGames
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -123,7 +125,11 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
 
     val cleanName = remember(trap.name) { cleanTrapTitle(trap.name) }
     Column(modifier.fillMaxSize()) {
-        ScreenHeader(cleanName, "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}") {
+        ScreenHeader(
+            title = cleanName,
+            subtitle = "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}",
+            onBack = { vm.back() },
+        ) {
             StatusPill(starsText(trap.stars), color = crimson)
         }
         BoardScrollColumn(Modifier.weight(1f), reserve = 186.dp) { maxBoard ->
@@ -172,38 +178,69 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                 InfoLine(engineStateText())
             }
             SectionCard("飞刀讲解") {
-                Text(trap.explanation, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp, color = scheme.onSurface)
-                Spacer(Modifier.height(10.dp))
+                val prefs = LocalAppPreferences.current
                 val setupPos = record.positionAt(b)
-                InfoLine("诱饵（被设陷方贪吃）", accent = chinese(setupPos, trap.bait) ?: "—", accentColor = crimson)
-                InfoLine("稳妥应法", accent = chinese(setupPos, trap.safeMove) ?: "知识库未给出", accentColor = scheme.tertiary)
-                InfoLine("设伏局面评估（设陷方）", accent = cpText(trap.evalSetupCp))
-                InfoLine("贪吃后评估（设陷方）", accent = cpText(trap.evalAfterCp), accentColor = crimson)
-                InfoLine("局势骤降 · 杀伤评级", accent = "${trap.cpDrop} · ${trap.stars} 星", accentColor = crimson)
-            }
-            SectionCard("各段位遭遇率") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Rank.entries.forEach { r ->
-                        StatBlock(r.label, freqText(trap.frequency(r)), color = if (r == vm.rank) crimson else scheme.primary)
+                val baitCn = chinese(setupPos, trap.bait)
+                val safeCn = chinese(setupPos, trap.safeMove)
+                val refCn = record.moves.getOrNull(b + 1)?.let { m -> chinese(record.positionAt(b + 1), m) }
+                val nar = remember(trap.id, safeTab, prefs.coachTone, prefs.proMode) {
+                    CoachNarrator.narrateTrap(
+                        rawExplanation = trap.explanation,
+                        baitCn = baitCn,
+                        safeCn = safeCn,
+                        refutationCn = refCn,
+                        cpDrop = trap.cpDrop,
+                        safeTab = safeTab,
+                        tone = prefs.coachTone,
+                        proMode = prefs.proMode,
+                    )
+                }
+                Text(nar.hook, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp, color = scheme.onSurface)
+                Spacer(Modifier.height(10.dp))
+                if (prefs.proMode) {
+                    InfoLine("诱饵（被设陷方贪吃）", accent = baitCn ?: "—", accentColor = crimson)
+                    InfoLine("稳妥应法", accent = safeCn ?: "知识库未给出", accentColor = scheme.tertiary)
+                    InfoLine("设伏局面评估（设陷方）", accent = cpText(trap.evalSetupCp))
+                    InfoLine("贪吃后评估（设陷方）", accent = cpText(trap.evalAfterCp), accentColor = crimson)
+                    InfoLine("局势骤降 · 杀伤评级", accent = "${trap.cpDrop} · ${trap.stars} 星", accentColor = crimson)
+                } else {
+                    InfoLine("贪吃后果", accent = CoachNarrator.cpToShortLoss(trap.cpDrop, trap.cpDrop >= 1200), accentColor = crimson)
+                    Text(nar.baitWarning, fontSize = 13.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+                    Spacer(Modifier.height(4.dp))
+                    InfoLine("不上当预案", accent = safeCn ?: "稳步出子", accentColor = scheme.tertiary)
+                    Text(nar.safePlan, fontSize = 13.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
+                    if (lines.fromStart) {
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryAction("在开局树中定位", YiJieIcons.Openings, onClick = {
+                            nav.open(NavRequest.Opening(lines.startFen, record.moves.take(b).map { it.uci }))
+                        })
                     }
                 }
-                if (trap.frequencies.all { it <= 0.0 }) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("名家谱陷阱不在实战对局库统计范围内，遭遇率以“—”表示。", fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                }
-                if (lines.fromStart) {
-                    Spacer(Modifier.height(8.dp))
-                    SecondaryAction("在开局树中定位", YiJieIcons.Openings, onClick = {
-                        nav.open(NavRequest.Opening(lines.startFen, record.moves.take(b).map { it.uci }))
-                    })
+            }
+            if (LocalAppPreferences.current.proMode) {
+                SectionCard("各段位遭遇率") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Rank.entries.forEach { r ->
+                            StatBlock(r.label, freqText(trap.frequency(r)), color = if (r == vm.rank) crimson else scheme.primary)
+                        }
+                    }
+                    if (trap.frequencies.all { it <= 0.0 }) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("名家谱陷阱不在实战对局库统计范围内，遭遇率以“—”表示。", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    }
+                    if (lines.fromStart) {
+                        Spacer(Modifier.height(8.dp))
+                        SecondaryAction("在开局树中定位", YiJieIcons.Openings, onClick = {
+                            nav.open(NavRequest.Opening(lines.startFen, record.moves.take(b).map { it.uci }))
+                        })
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
-        // 底部操作栏
+        // 底部操作栏：返回键已上移至页头，底栏仅放 4 键 + 主操作键，确保「分析」完整可点
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolBar(Modifier.weight(1f).padding(horizontal = 0.dp)) {
-                ToolButton(YiJieIcons.Undo, "返回", onClick = { vm.back() })
+            ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
                 ToolButton(YiJieIcons.Check, "复习", onClick = { vm.addToReview(trap) })
                 ToolButton(YiJieIcons.Spar, "开打", onClick = {
                     val m = if (safeTab) lines.safe else lines.safe.take(b)
@@ -256,7 +293,11 @@ private fun StepCaption(trap: Trap, lines: TrapLines, safeTab: Boolean, record: 
                 StepKind.SETUP -> "布局"
                 StepKind.LURE -> "$trapper 摆出诱饵"
                 StepKind.BAIT -> "$victim 贪吃中计"
-                StepKind.REFUTATION -> "$trapper 痛击！局势骤降 ${trap.cpDrop}"
+                StepKind.REFUTATION -> if (LocalAppPreferences.current.proMode) {
+                    "$trapper 痛击！局势骤降 ${trap.cpDrop}"
+                } else {
+                    "$trapper 痛击！对手${CoachNarrator.cpToBattlefield(trap.cpDrop, trap.cpDrop >= 1200)}"
+                }
                 StepKind.FOLLOWUP -> "乘胜扩大优势"
                 StepKind.SAFE -> "$victim 不上当，稳妥应对"
                 StepKind.SAFE_PLAN -> "预案衔接：平稳过渡到中局"

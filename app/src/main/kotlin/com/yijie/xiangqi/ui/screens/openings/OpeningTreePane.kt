@@ -66,6 +66,7 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -374,7 +375,7 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                             Text(
                                 "布局一点通 · 课程深化 (${current.courseHits.size})",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = OpeningColors.Vermilion,
+                                color = redSideAccent(),
                                 modifier = Modifier.weight(1f),
                             )
                             if (current.courseHits.size > 4) {
@@ -490,7 +491,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.remoteSection(
         Remote.Loading -> item(key = "l$title") {
             Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) }
         }
-        is Remote.Failed -> item(key = "f$title") { NoteBlock(null, state.reason, accent = OpeningColors.Vermilion) }
+        is Remote.Failed -> item(key = "f$title") { NoteBlock(null, state.reason, accent = redSideAccent()) }
         is Remote.Ok -> items(state.rows, key = { title + it.move.uci }) { r -> CandidateRowView(r, pos.sideToMove, onPlay, onSave) }
     }
 }
@@ -525,7 +526,7 @@ private fun TreeChildRow(c: TreeChild, mover: Side, onClick: () -> Unit) {
                 }
                 if (c.courseTag != null) {
                     Spacer(Modifier.width(6.dp))
-                    StatusPill(c.courseTag, color = OpeningColors.Vermilion)
+                    StatusPill(c.courseTag, color = redSideAccent())
                 }
                 Spacer(Modifier.width(8.dp))
                 if (c.isCourseOnly) {
@@ -593,7 +594,7 @@ private fun CourseHitRow(hit: CoursePositionHit, onExtend: () -> Unit, onVideo: 
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(OpeningColors.Vermilion.copy(alpha = 0.06f))
+            .background(redSideAccent().copy(alpha = 0.08f))
             .clickable(role = Role.Button, onClick = onExtend)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.AppTab
@@ -52,6 +53,7 @@ import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -193,16 +195,18 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val learnedLessonToday = model.settings.lastLessonWatchedDay == java.time.LocalDate.now().toEpochDay()
     val activeRepertoire = model.repertoire.count { !it.pruned }
     val rankSide = Side.RED
+    val crimson = redSideAccent()
+    val proMode = LocalAppPreferences.current.proMode
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader(
             title = "开局背谱",
-            subtitle = "七大体系 · 课程速背 · FSRS 盲背",
+            subtitle = if (proMode) "七大体系 · 课程速背 · FSRS 盲背" else "七大体系 · 课程速背 · 抗遗忘盲背",
             onBack = null,
         ) {
             StatusPill(
                 if (model.streak > 0) "连续 ${model.streak} 天" else "今日开练",
-                color = OpeningColors.Vermilion,
+                color = crimson,
             )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -247,13 +251,13 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                             icon = OpeningIcons.Skeleton,
                             title = "学谱与速背",
                             subtitle = if (model.courseVars.isNotEmpty()) "${playableCount}讲${model.courseVars.size}变 · 导读默写" else "骨架导读 · 逐步默写",
-                            color = OpeningColors.Vermilion,
+                            color = crimson,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Learn(side = rankSide, mode = LearnMode.COURSE)) },
                         )
                         MainEntryCard(
                             icon = YiJieIcons.Blind,
-                            title = "FSRS 盲背",
+                            title = if (proMode) "FSRS 盲背" else "抗遗忘盲背",
                             subtitle = when {
                                 due > 0 && (totalNew > 0 || learnedNew > 0) -> "开局到期 $due · 新卡 $learnedNew/$dailyLimit"
                                 due > 0 -> "开局到期 $due 张"
@@ -298,7 +302,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
             }
             when {
                 model.loadError != null -> item {
-                    NoteBlock("谱库载入失败", model.loadError ?: "", accent = OpeningColors.Vermilion)
+                    NoteBlock("谱库载入失败", model.loadError ?: "", accent = crimson)
                 }
                 model.systems.isEmpty() -> item { LoadingBox("正在载入开局谱库…", Modifier.height(160.dp)) }
                 else -> items(model.systems, key = { it.system.id }) { s ->
@@ -361,6 +365,7 @@ private fun TodayPlanCard(
     onSpar: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
     val shape = RoundedCornerShape(22.dp)
     val pendingReview = due + todayNewAvail
     val reviewDone = (hasAnyCards && pendingReview == 0) || reviewsDone >= reviewGoal
@@ -439,7 +444,7 @@ private fun TodayPlanCard(
             )
             StatusPill(
                 "$completedCount / 4",
-                color = if (completedCount == 4) OpeningColors.Pine else OpeningColors.Vermilion,
+                color = if (completedCount == 4) OpeningColors.Pine else crimson,
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -461,7 +466,9 @@ private fun TodayPlanCard(
             }
         }
         Spacer(Modifier.height(10.dp))
-        val ctaColor = if (completedCount == 4) OpeningColors.Pine else OpeningColors.Vermilion
+        val ctaColor = if (completedCount == 4) OpeningColors.Pine else crimson
+        val ctaLum = 0.299f * ctaColor.red + 0.587f * ctaColor.green + 0.114f * ctaColor.blue
+        val ctaFg = if (ctaLum > 0.55f) Color(0xFF1A1612) else Color.White
         Row(
             Modifier
                 .fillMaxWidth()
@@ -472,11 +479,11 @@ private fun TodayPlanCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(YiJieIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(YiJieIcons.Play, contentDescription = null, tint = ctaFg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 primaryLabel,
-                color = Color.White,
+                color = ctaFg,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -489,6 +496,7 @@ private fun TodayPlanCard(
 @Composable
 private fun PlanStepTile(index: Int, step: PlanStep, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
     val shape = RoundedCornerShape(12.dp)
     val accent = if (step.done) OpeningColors.Pine else scheme.outlineVariant
     Row(
@@ -504,14 +512,14 @@ private fun PlanStepTile(index: Int, step: PlanStep, modifier: Modifier = Modifi
             Modifier
                 .size(20.dp)
                 .clip(CircleShape)
-                .background(if (step.done) OpeningColors.Pine else OpeningColors.Vermilion.copy(alpha = 0.14f)),
+                .background(if (step.done) OpeningColors.Pine else crimson.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 if (step.done) "✓" else "$index",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (step.done) Color.White else OpeningColors.Vermilion,
+                color = if (step.done) Color.White else crimson,
             )
         }
         Spacer(Modifier.width(8.dp))
