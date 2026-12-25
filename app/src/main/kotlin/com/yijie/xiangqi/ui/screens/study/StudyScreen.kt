@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import kotlinx.coroutines.launch
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
@@ -142,6 +144,14 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     var pickGuess by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val boardState = rememberBoardState()
+    val contentScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    fun jumpToPly(targetPly: Int, scrollTop: Boolean = false) {
+        playing = false
+        vm.goTo(targetPly)
+        if (scrollTop) scope.launch { contentScroll.animateScrollTo(0) }
+    }
 
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
@@ -212,7 +222,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val lastMove = record.lastMoveAt(ply)
     val badges = listOfNotNull(lastMove?.let { m -> badgeByPly[ply]?.let { BoardBadge(m.to, it) } })
     val evalNow = vm.evalCurve().getOrNull(ply)
-    val liveWdl = liveLines.minByOrNull { it.multipv }?.wdl?.let { if (pos.sideToMove == Side.RED) it else it.flip() }
+    val liveWdl = liveLines.minByOrNull { it.multipv }?.let { EvalMath.humanRedWdl(it, pos.sideToMove) }
 
     val videoOpen = lesson != null && controller != null && showVideo
     Box(modifier) {
@@ -264,14 +274,14 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     vm, controller, showVideo, onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
                     folderChosen = settings.courseFolderUri != null, watched = lesson.id in settings.watchedLessons,
                     onPickFolder = pickFolder,
-                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.145f).dp,
+                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.24f).dp.coerceIn(165.dp, 225.dp),
                 )
             }
-            // 视口高度：视频展开时把省出的全部高度给棋盘（1216×2688 上 ≥ 75% 屏宽且完整可见双九宫）；收起时留出分析面板预览
+            // 视口高度：视频展开时让棋盘占满剩余视口；收起视频后棋盘显著放大（留 52dp 给走法条，彻底消除底部切半胶囊）
             BoxWithConstraints(Modifier.weight(1f)) {
             val viewport = maxHeight
-            val boardHeight = if (videoOpen) (viewport - 2.dp).coerceAtLeast(180.dp) else (viewport - 130.dp).coerceAtLeast(260.dp)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            val boardHeight = if (videoOpen) (viewport - 2.dp).coerceAtLeast(180.dp) else (viewport - 52.dp).coerceAtLeast(260.dp)
+            Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
                 BoardWithSidebar(
                     maxBoardHeight = boardHeight,
                     sidebar = { m ->
@@ -334,7 +344,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     ReportPanel(
                         vm = vm,
                         defaultSide = orientation,
-                        onSelectPly = { playing = false; vm.goTo(it) },
+                        onSelectPly = { jumpToPly(it, scrollTop = true) },
                         onOpenCourseVideo = { off ->
                             playing = false
                             showVideo = true
@@ -379,7 +389,11 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     YiJieIcons.Decisive, "胜负手",
                     onClick = {
                         val target = TurningPoints.next(vm.turningPoints(), ply)
-                        if (target == null) vm.message = "尚无胜负手数据：先点“复盘”" else { playing = false; vm.goTo(target) }
+                        if (target == null) {
+                            vm.message = if (report != null) "本局发挥平稳，无明显胜负手" else "尚无胜负手数据：先点“复盘”"
+                        } else {
+                            jumpToPly(target, scrollTop = true)
+                        }
                     },
                     enabled = !guessOn,
                 )

@@ -1,5 +1,9 @@
 package com.yijie.xiangqi.ui.board
 
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.engine.PvInfo
+import com.yijie.xiangqi.engine.Wdl
+import com.yijie.xiangqi.training.analysis.GameAnalyzer
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -7,6 +11,17 @@ import kotlin.math.exp
 object EvalMath {
     /** 红方 cp → 红方胜率期望 [0,1]（逻辑斯蒂，杀棋分自然饱和）。 */
     fun winProbability(redCp: Int): Float = (1.0 / (1.0 + exp(-0.00368208 * redCp))).toFloat()
+
+    /**
+     * 将走子方视角的引擎 PV 转为红方视角的直觉胜率 Wdl（千分比，无和棋白段）。
+     * 与全盘复盘曲线和实战陪练采用同一口径（GameAnalyzer.humanWin），避免开局原始 Pikafish WDL 出现刺眼白条。
+     */
+    fun humanRedWdl(pv: PvInfo, sideToMove: Side): Wdl {
+        val w = GameAnalyzer.humanWin(pv)
+        val red = if (sideToMove == Side.RED) w else 1.0 - w
+        val r = (red * 1000).toInt().coerceIn(0, 1000)
+        return Wdl(r, 0, 1000 - r)
+    }
 
     /** 曲线纵坐标：红优为正，范围 [-1,1]。 */
     fun graphValue(redCp: Int): Float = 2f * winProbability(redCp) - 1f

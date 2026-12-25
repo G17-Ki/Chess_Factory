@@ -34,7 +34,10 @@ class PipelineUnitTest {
         assertEquals("万春林先负胡荣华", Miners.cleanTitle("2局万春林先负胡荣华"))
         assertEquals("万春林先负胡荣华", Miners.cleanTitle("09-局万春林先负胡荣华"))
         assertEquals("中炮 对 屏风马", Miners.cleanTitle("12_中炮_对_屏风马"))
+        assertEquals("集中兵力", Miners.cleanTitle("15集中兵力"))
+        assertEquals("巧夺中兵", Miners.cleanTitle("14巧夺中兵"))
         assertEquals("6步杀", Miners.cleanTitle("6步杀"))
+        assertEquals("15步杀", Miners.cleanTitle("15步杀"))
         assertEquals("第1轮 胡荣华 先和 王斌", Miners.cleanTitle("第1轮 胡荣华 先和 王斌"))
         assertEquals("1985年全国赛", Miners.cleanTitle("1985年全国赛"))
     }

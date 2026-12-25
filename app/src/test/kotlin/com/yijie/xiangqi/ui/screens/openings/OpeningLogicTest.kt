@@ -96,4 +96,15 @@ class OpeningLogicTest {
         assertFalse(p.isMastered)
         assertTrue(OpeningLogic.progressOf(listOf(card(4, 3.0))).isMastered)
     }
+
+    @Test fun branchMoveSnippetHighlightsDivergenceBetweenSiblings() {
+        val common = listOf("炮二平五", "马8进7", "马二进三", "卒7进1", "车一平二", "车9平8", "兵七进一", "马2进3")
+        val a = line(1, LineKinds.SKELETON, "", 100).copy(chinese = common + listOf("炮八平九", "炮2进4", "车九平八"))
+        val b = line(2, LineKinds.SKELETON, "", 90).copy(chinese = common + listOf("炮八进四", "象3进5", "车二进六"))
+        val sa = branchMoveSnippet(a, listOf(a, b))
+        val sb = branchMoveSnippet(b, listOf(a, b))
+        assertTrue("应展示 A 的分叉着法 炮八平九: $sa", sa.contains("炮八平九"))
+        assertTrue("应展示 B 的分叉着法 炮八进四: $sb", sb.contains("炮八进四"))
+        assertTrue("两条兄弟卡摘要应清晰区分: $sa vs $sb", sa != sb)
+    }
 }

@@ -39,6 +39,7 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.user.DrillBatch
 import com.yijie.xiangqi.data.user.ReviewItem
 import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
@@ -80,11 +81,14 @@ internal fun DrillSession(
     load: suspend () -> List<ReviewItem>,
     onExit: () -> Unit,
     reload: (suspend () -> List<ReviewItem>)? = load,
+    loadBatch: (suspend (extraNew: Int) -> DrillBatch)? = null,
 ) {
     val graph = LocalDataGraph.current
     val feedback = LocalGameFeedback.current
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<ReviewItem>?>(null) }
+    var batch by remember { mutableStateOf<DrillBatch?>(null) }
+    var extraNewRequest by remember { mutableIntStateOf(0) }
     var round by remember { mutableIntStateOf(0) }
     var index by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf(DrillPhase.ANSWER) }
@@ -98,10 +102,21 @@ internal fun DrillSession(
 
     LaunchedEffect(round) {
         items = null
+        batch = null
         error = null
-        items = runCatching { withContext(Dispatchers.IO) { if (round == 0) load() else (reload ?: load)() } }
-            .onFailure { error = it.message ?: it.toString() }
-            .getOrDefault(emptyList())
+        val reqExtra = extraNewRequest
+        extraNewRequest = 0
+        if (loadBatch != null) {
+            val loaded = runCatching { withContext(Dispatchers.IO) { loadBatch(reqExtra) } }
+                .onFailure { error = it.message ?: it.toString() }
+                .getOrNull()
+            batch = loaded
+            items = loaded?.items ?: emptyList()
+        } else {
+            items = runCatching { withContext(Dispatchers.IO) { if (round == 0) load() else (reload ?: load)() } }
+                .onFailure { error = it.message ?: it.toString() }
+                .getOrDefault(emptyList())
+        }
         index = 0; phase = DrillPhase.ANSWER; played = null; hinted = false; note = null; correct = 0; answered = 0
         shownAt = System.currentTimeMillis()
     }
@@ -148,7 +163,7 @@ internal fun DrillSession(
                 Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
                 val sub = when {
                     list == null -> "加载中…"
-                    list.isEmpty() -> "暂无到期题目"
+                    list.isEmpty() -> batch?.takeIf { it.newQuotaExhausted }?.let { "今日新卡 ${it.learnedNewToday}/${it.dailyNewLimit}" } ?: "暂无到期题目"
                     index >= list.size -> "本轮完成"
                     else -> "第 ${index + 1} / ${list.size} 题 · ${kindLabel(item!!.kind)}${if (item.card.title.isNotBlank() && item.card.title != "错题") " · " + item.card.title else ""}"
                 }
@@ -166,10 +181,12 @@ internal fun DrillSession(
                 error != null || list.isEmpty() || index >= list.size -> DrillSummary(
                     error = error,
                     empty = list.isEmpty(),
+                    quotaBatch = batch?.takeIf { list.isEmpty() && it.newQuotaExhausted },
                     correct = correct,
                     answered = answered,
                     canReload = reload != null && list.isNotEmpty(),
                     onReload = { round += 1 },
+                    onAddExtraNew = if (loadBatch != null) ({ extraNewRequest = 5; round += 1 }) else null,
                     onExit = onExit,
                 )
                 item != null && pos != null -> {
@@ -196,7 +213,7 @@ internal fun DrillSession(
                         DrillVerdict(phase, userSide, note, hinted)
                     }
                 }
-                else -> DrillSummary("局面无法解析", false, correct, answered, false, {}, onExit)
+                else -> DrillSummary("局面无法解析", false, null, correct, answered, false, {}, null, onExit)
             }
         }
 
@@ -257,10 +274,12 @@ private fun DrillVerdict(phase: DrillPhase, side: Side, note: DrillNote?, hinted
 private fun DrillSummary(
     error: String?,
     empty: Boolean,
+    quotaBatch: DrillBatch?,
     correct: Int,
     answered: Int,
     canReload: Boolean,
     onReload: () -> Unit,
+    onAddExtraNew: (() -> Unit)?,
     onExit: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -268,6 +287,15 @@ private fun DrillSummary(
             error != null -> {
                 Text("加载失败", style = MaterialTheme.typography.titleMedium)
                 Caption(error)
+            }
+            quotaBatch != null -> {
+                Text(
+                    "今日新卡配额已达 ${quotaBatch.learnedNewToday}/${quotaBatch.dailyNewLimit}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(6.dp))
+                Caption("今日到期复习已清空！为防次日复习爆仓，其余 ${quotaBatch.totalNewAvailable} 张未学新卡已暂缓释放。")
             }
             empty -> {
                 Text("暂无到期题目", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -282,7 +310,11 @@ private fun DrillSummary(
         }
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (canReload) InkButton("再来一轮", Modifier.widthIn(min = 120.dp), primary = false, onClick = onReload)
+            if (quotaBatch != null && onAddExtraNew != null) {
+                InkButton("加练 5 张新卡", Modifier.widthIn(min = 120.dp), primary = false, onClick = onAddExtraNew)
+            } else if (canReload) {
+                InkButton("再来一轮", Modifier.widthIn(min = 120.dp), primary = false, onClick = onReload)
+            }
             InkButton("返回", Modifier.widthIn(min = 120.dp), onClick = onExit)
         }
     }

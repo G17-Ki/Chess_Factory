@@ -133,7 +133,7 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
         // ---------------------------------------------------------------- 顶部 HUD
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(c.trap.name, fontFamily = BrandKaiFamily, fontSize = 19.sp, color = scheme.onSurface, maxLines = 1)
+                Text(cleanTrapTitle(c.trap.name), fontFamily = BrandKaiFamily, fontSize = 19.sp, color = scheme.onSurface, maxLines = 1)
                 Text(
                     "${session.title} · 第 ${session.index + 1}/${session.tasks.size} 题 · ${c.role.title}",
                     fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1,
@@ -309,7 +309,7 @@ private fun SessionSummary(vm: TrapLabViewModel, session: DrillSession, modifier
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         SideDot(t.role.userSide(t.trap))
                         Spacer(Modifier.width(8.dp))
-                        Text(t.trap.name, fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(cleanTrapTitle(t.trap.name), fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
                         val rec = (t.trap.id to t.role) in session.submitted
                         Text(if (rec) "已记入复习" else t.role.tag, fontSize = 12.sp, color = if (rec) scheme.tertiary else scheme.onSurfaceVariant)
                     }

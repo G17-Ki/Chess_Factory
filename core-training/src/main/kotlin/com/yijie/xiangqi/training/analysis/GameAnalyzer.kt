@@ -83,6 +83,11 @@ data class GameReport(
  */
 class GameAnalyzer(private val searcher: Searcher) {
 
+    /**
+     * 全盘复盘：采用从终局向开局的倒序搜索（positions.lastIndex downTo 0），
+     * 让后序局面的搜索结果直接留在引擎置换表（Hash）中供前序局面复用，显著降低全盘复盘耗时。
+     * [onProgress] 仍按已完成局面数单调递增回调（1..total）。
+     */
     suspend fun analyze(
         startFen: String,
         moves: List<Move>,
@@ -98,17 +103,19 @@ class GameAnalyzer(private val searcher: Searcher) {
             pos.makeMove(m)
             positions += pos.copy()
         }
-        val evals = ArrayList<NodeEval>(positions.size)
-        for ((i, p) in positions.withIndex()) {
-            evals += evaluate(p, limit)
-            onProgress(i + 1, positions.size)
+        val evals = arrayOfNulls<NodeEval>(positions.size)
+        var done = 0
+        for (i in positions.lastIndex downTo 0) {
+            evals[i] = evaluate(positions[i], limit)
+            onProgress(++done, positions.size)
         }
-        return build(startFen, positions, moves, evals, explain)
+        return build(startFen, positions, moves, evals.map { it!! }, explain)
     }
 
     /**
      * 可续跑的复盘：已评估的局面直接取自 [cache]（键 = FEN + 搜索上限），新评估写回缓存。
-     * 中途取消后再次调用即可从断点继续（如离开页面再回来）。
+     * 采用从终局向开局倒序扫描（positions.lastIndex downTo 0）复用引擎置换表 Hash 提速；
+     * 中途取消后再次调用即可从缓存断点继续（如离开页面再回来）。
      * [onNode] 在每个局面评估完成后回调（局面序号、红方 cp、局面总数），便于 UI 逐步绘制胜率曲线。
      */
     suspend fun analyzeCached(
@@ -127,14 +134,15 @@ class GameAnalyzer(private val searcher: Searcher) {
             pos.makeMove(m)
             positions += pos.copy()
         }
-        val evals = ArrayList<NodeEval>(positions.size)
-        for ((i, p) in positions.withIndex()) {
+        val evals = arrayOfNulls<NodeEval>(positions.size)
+        for (i in positions.lastIndex downTo 0) {
+            val p = positions[i]
             val key = cacheKey(p, limit)
             val e = cache[key] ?: evaluate(p, limit).also { cache[key] = it }
-            evals += e
+            evals[i] = e
             onNode(i, if (p.sideToMove == Side.RED) e.cp else -e.cp, positions.size)
         }
-        return build(startFen, positions, moves, evals, explain)
+        return build(startFen, positions, moves, evals.map { it!! }, explain)
     }
 
     /** 局面评估（走子方视角）。 */

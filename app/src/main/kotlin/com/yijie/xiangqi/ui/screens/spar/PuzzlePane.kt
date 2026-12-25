@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.audio.LocalGameFeedback
@@ -38,7 +38,7 @@ import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
-import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -87,19 +87,15 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
 
     val p = pm.puzzle
     val scheme = MaterialTheme.colorScheme
-    val ink = LocalBoardPalette.current.redInk
+    val ink = redSideAccent()
     val scroll = rememberScrollState()
-    // 解出/揭晓后把判定、讲解与「同类型再练 1 题」滚入视野（含答案演示新增招法条和 FSRS 写入后重算的 maxValue）
-    LaunchedEffect(pm.puzzle?.id, pm.status, scroll.maxValue) {
-        if (pm.status != PuzzleModel.Status.SOLVING) {
-            delay(120)
-            scroll.animateScrollTo(scroll.maxValue)
-        } else if (pm.record.size == 0) {
-            scroll.scrollTo(0)
-        }
+    val finished = pm.status != PuzzleModel.Status.SOLVING
+    // 切新题回顶；完成后棋盘动态收紧以同屏容纳全盘 10×9 与结果操作，不再把棋盘顶部顶出视口
+    LaunchedEffect(pm.puzzle?.id) {
+        scroll.scrollTo(0)
     }
     Column(modifier) {
-        BoardScrollColumn(Modifier.weight(1f), reserve = 150.dp, scroll = scroll) { maxBoard ->
+        BoardScrollColumn(Modifier.weight(1f), reserve = if (finished) 252.dp else 150.dp, scroll = scroll) { maxBoard ->
             if (showFilters || p == null) {
                 ChoiceChips(PuzzleKindFilter.entries, pm.kind, { it.label }, { pm.chooseKind(it); newPuzzle() })
                 Spacer(Modifier.height(4.dp))
@@ -112,17 +108,20 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
             // 题目信息
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p != null) {
-                    StatusPill("${kindLabel(p.kind)} · ${p.rating}", color = ink)
+                    val kLabel = kindLabel(p.kind)
+                    StatusPill("$kLabel · ${p.rating}", color = ink)
                     StatusPill((if (p.solverSide == Side.RED) "红" else "黑") + "方走" + (p.mate?.let { " · ${(it + 1) / 2}步杀" } ?: ""), color = scheme.primary)
-                    pm.puzzleThemes.take(2).forEach { StatusPill(it.label, color = scheme.tertiary) }
+                    pm.puzzleThemes.filter { it.label != kLabel }.take(2).forEach { StatusPill(it.label, color = scheme.tertiary) }
                 }
             }
-            if (p != null && p.themes.isNotEmpty()) {
+            if (!finished && p != null && p.themes.isNotEmpty()) {
                 Text(
                     "棋理标签：" + p.themes.take(6).joinToString("、"),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             when {
@@ -162,67 +161,62 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
                         PuzzleModel.Status.REVEALED -> "已揭晓答案"
                         PuzzleModel.Status.SOLVING -> if (pm.verifying) "引擎复核中…" else if (pm.userToMove) "轮到你走：找出最强着" else "对方应着…"
                     }
-                    Text(
-                        headline,
-                        fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                        color = when (pm.status) { PuzzleModel.Status.SOLVED -> ink; PuzzleModel.Status.REVEALED -> scheme.onSurfaceVariant; else -> scheme.onSurface },
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-                    )
-                    pm.message?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
-                    }
-                    if (pm.status != PuzzleModel.Status.SOLVING) {
-                        val delta = pm.ratingDelta
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text(
-                            buildString {
-                                append("战术等级分 ${pm.rating}")
-                                if (delta != null) append(if (delta >= 0) "（+$delta）" else "（$delta）")
-                                if (pm.wrong > 0) append(" · 错 ${pm.wrong} 次")
-                                if (pm.usedHint) append(" · 用了提示")
-                                pm.fsrsNote?.let { append("\n").append(it) }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.primary,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                            headline,
+                            fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            color = when (pm.status) { PuzzleModel.Status.SOLVED -> ink; PuzzleModel.Status.REVEALED -> scheme.onSurfaceVariant; else -> scheme.onSurface },
                         )
-                        val missed = pm.status == PuzzleModel.Status.REVEALED || pm.wrong > 0 || pm.usedHint
-                        Row(
-                            Modifier
+                        if (finished) {
+                            val delta = pm.ratingDelta
+                            Text(
+                                buildString {
+                                    append("等级分 ${pm.rating}")
+                                    if (delta != null) append(if (delta >= 0) "（+$delta）" else "（$delta）")
+                                    if (pm.wrong > 0) append(" · 错${pm.wrong}")
+                                    if (pm.usedHint) append(" · 提示")
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    pm.message?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                        )
+                    }
+                    if (finished) {
+                        pm.fsrsNote?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = { sameThemePuzzle() },
+                            enabled = kb != null && !pm.verifying,
+                            modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
                         ) {
-                            if (missed) {
-                                FilledTonalButton(
-                                    onClick = { sameThemePuzzle() },
-                                    enabled = kb != null && !pm.verifying,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("同类型再练 1 题", maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = { newPuzzle() },
-                                    enabled = kb != null && !pm.verifying,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("下一题", maxLines = 1)
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { sameThemePuzzle() },
-                                    enabled = kb != null && !pm.verifying,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("同类型再练 1 题", maxLines = 1)
-                                }
-                                FilledTonalButton(
-                                    onClick = { newPuzzle() },
-                                    enabled = kb != null && !pm.verifying,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("下一题", maxLines = 1)
-                                }
-                            }
+                            Text("同类型再练 1 题", maxLines = 1)
                         }
                     }
                 }

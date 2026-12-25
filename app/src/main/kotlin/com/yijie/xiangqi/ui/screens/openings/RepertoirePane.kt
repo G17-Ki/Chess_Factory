@@ -61,10 +61,8 @@ import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.components.StatusPill
-import com.yijie.xiangqi.ui.components.ToolBar
-import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
-import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.sideAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,6 +96,7 @@ internal fun RepertoirePane(
     var busy by remember { mutableStateOf<String?>(null) }
     var pendingGames by remember { mutableStateOf<PendingGames?>(null) }
     var pendingBook by remember { mutableStateOf<PendingBook?>(null) }
+    var pendingCoursePack by remember { mutableStateOf<Triple<String, List<CourseVariation>, Side>?>(null) }
     val kb = model.kb
 
     val presetCounts by produceState(IntArray(2) { -1 }, kb, rank) {
@@ -160,9 +159,30 @@ internal fun RepertoirePane(
         else -> model.repertoire.filter { !it.pruned }
     }
 
+    fun executeCoursePack(label: String, list: List<CourseVariation>, side: Side) {
+        model.launch {
+            busy = "正在收录「$label」…"
+            try {
+                var cards = 0
+                for (v in list) cards += model.graph.training.addLine(v.line, side, rank, withMirror)
+                val sideText = if (side == Side.RED) "红" else "黑"
+                model.toast(
+                    if (cards > 0) "已收录「$label」${list.size} 条课程深谱（执$sideText），新增 $cards 张背诵卡"
+                    else "「$label」（执$sideText）已全部在武器库中",
+                )
+            } finally {
+                busy = null
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         PaneHeader("我的武器库", "在背 $active 条 · 已剪枝 $pruned 条 · 秘密武器 ${model.weapons.size} 招", onBack) {
-            busy?.let { StatusPill(it, color = OpeningColors.Ochre) }
+            if (busy != null) {
+                StatusPill(busy!!, color = OpeningColors.Ochre)
+            } else {
+                SmallAction("导入谱", onClick = { picker.launch(arrayOf("*/*")) }, icon = OpeningIcons.Import, color = OpeningColors.Vermilion)
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             item(key = "preset") {
@@ -201,20 +221,8 @@ internal fun RepertoirePane(
                         },
                         enabled = busy == null,
                         onEnable = { label, list, side ->
-                            model.launch {
-                                busy = "正在收录「$label」…"
-                                try {
-                                    var cards = 0
-                                    for (v in list) cards += model.graph.training.addLine(v.line, side, rank, withMirror)
-                                    val sideText = if (side == Side.RED) "红" else "黑"
-                                    model.toast(
-                                        if (cards > 0) "已收录「$label」${list.size} 条课程深谱（执$sideText），新增 $cards 张背诵卡"
-                                        else "「$label」（执$sideText）已全部在武器库中",
-                                    )
-                                } finally {
-                                    busy = null
-                                }
-                            }
+                            if (list.size >= 20) pendingCoursePack = Triple(label, list, side)
+                            else executeCoursePack(label, list, side)
                         },
                     )
                 }
@@ -230,7 +238,7 @@ internal fun RepertoirePane(
                 item(key = "empty") {
                     NoteBlock(
                         null,
-                        if (filter == 3) "没有被剪枝的线。" else "武器库还是空的：启用上方的推荐套餐，或点下方「导入谱」导入自己的 PGN / XQF / OBK，或在星图里「收录」任意变例。",
+                        if (filter == 3) "没有被剪枝的线。" else "武器库还是空的：启用上方的推荐套餐，或点右上角「导入谱」导入自己的 PGN / XQF / OBK，或在星图里「收录」任意变例。",
                         accent = OpeningColors.Indigo,
                     )
                 }
@@ -279,14 +287,31 @@ internal fun RepertoirePane(
                     onDelete = { model.launch { model.graph.library.deleteWeapon(w.id); model.toast("已删除秘密武器 ${w.chinese}") } },
                 )
             }
-            item { Spacer(Modifier.height(10.dp)) }
+            item { Spacer(Modifier.height(14.dp)) }
         }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(OpeningIcons.Import, "导入谱", onClick = { picker.launch(arrayOf("*/*")) }, enabled = busy == null)
-            ToolButton(OpeningIcons.Star, "套餐", onClick = { scope.launch { listState.animateScrollToItem(0) } })
-            ToolButton(YiJieIcons.Blind, "盲背到期", onClick = { onDrill(DrillScope.Due) })
-            ToolButton(OpeningIcons.Tree, "星图", onClick = { onOpenTree(OpeningsPage.Tree(Position.START_FEN, emptyList())) })
-        }
+    }
+
+    pendingCoursePack?.let { (label, list, side) ->
+        val sideText = if (side == Side.RED) "红" else "黑"
+        AlertDialog(
+            onDismissRequest = { pendingCoursePack = null },
+            title = { Text("确认收录「$label」${list.size} 条深谱？") },
+            text = {
+                Text(
+                    "将以执${sideText}身份把该章 ${list.size} 条课程变化加入武器库并建卡。\n\n" +
+                        "受每日新卡上限（当前 ${model.settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingCoursePack = null
+                    executeCoursePack(label, list, side)
+                }) { Text("确认收录", color = OpeningColors.Pine, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCoursePack = null }) { Text("取消") }
+            },
+        )
     }
 
     editing?.let { e ->
@@ -391,12 +416,12 @@ private fun PresetCard(
             listOf(Side.RED, Side.BLACK).forEachIndexed { i, side ->
                 val total = counts[i]
                 val on = enabled(side)
-                val color = if (side == Side.RED) LocalBoardPalette.current.redInk else OpeningColors.Ink
+                val color = sideAccent(side)
                 Column(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(color.copy(alpha = 0.07f))
+                        .background(color.copy(alpha = 0.09f))
                         .padding(12.dp),
                 ) {
                     Text(if (side == Side.RED) "先手 · 执红" else "后手 · 执黑", fontWeight = FontWeight.Bold, color = color)
@@ -467,7 +492,7 @@ private fun CoursePackCard(
             listOf(Side.RED, Side.BLACK).forEach { side ->
                 val on = enrolledCount(vars, side)
                 val total = vars.size
-                val color = if (side == Side.RED) LocalBoardPalette.current.redInk else OpeningColors.Indigo
+                val color = sideAccent(side)
                 Column(
                     Modifier
                         .weight(1f)
@@ -510,8 +535,8 @@ private fun RepertoireRow(
     onDelete: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val palette = LocalBoardPalette.current
     val plies = entity.moves.split(' ').count { it.isNotBlank() }
+    val rowSideColor = sideAccent(if (entity.side == "black") Side.BLACK else Side.RED)
     Column(
         Modifier
             .fillMaxWidth()
@@ -531,7 +556,7 @@ private fun RepertoireRow(
             Text(
                 (presetLabel?.let { "套餐·$it" } ?: OpeningLogic.sourceLabel(entity, courseLineIds)) + " · " + if (entity.side == "black") "黑" else "红",
                 fontSize = 11.sp,
-                color = if (entity.side == "black") scheme.onSurfaceVariant else palette.redInk,
+                color = rowSideColor,
             )
         }
         Text(

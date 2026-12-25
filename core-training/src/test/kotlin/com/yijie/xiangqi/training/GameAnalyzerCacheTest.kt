@@ -37,8 +37,13 @@ class GameAnalyzerCacheTest {
         val s = CountingSearcher()
         val analyzer = GameAnalyzer(s)
         val limit = SearchLimit(depth = 8)
-        val plain = analyzer.analyze(Position.START_FEN, moves, limit, explain = false)
+        val progress = ArrayList<Int>()
+        val plain = analyzer.analyze(Position.START_FEN, moves, limit, explain = false) { done, total ->
+            progress += done
+            assertEquals(moves.size + 1, total)
+        }
         val plainCalls = s.calls
+        assertEquals("倒序分析但进度回调必须单调递增 1..total", (1..moves.size + 1).toList(), progress)
 
         s.calls = 0
         val cache = HashMap<String, GameAnalyzer.NodeEval>()
@@ -48,7 +53,7 @@ class GameAnalyzerCacheTest {
             assertEquals(moves.size + 1, total)
         }
         assertEquals(plainCalls, s.calls)
-        assertEquals((0..moves.size).toList(), seen)
+        assertEquals("倒序扫描（终局→开局）以复用引擎置换表", (moves.size downTo 0).toList(), seen)
         assertEquals(plain.evalCurve, first.evalCurve)
         assertEquals(plain.plies.map { it.badge }, first.plies.map { it.badge })
 

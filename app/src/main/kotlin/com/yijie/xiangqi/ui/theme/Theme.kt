@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.yijie.xiangqi.core.Side
 
 /** 三套新中式主题。 */
 enum class AppTheme(val label: String, val blurb: String, val isDark: Boolean) {
@@ -124,6 +125,26 @@ private val JadeNightColorScheme = darkColorScheme(
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.WALNUT }
 val LocalBoardPalette = staticCompositionLocalOf { WalnutBoardPalette }
+
+/** 红方阵营强调色：三套主题均保持足够对比度。 */
+@Composable
+fun redSideAccent(): Color = when (LocalAppTheme.current) {
+    AppTheme.WALNUT -> Color(0xFFE06D58)
+    AppTheme.RICE_PAPER -> Color(0xFFB82018)
+    AppTheme.JADE_NIGHT -> Color(0xFFE58A7B)
+}
+
+/** 黑方阵营强调色：深色主题用冷月银青，宣纸主题用深黛墨，杜绝“黑字融进深背景”。 */
+@Composable
+fun blackSideAccent(): Color = when (LocalAppTheme.current) {
+    AppTheme.WALNUT -> Color(0xFF9CB8D4)
+    AppTheme.RICE_PAPER -> Color(0xFF2B3A4A)
+    AppTheme.JADE_NIGHT -> Color(0xFF9BC2D6)
+}
+
+/** 主题感知的红/黑阵营强调色。 */
+@Composable
+fun sideAccent(side: Side): Color = if (side == Side.RED) redSideAccent() else blackSideAccent()
 
 /** 弈阶主题入口：Material 3 配色 + 新中式字体 + 棋盘配色。 */
 @Composable

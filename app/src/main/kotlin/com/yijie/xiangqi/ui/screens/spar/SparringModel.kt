@@ -134,6 +134,7 @@ class SparringModel {
     var blackClockMs by mutableLongStateOf(0L)
         private set
     private var preBlunderClock: Pair<Long, Long>? = null
+    private var preBlunderEval: LiveEval? = null
     private var startedAt = 0L
 
     /** 本局陪练牵引用的局面键（每局加载一次）。 */
@@ -198,6 +199,7 @@ class SparringModel {
         redClockMs = s.clock.initialMs
         blackClockMs = s.clock.initialMs
         preBlunderClock = null
+        preBlunderEval = null
         startedAt = System.currentTimeMillis()
         clearPost()
         phase = if (result.isOver) Phase.FINISHED else Phase.PLAYING
@@ -213,6 +215,7 @@ class SparringModel {
         blunderAlert = null
         checkingBlunder = false
         preBlunderClock = null
+        preBlunderEval = null
         clearPost()
         seq++
     }
@@ -311,9 +314,11 @@ class SparringModel {
             val cpLoss = if (beforeCp != null && afterCp != null) (beforeCp - afterCp).coerceAtLeast(0) else 0
             if (cpLoss >= BLUNDER_GUARD_CP) {
                 val threat = afterRes.bestMove?.let(Move::parseOrNull)?.takeIf { after.isLegal(it) }
-                triggerBlunderAlert(before, m, cpLoss, threat)
+                val afterEval = LiveEval(afterFen, redWinWdl(afterRes), after.sideToMove, afterRes)
+                triggerBlunderAlert(before, m, cpLoss, threat, afterEval)
             } else {
                 preBlunderClock = null
+                preBlunderEval = null
             }
         } catch (e: CancellationException) {
             throw e
@@ -326,11 +331,19 @@ class SparringModel {
         return true
     }
 
-    /** 触发防漏自查拦截（也便于单元测试直接验证状态流转）。 */
-    fun triggerBlunderAlert(beforePos: Position, played: Move, cpLoss: Int, threatMove: Move?) {
+    /** 触发防漏自查拦截（也便于单元测试直接验证状态流转）。传入 [afterEval] 时同步刷新右侧胜率条直观反馈掉崖。 */
+    fun triggerBlunderAlert(
+        beforePos: Position,
+        played: Move,
+        cpLoss: Int,
+        threatMove: Move?,
+        afterEval: LiveEval? = null,
+    ) {
         val after = beforePos.copy().also { if (it.isLegal(played)) it.makeMove(played) }
         val playedCn = runCatching { Notation.toChinese(beforePos, played) }.getOrDefault(played.uci)
         val threatCn = threatMove?.takeIf { after.isLegal(it) }?.let { runCatching { Notation.toChinese(after, it) }.getOrNull() }
+        preBlunderEval = eval
+        if (afterEval != null) eval = afterEval
         blunderAlert = BlunderAlert(
             beforePos = beforePos,
             played = played,
@@ -349,7 +362,7 @@ class SparringModel {
         hintArrows = listOfNotNull(alert.threatMove?.let { BoardArrow(it, ArrowKind.THREAT) })
     }
 
-    /** 撤回大漏重想：不计入普通悔棋次数，记入防漏自查次数，并恢复该步加时前棋钟。 */
+    /** 撤回大漏重想：不计入普通悔棋次数，记入防漏自查次数，并恢复该步加时前棋钟与胜率条。 */
     fun retractBlunder() {
         if (blunderAlert == null || phase != Phase.PLAYING || record.size <= prefixSize) return
         val target = record.size - 1
@@ -359,6 +372,8 @@ class SparringModel {
         result = game.result
         preBlunderClock?.let { (r, b) -> redClockMs = r; blackClockMs = b }
         preBlunderClock = null
+        preBlunderEval?.let { eval = it }
+        preBlunderEval = null
         blunderAlert = null
         hintArrows = emptyList()
         guardSaves++
@@ -370,6 +385,7 @@ class SparringModel {
         if (blunderAlert == null) return
         blunderAlert = null
         preBlunderClock = null
+        preBlunderEval = null
         hintArrows = emptyList()
     }
 

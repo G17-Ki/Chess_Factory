@@ -504,6 +504,7 @@ class Miners(private val pool: EnginePool, private val cfg: PipelineConfig, priv
             Regex("""^\s*[0-9０-９]+\s*[局盘][\s.、_\-:：]*"""),
             Regex("""^\s*[0-9０-９]+\s*[.、_\-]\s*[局盘][\s.、_\-:：]*"""),
             Regex("""^\s*[0-9０-９]+(?=[\s.、_\-])[\s.、_\-]*"""),
+            Regex("""^\s*[0-9０-９]{1,3}(?=[\u4e00-\u9fff])(?![0-9０-９]*[步回轮年路星招局盘次秒分])"""),
             Regex("""^[\s\-—_·:：]+"""),
         )
 

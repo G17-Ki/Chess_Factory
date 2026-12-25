@@ -248,7 +248,7 @@ class TrapLabViewModel(private val graph: DataGraph) : ViewModel() {
         push(TrapPage.Drill)
     }
 
-    fun drillSingle(trap: Trap, r: TrapRole) = startDrill(listOf(DrillTask(trap, r)), trap.name)
+    fun drillSingle(trap: Trap, r: TrapRole) = startDrill(listOf(DrillTask(trap, r)), cleanTrapTitle(trap.name))
 
     /** 按当前筛选随机抽题（经典 + 挖掘）。 */
     fun drillFiltered() {

@@ -137,6 +137,64 @@ class DailyQuotaAndBackupTest {
         assertFalse(bNextDay.newQuotaExhausted)
     }
 
+    @Test fun dueQueueWithQuotaSharesDailyNewCapAcrossAllCardKinds() = runBlocking {
+        val cards = FakeCardDao()
+        val logs = FakeReviewLogDao()
+        val rep = FakeRepertoireDao()
+        val games = FakeUserGameDao()
+        val mistakes = FakeMistakeDao()
+        val daily = FakeDailyStatDao()
+
+        val day1Noon = LocalDateTime.of(2026, 12, 25, 12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        var now = day1Noon
+        val repo = TrainingRepository(
+            cards, logs, rep, games, mistakes, daily, Transactor.DIRECT,
+            knowledge = { error("not needed") },
+            clock = DayClock(ZoneOffset.UTC) { now },
+        )
+
+        // 插入 10 张开局新卡 + 10 张战术新卡 + 2 张已到期飞刀复习卡
+        cards.insertAll((1..10).map { openingCard(it) })
+        cards.insertAll((11..20).map {
+            openingCard(it).copy(kind = CardKind.TACTIC.name, title = "战术 #$it")
+        })
+        val trapDueIds = cards.insertAll((21..22).map {
+            openingCard(it, reps = 2, due = day1Noon - 60_000L).copy(kind = CardKind.TRAP.name, title = "飞刀 #$it")
+        })
+        val day0 = day1Noon - 86_400_000L
+        for (cid in trapDueIds) {
+            logs.insert(ReviewLogEntity(cardId = cid, kind = CardKind.TRAP.name, at = day0, rating = 3, correct = true, latencyMs = 900, stabilityAfter = 2.0, dueAfter = day1Noon - 60_000L))
+        }
+
+        // 先在 Tab 1 学 6 张开局新卡
+        val openingBatch = repo.drillWithQuota(setOf(CardKind.OPENING), dailyNewLimit = 10, limit = 6)
+        assertEquals(6, openingBatch.newCount)
+        for (it in openingBatch.items) {
+            repo.submit(it, "h2e2", 1000)
+            now += 1000
+        }
+
+        // 切到 Tab 5「开始今日复习」：必须放行 2 张到期飞刀卡 + 最多只再释放 10 - 6 = 4 张新卡
+        val allBatch = repo.dueQueueWithQuota(dailyNewLimit = 10, limit = 30)
+        assertEquals(2, allBatch.dueCount)
+        assertEquals(4, allBatch.newCount)
+        assertEquals(6, allBatch.learnedNewToday)
+        assertEquals(6, allBatch.items.size)
+        for (it in allBatch.items) {
+            repo.submit(it, "h2e2", 1000)
+            now += 1000
+        }
+
+        // 今日 10 张新卡限额已满且到期复习已清 -> Tab 5 不再超发新卡，但支持显式 extraNew = 5
+        val capped = repo.dueQueueWithQuota(dailyNewLimit = 10, limit = 30)
+        assertTrue(capped.items.isEmpty())
+        assertTrue(capped.newQuotaExhausted)
+        assertEquals(10, capped.learnedNewToday)
+
+        val extra = repo.dueQueueWithQuota(dailyNewLimit = 10, limit = 30, extraNew = 5)
+        assertEquals(5, extra.newCount)
+    }
+
     @Test fun backupExportRestorePreservesAllDataAndNeverLeaksApiKey() = runBlocking {
         val cards = FakeCardDao()
         val logs = FakeReviewLogDao()
@@ -165,6 +223,7 @@ class DailyQuotaAndBackupTest {
                 dailyNewCardLimit = 10,
                 watchedLessons = setOf("C03", "C10", "C22.2"),
                 lastLessonId = "C22.2",
+                lastLessonWatchedDay = 20812L,
                 courseFolderUri = "content://local-only/folder",
                 byok = ByokConfig("https://api.example.com/v1", "gpt-4o-mini", secretKey),
             )
@@ -232,6 +291,7 @@ class DailyQuotaAndBackupTest {
         assertEquals(10, s2.dailyNewCardLimit)
         assertEquals(setOf("C03", "C10", "C22.2"), s2.watchedLessons)
         assertEquals("C22.2", s2.lastLessonId)
+        assertEquals(20812L, s2.lastLessonWatchedDay)
         // 本机密钥与本地视频文件夹授权完好无损
         assertEquals("sk-NEW-DEVICE-KEY", s2.byok.apiKey)
         assertEquals("content://new-phone/videos", s2.courseFolderUri)

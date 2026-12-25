@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +43,7 @@ import com.yijie.xiangqi.ui.board.VolumeKeyStepper
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.InfoLine
 import com.yijie.xiangqi.ui.components.ScreenHeader
@@ -122,11 +121,12 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
     val lastMove = record.lastMoveAt(ply)
     val boardBadges = listOfNotNull(lastMove?.let { m -> listBadges[ply]?.let { BoardBadge(m.to, it) } })
 
+    val cleanName = remember(trap.name) { cleanTrapTitle(trap.name) }
     Column(modifier.fillMaxSize()) {
-        ScreenHeader(trap.name, "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}") {
+        ScreenHeader(cleanName, "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}") {
             StatusPill(starsText(trap.stars), color = crimson)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        BoardScrollColumn(Modifier.weight(1f), reserve = 186.dp) { maxBoard ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TrapChip("飞刀主线", !safeTab, { vm.detailSafeTab = false; vm.detailPly = b; playing = false }, accent = crimson)
                 TrapChip("不上当预案", safeTab, { vm.detailSafeTab = true; vm.detailPly = b; playing = false }, enabled = hasSafe, accent = scheme.tertiary)
@@ -135,7 +135,7 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                 TrapChip("排雷视角", vm.detailRole == TrapRole.COUNTER, { vm.detailRole = TrapRole.COUNTER }, enabled = TrapRole.COUNTER.supports(trap))
             }
             Spacer(Modifier.height(4.dp))
-            BoardWithSidebar(sidebar = if (live) ({ m -> WdlBar(analysis?.redWdl, m, orientation) }) else null) { m ->
+            BoardWithSidebar(maxBoardHeight = maxBoard, sidebar = if (live) ({ m -> WdlBar(analysis?.redWdl, m, orientation) }) else null) { m ->
                 XiangqiBoard(
                     position = position,
                     modifier = m,
@@ -211,15 +211,15 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                         NavRequest.Spar(
                             startFen = lines.startFen,
                             moves = m.map { it.uci },
-                            title = "飞刀实战 · ${trap.name}",
-                            source = "飞刀 · ${trap.name}",
+                            title = "飞刀实战 · $cleanName",
+                            source = "飞刀 · $cleanName",
                             referenceLine = (if (hasSafe) lines.safe else lines.main).map { it.uci },
                             userSide = vm.detailRole.userSide(trap),
                         ),
                     )
                 })
                 ToolButton(YiJieIcons.Study, "打谱", onClick = {
-                    nav.open(NavRequest.Study(startFen = lines.startFen, moves = record.moves.map { it.uci }, title = "${trap.name}${if (safeTab) " · 不上当预案" else ""}", startPly = ply))
+                    nav.open(NavRequest.Study(startFen = lines.startFen, moves = record.moves.map { it.uci }, title = "$cleanName${if (safeTab) " · 不上当预案" else ""}", startPly = ply))
                 })
                 ToolButton(YiJieIcons.Hint, "分析", onClick = { live = !live }, selected = live)
             }

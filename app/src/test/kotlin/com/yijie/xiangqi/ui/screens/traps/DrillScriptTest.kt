@@ -93,4 +93,14 @@ class DrillScriptTest {
         assertEquals(30, DrillScoring.points(3, 1f, true, 5))
         assertTrue(baitProbability(com.yijie.xiangqi.training.Rank.L6) > baitProbability(com.yijie.xiangqi.training.Rank.L8))
     }
+
+    @Test
+    fun cleanTrapTitleStripsOnlyLeadingIndexDigits() {
+        assertEquals("集中兵力", cleanTrapTitle("15集中兵力"))
+        assertEquals("巧夺中兵", cleanTrapTitle("14巧夺中兵"))
+        assertEquals("6步杀", cleanTrapTitle("6步杀"))
+        assertEquals("15步杀", cleanTrapTitle("15步杀"))
+        assertEquals("1985年全国赛", cleanTrapTitle("1985年全国赛"))
+        assertEquals("屏风马破当头炮", cleanTrapTitle("屏风马破当头炮"))
+    }
 }

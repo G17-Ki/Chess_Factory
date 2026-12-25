@@ -263,7 +263,17 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     fun setWatched(id: String, watched: Boolean) {
         viewModelScope.launch {
             runCatching {
-                graph.settings.update { s -> s.copy(watchedLessons = if (watched) s.watchedLessons + id else s.watchedLessons - id) }
+                val today = java.time.LocalDate.now().toEpochDay()
+                graph.settings.update { s ->
+                    s.copy(
+                        watchedLessons = if (watched) s.watchedLessons + id else s.watchedLessons - id,
+                        lastLessonWatchedDay = when {
+                            watched -> today
+                            s.lastLessonId == id && s.lastLessonWatchedDay == today -> 0L
+                            else -> s.lastLessonWatchedDay
+                        },
+                    )
+                }
             }.onFailure { message = "保存失败：${it.message}" }
         }
     }
@@ -495,15 +505,17 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
                     SearchLimit(depth = e.depth.coerceIn(8, 14), movetimeMs = e.movetimeMs.coerceIn(400L, 1500L)).also { analysisLimit = it }
                 }
                 if (nodeCache.size > 20_000) nodeCache.clear()
+                var doneCount = 0
                 val r = withContext(Dispatchers.Default) {
                     GameAnalyzer(graph.engine.searcher()).analyzeCached(
                         startFen = Fen.format(target.start), moves = target.moves, limit = limit, cache = nodeCache, explain = true,
                     ) { i, cp, total ->
                         evals[i] = cp
+                        val doneNow = ++doneCount
                         viewModelScope.launch(Dispatchers.Main) {
                             if (record === target) {
                                 partialEvals = evals.toList()
-                                analysisDone = i + 1
+                                analysisDone = doneNow
                                 analysisTotal = total
                             }
                         }

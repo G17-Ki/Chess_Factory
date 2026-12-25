@@ -78,7 +78,7 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
     val active = drill
     if (active != null) {
         BackHandler { drill = null }
-        Box(modifier.fillMaxSize()) { DrillSession(title = active.title, load = active.load, onExit = { drill = null }) }
+        Box(modifier.fillMaxSize()) { DrillSession(title = active.title, load = active.load, onExit = { drill = null }, loadBatch = active.loadBatch) }
         return
     }
 

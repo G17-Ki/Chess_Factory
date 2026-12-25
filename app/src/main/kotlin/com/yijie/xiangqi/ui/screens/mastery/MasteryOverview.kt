@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.data.knowledge.PuzzleKinds
 import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.data.user.DrillBatch
 import com.yijie.xiangqi.data.user.MasterySnapshot
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.fsrs.CardKind
@@ -90,7 +91,23 @@ internal fun MasteryOverview(
         }
         HeroCard(snapshot, streak, today?.reviews ?: 0, goal, due, mistakes.size, onOpenExams, onOpenMistakes) {
             val s = settings
-            onDrill(DrillRequest("今日复习") { graph.training.dueQueue(limit = goal.coerceIn(5, 200), newLimit = 10, mirrorRandom = s?.mirrorRandom ?: false) })
+            val limit = goal.coerceIn(5, 200)
+            val dailyNew = s?.dailyNewCardLimit ?: 15
+            val mirror = s?.mirrorRandom ?: false
+            onDrill(
+                DrillRequest(
+                    title = "今日复习",
+                    loadBatch = { extraNew ->
+                        graph.training.dueQueueWithQuota(
+                            dailyNewLimit = dailyNew,
+                            limit = limit,
+                            mirrorRandom = mirror,
+                            extraNew = extraNew,
+                        )
+                    },
+                    load = { graph.training.dueQueueWithQuota(dailyNewLimit = dailyNew, limit = limit, mirrorRandom = mirror).items },
+                ),
+            )
         }
         RadarCard(snapshot, settings, onDrill)
         RoadmapCard(snapshot, onOpenExams)
@@ -99,8 +116,12 @@ internal fun MasteryOverview(
     }
 }
 
-/** 一次复习会话请求：标题 + 题目加载器。 */
-internal class DrillRequest(val title: String, val load: suspend () -> List<com.yijie.xiangqi.data.user.ReviewItem>)
+/** 一次复习会话请求：标题 + 可选每日新卡配额加载器 + 常规题目加载器（放末位保留尾随 lambda 语法）。 */
+internal class DrillRequest(
+    val title: String,
+    val loadBatch: (suspend (extraNew: Int) -> DrillBatch)? = null,
+    val load: suspend () -> List<com.yijie.xiangqi.data.user.ReviewItem>,
+)
 
 @Composable
 private fun HeroCard(
@@ -142,7 +163,7 @@ private fun HeroCard(
         Row(Modifier.fillMaxWidth()) {
             StatBlock("$streak", "连续打卡(天)", Modifier.weight(1f))
             StatBlock("$todayReviews/$goal", "今日复习", Modifier.weight(1f), accent = if (todayReviews >= goal) Color(0xFF3C8D5A) else scheme.primary)
-            StatBlock("$due", "到期卡片", Modifier.weight(1f))
+            StatBlock("$due", "全项到期", Modifier.weight(1f))
             StatBlock("$openMistakes", "未解错题", Modifier.weight(1f).clickable(onClick = onOpenMistakes))
         }
         Spacer(Modifier.height(12.dp))

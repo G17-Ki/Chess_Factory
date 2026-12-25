@@ -7,8 +7,13 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.WinReason
 import com.yijie.xiangqi.data.knowledge.Endgame
 import com.yijie.xiangqi.data.settings.ClockPreset
+import com.yijie.xiangqi.engine.PvInfo
+import com.yijie.xiangqi.engine.Score
+import com.yijie.xiangqi.engine.SearchResult
+import com.yijie.xiangqi.engine.Wdl
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.board.ArrowKind
+import com.yijie.xiangqi.ui.board.EvalMath
 import com.yijie.xiangqi.ui.nav.NavRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,6 +139,48 @@ class SparModelsTest {
 
         // 考核局强制关闭防漏自查
         assertFalse(SparSetup(examId = 5, blunderGuard = true).effectiveBlunderGuard)
+    }
+
+    @Test fun blunderGuardSyncsWdlOnInterceptAndRestoresOnRetract() {
+        val m = SparringModel()
+        m.start(SparSetup(userSide = Side.RED, blunderGuard = true))
+        val before = m.position.copy()
+        val okPv = PvInfo(multipv = 1, depth = 12, score = Score(cp = 20), pv = listOf("h2e2"))
+        val badPv = PvInfo(multipv = 1, depth = 12, score = Score(cp = 500), pv = listOf("g7e6")) // 黑方视角 +500 → 红方大亏
+        val beforeEval = LiveEval(Position.START_FEN, EvalMath.humanRedWdl(okPv, Side.RED), Side.RED, SearchResult(Position.START_FEN, "h2e2", null, listOf(okPv), Side.RED))
+        assertTrue(beforeEval.redWdl!!.redPercent() in 50..55)
+        assertEquals(0, beforeEval.redWdl!!.draw)
+
+        assertTrue(m.play(mv("h2e2")))
+        val afterEval = LiveEval("after", EvalMath.humanRedWdl(badPv, Side.BLACK), Side.BLACK, SearchResult("after", "g7e6", null, listOf(badPv), Side.BLACK))
+        assertTrue("大漏后红方直觉胜率应明显掉崖: ${afterEval.redWdl!!.redPercent()}", afterEval.redWdl!!.redPercent() < 20)
+
+        // 先模拟走前已有评估，再触发大漏拦截：eval 应同步掉崖
+        m.triggerBlunderAlert(before, mv("h2e2"), cpLoss = 450, threatMove = mv("h9g7"), afterEval = beforeEval)
+        m.insistBlunder()
+        assertEquals(beforeEval.fen, m.eval?.fen)
+
+        // 真正触发拦截并撤回重想
+        val before2 = m.position.copy()
+        assertTrue(m.play(mv("h9g7")))
+        val before3 = m.position.copy()
+        assertTrue(m.play(mv("h0g2")))
+        m.triggerBlunderAlert(before3, mv("h0g2"), cpLoss = 480, threatMove = mv("i9h9"), afterEval = afterEval)
+        assertEquals("拦截时右侧胜率条应同步切换到掉崖评估", afterEval.fen, m.eval?.fen)
+        assertTrue(m.eval!!.redWdl!!.redPercent() < 20)
+
+        m.retractBlunder()
+        assertEquals("撤回重想后应还原走前胜率条", beforeEval.fen, m.eval?.fen)
+        assertTrue(m.eval!!.redWdl!!.redPercent() in 50..55)
+    }
+
+    @Test fun humanRedWdlAvoidsStartposDrawWhiteBar() {
+        // 即使原始 Pikafish WDL 是 91% 和棋（红 8% / 和 91% / 黑 1%），统一口径也应映射为直觉五五开（无和棋白段）
+        val raw = PvInfo(multipv = 1, depth = 16, score = Score(cp = 18), wdl = Wdl(80, 910, 10), pv = listOf("h2e2"))
+        val wdl = EvalMath.humanRedWdl(raw, Side.RED)
+        assertEquals(0, wdl.draw)
+        assertTrue("初始局面红方胜率应接近 50% 而非 8%: ${wdl.redPercent()}", wdl.redPercent() in 48..56)
+        assertEquals(1000, wdl.win + wdl.loss)
     }
 
     @Test fun chessClockCountdownIncrementByoyomiAndTimeout() {

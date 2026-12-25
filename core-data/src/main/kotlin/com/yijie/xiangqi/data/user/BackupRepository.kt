@@ -170,6 +170,7 @@ private data class SettingsDto(
     val onboarded: Boolean = false,
     val watchedLessons: List<String> = emptyList(),
     val lastLessonId: String? = null,
+    val lastLessonWatchedDay: Long = 0L,
 ) {
     fun applyOnto(cur: Settings): Settings = cur.copy(
         cloudEnabled = cloudEnabled,
@@ -199,6 +200,7 @@ private data class SettingsDto(
         onboarded = onboarded,
         watchedLessons = watchedLessons.toSet(),
         lastLessonId = lastLessonId,
+        lastLessonWatchedDay = lastLessonWatchedDay,
     )
 
     companion object {
@@ -226,6 +228,7 @@ private data class SettingsDto(
             onboarded = s.onboarded,
             watchedLessons = s.watchedLessons.sorted(),
             lastLessonId = s.lastLessonId,
+            lastLessonWatchedDay = s.lastLessonWatchedDay,
         )
     }
 }

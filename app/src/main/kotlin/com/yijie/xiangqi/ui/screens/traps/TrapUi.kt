@@ -187,3 +187,8 @@ internal fun relativeDue(due: Long, now: Long = System.currentTimeMillis()): Str
 
 /** 分差文本（带符号）。 */
 internal fun cpText(cp: Int): String = if (cp > 0) "+$cp" else "$cp"
+
+private val LEADING_TRAP_DIGITS = Regex("""^\s*[0-9０-９]{1,3}(?=[\u4e00-\u9fff])(?![0-9０-９]*[步回轮年路星招局盘次秒分])""")
+
+/** 清理名家飞刀标题前导编号（如「15集中兵力」→「集中兵力」），保留「6步杀」「1985年」等正文。 */
+internal fun cleanTrapTitle(name: String): String = name.replace(LEADING_TRAP_DIGITS, "").trim().ifBlank { name }

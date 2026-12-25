@@ -65,6 +65,7 @@ import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.InfoLine
 import com.yijie.xiangqi.ui.components.SectionCard
+import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
@@ -132,15 +133,22 @@ private fun SparSetupView(vm: SparViewModel, modifier: Modifier) {
 
     Column(modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            BoardWithSidebar(maxBoardHeight = 300.dp) { bm ->
-                XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
+            if (s.fromPosition) {
+                BoardWithSidebar(maxBoardHeight = 270.dp) { bm ->
+                    XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
+                }
+                Spacer(Modifier.height(6.dp))
+                InfoLine(
+                    text = "从局面开打：${s.title.ifBlank { "自定义局面" }}" + (s.source.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                    accent = "已走 ${s.prefix.size} 手",
+                )
+            } else {
+                Spacer(Modifier.height(6.dp))
+                InfoLine(
+                    text = "标准开局陪练 · 赛后自动定位第一手脱谱与胜负转折点",
+                    accent = "${s.rank.label}${s.style.label}",
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            InfoLine(
-                text = if (s.fromPosition) "从局面开打：${s.title.ifBlank { "自定义局面" }}" + (s.source.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
-                else "从初始局面开局；赛后定位你的第一手脱谱点与致命转折点",
-                accent = if (s.fromPosition) "已走 ${s.prefix.size} 手" else null,
-            )
             SetupLabel("陪练段位")
             ChoiceChips(Rank.entries, s.rank, { it.label }, { update(s.copy(rank = it)) })
             SetupLabel("陪练风格")
@@ -291,16 +299,31 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            InfoLine(
-                text = m.message ?: m.engineError?.let { "引擎异常：$it" } ?: when {
-                    m.checkingBlunder -> "防漏自查中…"
-                    alert != null -> "疑似大漏「${alert.playedChinese}」：请决定撤回重想或坚持走法"
-                    m.thinking -> "陪练${m.setup.rank.label}思考中…"
-                    m.userToMove -> m.lastReason?.let { "陪练上一手：$it · 轮到你走" } ?: "轮到你走（执${sideName(m.userSide)}）"
-                    else -> "等待陪练…"
-                },
-                accent = userWin?.let { "我方胜率 $it%" },
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    m.message ?: m.engineError?.let { "引擎异常：$it" } ?: when {
+                        m.checkingBlunder -> "防漏自查中…"
+                        alert != null -> "疑似大漏「${alert.playedChinese}」：请决定撤回重想或坚持走法"
+                        m.thinking -> "陪练${m.setup.rank.label}思考中…"
+                        m.userToMove -> m.lastReason?.let { "陪练上一手：$it · 轮到你走" } ?: "轮到你走（执${sideName(m.userSide)}）"
+                        else -> "等待陪练…"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                )
+                if (m.setup.effectiveBlunderGuard) {
+                    StatusPill("防漏开", color = MaterialTheme.colorScheme.tertiary)
+                }
+                userWin?.let {
+                    StatusPill("胜率 $it%", color = MaterialTheme.colorScheme.primary)
+                }
+            }
             MoveListStrip(
                 labels = (1..m.record.size).map { m.record.label(it) },
                 currentPly = m.record.size,

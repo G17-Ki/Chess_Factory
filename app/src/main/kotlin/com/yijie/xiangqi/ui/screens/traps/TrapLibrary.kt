@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.data.knowledge.isClassic
 import com.yijie.xiangqi.data.knowledge.minedGames
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.components.ScreenHeader
@@ -148,7 +149,7 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                t.name,
+                cleanTrapTitle(t.name),
                 fontFamily = BrandKaiFamily,
                 fontSize = 17.sp,
                 color = scheme.onSurface,
@@ -164,12 +165,17 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
             SideDot(userSide)
             Spacer(Modifier.width(5.dp))
             val games = t.minedGames
+            val freqLabel = if (t.isClassic && t.frequency(vm.rank) <= 0.0) {
+                "名家经典"
+            } else {
+                "${vm.rank.label}遭遇 ${freqText(t.frequency(vm.rank))}"
+            }
             Text(
                 listOfNotNull(
                     vm.systemName(t.systemId),
                     "你执${if (userSide == Side.RED) "红" else "黑"}",
                     "骤降 ${t.cpDrop}",
-                    "${vm.rank.label}遭遇 ${freqText(t.frequency(vm.rank))}",
+                    freqLabel,
                     games?.let { "$it 局" },
                 ).joinToString(" · "),
                 fontSize = 12.sp,

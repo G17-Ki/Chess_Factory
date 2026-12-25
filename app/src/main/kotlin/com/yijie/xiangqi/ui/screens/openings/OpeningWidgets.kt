@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 
 /** 新中式配色：朱砂、赭石、松绿、黛蓝。 */
@@ -179,7 +180,8 @@ internal fun SmallAction(
             .alpha(if (enabled) 1f else 0.4f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val fg = if (filled) Color.White else color
+        val lum = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+        val fg = if (filled) (if (lum > 0.52f) Color(0xFF1A1612) else Color.White) else color
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -216,6 +218,7 @@ internal fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color:
 internal fun WdlStrip(red: Int, draw: Int, black: Int, modifier: Modifier = Modifier) {
     val total = (red + draw + black).coerceAtLeast(1).toFloat()
     val redC = LocalBoardPalette.current.redInk
+    val blackC = if (LocalAppTheme.current.isDark) Color(0xFF53687E) else OpeningColors.Ink
     Canvas(modifier.height(6.dp)) {
         val r = size.height / 2
         val pill = androidx.compose.ui.graphics.Path().apply {
@@ -226,7 +229,7 @@ internal fun WdlStrip(red: Int, draw: Int, black: Int, modifier: Modifier = Modi
             val dw = size.width * draw / total
             drawRect(redC, size = Size(rw, size.height))
             drawRect(Color(0xFFCFC6B6), topLeft = Offset(rw, 0f), size = Size(dw, size.height))
-            drawRect(OpeningColors.Ink, topLeft = Offset(rw + dw, 0f), size = Size(size.width - rw - dw, size.height))
+            drawRect(blackC, topLeft = Offset(rw + dw, 0f), size = Size(size.width - rw - dw, size.height))
         }
     }
 }

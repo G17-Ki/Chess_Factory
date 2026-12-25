@@ -23,6 +23,7 @@ import com.yijie.xiangqi.training.opening.OpeningGraph
 import com.yijie.xiangqi.training.sparring.HumanLikePlayer
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
+import com.yijie.xiangqi.ui.board.EvalMath
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -88,8 +89,8 @@ class EngineDrillEngine(
 class LiveAnalysis(val lines: List<PvInfo>, val position: Position) {
     val best: PvInfo? get() = lines.minByOrNull { it.multipv }
 
-    /** 红方视角 WDL。 */
-    val redWdl: Wdl? get() = best?.wdl?.let { if (position.sideToMove == Side.RED) it else it.flip() }
+    /** 红方视角直觉胜率 WDL（与复盘曲线和实战陪练同一口径，无刺眼白条）。 */
+    val redWdl: Wdl? get() = best?.let { EvalMath.humanRedWdl(it, position.sideToMove) }
 
     /** Multi-PV 箭头：主选翡翠金，其余青蓝；只画合法着法。 */
     fun arrows(): List<BoardArrow> = lines.sortedBy { it.multipv }.mapIndexedNotNull { i, pv ->

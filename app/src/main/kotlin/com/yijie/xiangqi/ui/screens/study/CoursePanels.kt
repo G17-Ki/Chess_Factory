@@ -62,6 +62,7 @@ import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
 
 /**
  * 课程条（固定在打谱台抬头下方）：本讲视频 + 单行紧凑讲次控制（36dp）+ 逐着变化横滑胶囊。
@@ -109,7 +110,7 @@ internal fun CourseBar(
                 else -> Text("无本讲视频", fontSize = 11.sp, color = scheme.onSurfaceVariant)
             }
             CompactBarPill(
-                text = if (watched) "已学 ✓" else "标已学",
+                text = if (watched) "已学 ✓" else "标记已学",
                 selected = watched,
                 onClick = { vm.setWatched(l.id, !watched) },
             )
@@ -200,7 +201,7 @@ internal fun CourseNotesPanel(
 ) {
     val l = vm.lesson ?: return
     val scheme = MaterialTheme.colorScheme
-    val ink = LocalBoardPalette.current.redInk
+    val ink = redSideAccent()
     var expanded by rememberSaveable(l.id) { mutableStateOf(false) }
     val blocks = remember(l.id) { CourseNotes.parse(l.notes) }
     Column(
@@ -292,7 +293,7 @@ private fun NoteBlockView(b: NoteBlock) {
         )
         is NoteBlock.Paragraph -> Text(rich(b.text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
         is NoteBlock.Bullet -> Row(Modifier.padding(vertical = 2.dp)) {
-            Text("• ", style = MaterialTheme.typography.bodyMedium, color = LocalBoardPalette.current.redInk)
+            Text("• ", style = MaterialTheme.typography.bodyMedium, color = redSideAccent())
             Text(rich(b.text), style = MaterialTheme.typography.bodyMedium)
         }
         is NoteBlock.Code -> Text(

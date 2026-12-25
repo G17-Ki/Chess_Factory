@@ -58,6 +58,7 @@ import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.MasterySection
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import com.yijie.xiangqi.ui.theme.sideAccent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -322,7 +323,7 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
                 if (reflex && phase == DrillPhase.ANSWER) {
                     CountdownRing(remainingMs.toFloat() / limitMs, "${(remainingMs + 999) / 1000}")
                 } else if (item != null && phase != DrillPhase.SUMMARY) {
-                    StatusPill(if (userSide == Side.RED) "执红" else "执黑", color = if (userSide == Side.RED) OpeningColors.Vermilion else OpeningColors.Ink)
+                    StatusPill(if (userSide == Side.RED) "执红" else "执黑", color = sideAccent(userSide))
                 }
             }
             when (phase) {
@@ -424,7 +425,8 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
                         )
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        DrillNotes(phase, item, pos, ref, timedOutNow, hint, lastRating, practice)
+                        val quotaHint = if (page.scope is DrillScope.Due && !practice) "今日新卡 $learnedNew/$dailyLimit" else null
+                        DrillNotes(phase, item, pos, ref, timedOutNow, hint, lastRating, practice, quotaHint)
                     }
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -558,6 +560,7 @@ private fun DrillNotes(
     hint: Boolean,
     lastRating: Rating?,
     practice: Boolean,
+    quotaHint: String? = null,
 ) {
     val expected = item.expectedMove
     val expectedChinese = remember(item) { runCatching { Notation.toChinese(pos, expected) }.getOrDefault(expected.uci) }
@@ -566,6 +569,7 @@ private fun DrillNotes(
             NoteBlock(
                 if (practice) "错步重练" else "该你走了",
                 "在此局面走出你的谱着（${if (pos.sideToMove == Side.RED) "红方" else "黑方"}第 ${item.card.step / 2 + 1} 回合）。" +
+                    (quotaHint?.let { " · $it" } ?: "") +
                     if (hint) "\n提示：箭头所示即谱着「$expectedChinese」。" else "",
                 accent = if (hint) OpeningColors.Ochre else OpeningColors.Indigo,
             )

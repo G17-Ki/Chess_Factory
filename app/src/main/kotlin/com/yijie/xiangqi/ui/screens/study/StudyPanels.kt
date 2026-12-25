@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Move
@@ -58,6 +59,8 @@ import com.yijie.xiangqi.ui.components.SectionCard
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.blackSideAccent
+import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -190,8 +193,12 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
                     val red = if (pos.sideToMove == Side.RED) stmCp else -stmCp
                     Text(
                         pvChinese(pos, l.pv),
-                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         (if (l.score.isMate) "杀 ${l.score.mate}" else evalText(clampCp(red))) + " · d${l.depth}",
                         style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
@@ -395,10 +402,12 @@ private fun CourseOffBookCard(
 
 @Composable
 private fun ReportSummary(r: GameReport, g: StudyGame?) {
-    val redName = g?.subtitle?.substringBefore(" 对 ", "")?.takeIf { it.isNotBlank() && it.length <= 12 } ?: "红方"
+    val matchup = g?.subtitle?.substringBefore(" · ")?.takeIf { " 对 " in it }
+    val redName = matchup?.substringBefore(" 对 ")?.trim()?.takeIf { it.isNotBlank() && it.length <= 12 && it != "红方" }
+    val blackName = matchup?.substringAfter(" 对 ")?.trim()?.takeIf { it.isNotBlank() && it.length <= 12 && it != "黑方" }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SideCard("红方", redName.takeIf { it != "红方" }, r.red, LocalBoardPalette.current.redInk, Modifier.weight(1f), g?.userSide == Side.RED)
-        SideCard("黑方", null, r.black, MaterialTheme.colorScheme.secondary, Modifier.weight(1f), g?.userSide == Side.BLACK)
+        SideCard("红方", redName, r.red, redSideAccent(), Modifier.weight(1f), g?.userSide == Side.RED)
+        SideCard("黑方", blackName, r.black, blackSideAccent(), Modifier.weight(1f), g?.userSide == Side.BLACK)
     }
 }
 

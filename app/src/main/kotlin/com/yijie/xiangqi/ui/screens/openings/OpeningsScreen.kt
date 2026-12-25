@@ -179,6 +179,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val nav = LocalAppNavigator.current
     val due = model.openingDue()
+    val totalNew = model.openingNew()
     val todayNewAvail = model.todayNewOpeningAvailable()
     val learnedNew = model.learnedNewOpeningToday
     val dailyLimit = model.settings.dailyNewCardLimit
@@ -189,6 +190,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val nextLesson = model.nextUnwatchedLesson()
     val playableCount = model.playableLessons().size
     val watchedCount = model.watchedLessonsCount()
+    val learnedLessonToday = model.settings.lastLessonWatchedDay == java.time.LocalDate.now().toEpochDay()
     val activeRepertoire = model.repertoire.count { !it.pruned }
     val rankSide = Side.RED
 
@@ -207,6 +209,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
             item {
                 TodayPlanCard(
                     due = due,
+                    totalNew = totalNew,
                     todayNewAvail = todayNewAvail,
                     learnedNew = learnedNew,
                     dailyLimit = dailyLimit,
@@ -216,7 +219,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                     nextLesson = nextLesson,
                     watchedCount = watchedCount,
                     totalLessons = playableCount,
-                    lastLessonWatched = model.settings.lastLessonId != null && model.settings.lastLessonId in model.settings.watchedLessons,
+                    learnedLessonToday = learnedLessonToday,
                     puzzlesToday = puzzlesToday,
                     gamesToday = gamesToday,
                     onReview = {
@@ -252,9 +255,11 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                             icon = YiJieIcons.Blind,
                             title = "FSRS 盲背",
                             subtitle = when {
-                                due > 0 -> "到期 $due · 新卡 $learnedNew/$dailyLimit"
+                                due > 0 && (totalNew > 0 || learnedNew > 0) -> "开局到期 $due · 新卡 $learnedNew/$dailyLimit"
+                                due > 0 -> "开局到期 $due 张"
                                 todayNewAvail > 0 -> "新卡 $learnedNew/$dailyLimit · 可学 $todayNewAvail"
-                                model.openingTotal() > 0 -> "今日已清 · 新卡 $learnedNew/$dailyLimit"
+                                model.openingTotal() > 0 && (totalNew > 0 || learnedNew > 0) -> "今日已清 · 新卡 $learnedNew/$dailyLimit"
+                                model.openingTotal() > 0 -> "今日开局已清"
                                 else -> "先收谱线开启记忆"
                             },
                             color = OpeningColors.Indigo,
@@ -337,6 +342,7 @@ private data class PlanStep(
 @Composable
 private fun TodayPlanCard(
     due: Int,
+    totalNew: Int,
     todayNewAvail: Int,
     learnedNew: Int,
     dailyLimit: Int,
@@ -346,7 +352,7 @@ private fun TodayPlanCard(
     nextLesson: com.yijie.xiangqi.data.knowledge.CourseLesson?,
     watchedCount: Int,
     totalLessons: Int,
-    lastLessonWatched: Boolean,
+    learnedLessonToday: Boolean,
     puzzlesToday: Int,
     gamesToday: Int,
     onReview: () -> Unit,
@@ -358,7 +364,7 @@ private fun TodayPlanCard(
     val shape = RoundedCornerShape(22.dp)
     val pendingReview = due + todayNewAvail
     val reviewDone = (hasAnyCards && pendingReview == 0) || reviewsDone >= reviewGoal
-    val lessonDone = totalLessons > 0 && (watchedCount >= totalLessons || lastLessonWatched)
+    val lessonDone = totalLessons > 0 && (watchedCount >= totalLessons || learnedLessonToday)
     val puzzlesDone = puzzlesToday >= 3
     val gameDone = gamesToday >= 1
 
@@ -368,13 +374,15 @@ private fun TodayPlanCard(
             detail = when {
                 !hasAnyCards -> "去收首条谱"
                 reviewDone -> "已练 $reviewsDone 张"
-                due > 0 -> "待清 $due · 新 $todayNewAvail"
-                else -> "新卡 $learnedNew/$dailyLimit"
+                due > 0 && todayNewAvail > 0 -> "开局到期 $due · 新 $todayNewAvail"
+                due > 0 -> "开局到期 $due 张"
+                totalNew > 0 || learnedNew > 0 -> "新卡 $learnedNew/$dailyLimit"
+                else -> "今日已清"
             },
             done = reviewDone,
             ctaLabel = when {
                 !hasAnyCards -> "开始第 1 步：去学第一条布局谱"
-                due > 0 -> "开始第 1 步：清空 $due 张复习卡"
+                due > 0 -> "开始第 1 步：清空 $due 张开局复习"
                 else -> "开始第 1 步：盲背 $todayNewAvail 张新卡"
             },
             onClick = onReview,
@@ -383,7 +391,7 @@ private fun TodayPlanCard(
             title = "学新课",
             detail = when {
                 nextLesson == null -> "布局一点通"
-                watchedCount >= totalLessons && totalLessons > 0 -> "47 讲已全学"
+                watchedCount >= totalLessons && totalLessons > 0 -> "$totalLessons 讲已全学"
                 else -> "第${nextLesson.number}讲 · $watchedCount/$totalLessons"
             },
             done = lessonDone,

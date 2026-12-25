@@ -17,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,10 +47,12 @@ import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 
 private enum class CourseDepthFilter(val label: String) {
-    INTRO("入门 ≤16步"),
+    INTRO("入门 ≤15步"),
     ALL("全部"),
     DEEP("深水 ≥16步"),
 }
+
+private const val BATCH_CONFIRM_THRESHOLD = 20
 
 /**
  * 统一的「学谱与速背」二级页：顶部两段切换《布局一点通》与《通用骨架》，
@@ -218,20 +222,32 @@ private fun CourseOpeningsContent(
         mutableStateOf(if (defaultBeginner) CourseDepthFilter.INTRO else CourseDepthFilter.ALL)
     }
     var videoOnly by remember { mutableStateOf(false) }
+    var pendingCollect by remember { mutableStateOf<Pair<String, List<CourseVariation>>?>(null) }
     val hasUnverified = remember(model.courseVars) { model.courseVars.any { it.verification != "video" } }
 
     val lessonMap = remember(model.courseLessons) { model.courseLessons.associateBy { it.id } }
     val systemCounts = remember(model.courseVars) { model.courseVars.groupingBy { it.line.systemId }.eachCount() }
-    val filtered = remember(model.courseVars, systemId, videoOnly, depthFilter) {
+    val baseFiltered = remember(model.courseVars, systemId, videoOnly) {
         model.courseVars.filter { v ->
-            val plies = v.line.moves.size
             (systemId == null || v.line.systemId == systemId) &&
-                (!videoOnly || v.verification == "video") &&
-                when (depthFilter) {
-                    CourseDepthFilter.INTRO -> plies <= 16
-                    CourseDepthFilter.ALL -> true
-                    CourseDepthFilter.DEEP -> plies >= 16
-                }
+                (!videoOnly || v.verification == "video")
+        }
+    }
+    val depthCounts = remember(baseFiltered) {
+        mapOf(
+            CourseDepthFilter.INTRO to baseFiltered.count { it.line.moves.size <= 15 },
+            CourseDepthFilter.ALL to baseFiltered.size,
+            CourseDepthFilter.DEEP to baseFiltered.count { it.line.moves.size >= 16 },
+        )
+    }
+    val filtered = remember(baseFiltered, depthFilter) {
+        baseFiltered.filter { v ->
+            val plies = v.line.moves.size
+            when (depthFilter) {
+                CourseDepthFilter.INTRO -> plies <= 15
+                CourseDepthFilter.ALL -> true
+                CourseDepthFilter.DEEP -> plies >= 16
+            }
         }
     }
     val grouped = remember(filtered, lessonMap) {
@@ -263,7 +279,14 @@ private fun CourseOpeningsContent(
         }
     }
 
-    val nextVar = filtered.firstOrNull { !progressOf(it).isMastered } ?: filtered.firstOrNull()
+    fun requestCollectBatch(label: String, list: List<CourseVariation>) {
+        if (collecting || list.isEmpty()) return
+        if (list.size >= BATCH_CONFIRM_THRESHOLD) pendingCollect = label to list
+        else collectBatch(label, list)
+    }
+
+    val trainable = remember(filtered) { filtered.filter { it.line.moves.size > 2 }.ifEmpty { filtered } }
+    val nextVar = trainable.firstOrNull { !progressOf(it).isMastered } ?: trainable.firstOrNull()
 
     Column(modifier.fillMaxWidth()) {
         ChipRow(Modifier.padding(vertical = 3.dp)) {
@@ -287,8 +310,9 @@ private fun CourseOpeningsContent(
         }
         ChipRow(Modifier.padding(vertical = 2.dp)) {
             CourseDepthFilter.entries.forEach { df ->
+                val cnt = depthCounts[df] ?: 0
                 SmallAction(
-                    df.label,
+                    "${df.label}($cnt)",
                     onClick = { depthFilter = df },
                     filled = depthFilter == df,
                     color = OpeningColors.Ochre,
@@ -322,7 +346,7 @@ private fun CourseOpeningsContent(
                 "收本筛(${filtered.size})",
                 onClick = {
                     val label = systemId?.let { model.system(it)?.system?.name } ?: "本筛课程"
-                    collectBatch(label, filtered)
+                    requestCollectBatch(label, filtered)
                 },
                 icon = OpeningIcons.Collect,
                 color = OpeningColors.Pine,
@@ -330,29 +354,6 @@ private fun CourseOpeningsContent(
             )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
-            if (defaultBeginner && depthFilter == CourseDepthFilter.INTRO) {
-                item(key = "intro-tip") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 3.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(OpeningColors.Indigo.copy(alpha = 0.09f))
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${model.settings.trainingRank.label}优先 ≤16 步（${filtered.size}条）",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        SmallAction("看全部(${model.courseVars.size})", onClick = { depthFilter = CourseDepthFilter.ALL }, color = OpeningColors.Indigo)
-                    }
-                }
-            }
             if (grouped.isEmpty()) {
                 item {
                     NoteBlock(
@@ -369,7 +370,7 @@ private fun CourseOpeningsContent(
                         count = vars.size,
                         maxPly = vars.maxOf { it.line.moves.size },
                         enabled = !collecting,
-                        onCollectLesson = { collectBatch("第${lesson.number}讲 ${lesson.title}", vars) },
+                        onCollectLesson = { requestCollectBatch("第${lesson.number}讲 ${lesson.title}", vars) },
                         onOpenVideo = { nav.open(NavRequest.Study(lessonId = lesson.id, variationId = vars.first().id, autoSeek = true)) },
                     )
                 }
@@ -395,6 +396,29 @@ private fun CourseOpeningsContent(
             }
             item { Spacer(Modifier.height(14.dp)) }
         }
+    }
+
+    pendingCollect?.let { (label, list) ->
+        val sideText = if (side == Side.RED) "红" else "黑"
+        AlertDialog(
+            onDismissRequest = { pendingCollect = null },
+            title = { Text("确认批量收录 ${list.size} 条变化？") },
+            text = {
+                Text(
+                    "将把「$label」的 ${list.size} 条变化（执$sideText）加入武器库并生成 FSRS 复习卡。\n\n" +
+                        "受每日新卡上限（当前 ${model.settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放，不会一次爆仓。",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingCollect = null
+                    collectBatch(label, list)
+                }) { Text("确认收录", color = OpeningColors.Pine, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCollect = null }) { Text("取消") }
+            },
+        )
     }
 }
 
@@ -446,6 +470,7 @@ internal fun CourseVariationRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val line = v.line
+    val isDemo = line.moves.size <= 2
     val previewStart = (v.branchPly - 1).coerceIn(0, (line.chinese.size - 1).coerceAtLeast(0))
     val snippet = buildString {
         if (previewStart > 0) append("… ")
@@ -480,7 +505,12 @@ internal fun CourseVariationRow(
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(6.dp))
-            Text("${line.moves.size} 步", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OpeningColors.Vermilion)
+            Text(
+                if (isDemo) "${line.moves.size} 步 · 演示" else "${line.moves.size} 步",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isDemo) OpeningColors.Indigo else OpeningColors.Vermilion,
+            )
         }
         Row(
             Modifier.padding(start = 19.dp, top = 2.dp),
@@ -514,7 +544,13 @@ internal fun CourseVariationRow(
             Modifier.padding(start = 19.dp, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SmallAction("导读默写", onClick = onSprint, icon = OpeningIcons.Skeleton, color = OpeningColors.Vermilion, filled = true)
+            SmallAction(
+                if (isDemo) "看演示" else "导读默写",
+                onClick = onSprint,
+                icon = OpeningIcons.Skeleton,
+                color = if (isDemo) OpeningColors.Indigo else OpeningColors.Vermilion,
+                filled = !isDemo,
+            )
             SmallAction("视频", onClick = onVideo, icon = YiJieIcons.Play, color = OpeningColors.Indigo)
             SmallAction("星图", onClick = onTree, icon = OpeningIcons.Tree, color = OpeningColors.Pine)
         }

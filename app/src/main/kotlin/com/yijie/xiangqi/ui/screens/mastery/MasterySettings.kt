@@ -93,7 +93,38 @@ internal enum class SettingsPage(val label: String) { ENGINE("引擎"), NETWORK(
 @Composable
 internal fun MasterySettings(settings: Settings?, page: SettingsPage, onPage: (SettingsPage) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        ChoiceChips(SettingsPage.entries, page, { it.label }, Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) { onPage(it) }
+        // 6 个子页采用 2×3 均衡网格，全部选项（含「关于」）一屏直出、零截断
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SettingsPage.entries.chunked(3).forEach { rowPages ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowPages.forEach { p ->
+                        val selected = p == page
+                        val scheme = MaterialTheme.colorScheme
+                        val shape = RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(shape)
+                                .background(if (selected) scheme.primary.copy(alpha = 0.18f) else scheme.surfaceVariant.copy(alpha = 0.35f))
+                                .border(1.dp, if (selected) scheme.primary.copy(alpha = 0.7f) else scheme.outlineVariant.copy(alpha = 0.6f), shape)
+                                .clickable { onPage(p) }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                p.label,
+                                fontSize = 13.sp,
+                                color = if (selected) scheme.primary else scheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (settings == null) {
             Caption("读取设置中…", Modifier.padding(18.dp))
             return@Column

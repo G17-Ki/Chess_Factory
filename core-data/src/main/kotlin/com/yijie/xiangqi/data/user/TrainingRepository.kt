@@ -148,6 +148,23 @@ class TrainingRepository(
         return scheduler.queue(due, fresh, now, limit, newLimit, mirrorRandom)
     }
 
+    /**
+     * 全项今日复习队列（与 Tab 1 共用每日新卡限流与今日已学扣减）：
+     * 到期复习卡全数优先放行，新卡受 `(dailyNewLimit - 今日全项已学新卡).coerceAtLeast(0) + extraNew` 约束。
+     */
+    suspend fun dueQueueWithQuota(
+        dailyNewLimit: Int,
+        limit: Int = 50,
+        mirrorRandom: Boolean = false,
+        extraNew: Int = 0,
+    ): DrillBatch = drillWithQuota(
+        kinds = CardKind.entries.toSet(),
+        dailyNewLimit = dailyNewLimit,
+        limit = limit,
+        mirrorRandom = mirrorRandom,
+        extraNew = extraNew,
+    )
+
     /** 专项训练（如飞刀快反、错题、残局）：到期复习卡优先，新卡受 [newLimit] 控制（默认不单独限流）。 */
     suspend fun drill(
         kinds: Set<CardKind>,

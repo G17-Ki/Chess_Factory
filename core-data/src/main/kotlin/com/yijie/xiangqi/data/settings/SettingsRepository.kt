@@ -33,9 +33,9 @@ enum class BoardTheme(val label: String) { WALNUT("胡桃木"), PAPER("宣纸"),
 /** 实战陪练棋钟预设。 */
 enum class ClockPreset(val label: String, val initialMs: Long, val incrementMs: Long, val perMoveOnly: Boolean) {
     UNLIMITED("不限时", 0L, 0L, false),
-    BLITZ_5_0("5+0 快棋", 5 * 60_000L, 0L, false),
-    RAPID_10_10("10+10 常规", 10 * 60_000L, 10_000L, false),
-    BYOYOMI_30("步时 30 秒", 30_000L, 0L, true),
+    BLITZ_5_0("5+0", 5 * 60_000L, 0L, false),
+    RAPID_10_10("10+10", 10 * 60_000L, 10_000L, false),
+    BYOYOMI_30("30秒/步", 30_000L, 0L, true),
 }
 
 /** 引擎设置（来自设置页）。depth / movetime 为“分析”默认上限，二者都给时先到先停。 */
@@ -95,6 +95,8 @@ data class Settings(
     val watchedLessons: Set<String> = emptySet(),
     /** 最近打开的课程讲次 id。 */
     val lastLessonId: String? = null,
+    /** 最近一次标记“已学完”课程的本地自然日（LocalDate.toEpochDay()，0 表示未记录）。 */
+    val lastLessonWatchedDay: Long = 0L,
 )
 
 /**
@@ -149,6 +151,7 @@ class SettingsRepository(
             courseFolderUri = p[K.COURSE_DIR]?.takeIf { it.isNotBlank() },
             watchedLessons = p[K.WATCHED] ?: d.watchedLessons,
             lastLessonId = p[K.LAST_LESSON]?.takeIf { it.isNotBlank() },
+            lastLessonWatchedDay = p[K.LAST_LESSON_WATCHED_DAY] ?: d.lastLessonWatchedDay,
         )
     }
 
@@ -202,6 +205,7 @@ class SettingsRepository(
         if (s.courseFolderUri.isNullOrBlank()) p.remove(K.COURSE_DIR) else p[K.COURSE_DIR] = s.courseFolderUri
         p[K.WATCHED] = s.watchedLessons
         if (s.lastLessonId.isNullOrBlank()) p.remove(K.LAST_LESSON) else p[K.LAST_LESSON] = s.lastLessonId
+        if (s.lastLessonWatchedDay <= 0L) p.remove(K.LAST_LESSON_WATCHED_DAY) else p[K.LAST_LESSON_WATCHED_DAY] = s.lastLessonWatchedDay
     }
 
     // 便捷方法
@@ -247,6 +251,7 @@ class SettingsRepository(
         val COURSE_DIR = stringPreferencesKey("course_folder_uri")
         val WATCHED = stringSetPreferencesKey("course_watched")
         val LAST_LESSON = stringPreferencesKey("course_last_lesson")
+        val LAST_LESSON_WATCHED_DAY = longPreferencesKey("course_last_lesson_watched_day")
     }
 
     companion object {

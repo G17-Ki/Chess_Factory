@@ -198,7 +198,8 @@ internal fun SkeletonSprintContent(
             if (summary.system.blurb.isNotBlank()) item { NoteBlock("体系要旨", summary.system.blurb, accent = OpeningColors.Indigo) }
             item { SectionLabel("主干骨架", "3~5 分钟导读 + 默写，掌握后解锁枝叶") }
             items(summary.skeletons, key = { "s${it.id}" }) { l ->
-                SprintLineRow(l, progress(l), locked = false, onClick = { onStartSprint(l, null) })
+                val snippet = remember(summary.skeletons, l.id) { branchMoveSnippet(l, summary.skeletons) }
+                SprintLineRow(l, snippet, progress(l), locked = false, onClick = { onStartSprint(l, null) })
             }
             item {
                 SectionLabel(
@@ -208,8 +209,10 @@ internal fun SkeletonSprintContent(
             }
             if (summary.deeper.isEmpty()) item { NoteBlock(null, "此体系暂无更深的谱线。", accent = OpeningColors.Ochre) }
             items(shownDeeper.withIndex().toList(), key = { "d${it.value.id}" }) { (i, l) ->
+                val snippet = remember(shownDeeper, l.id) { branchMoveSnippet(l, shownDeeper) }
                 SprintLineRow(
                     l,
+                    snippet,
                     progress(l),
                     locked = i >= unlocked,
                     onClick = { if (i < unlocked) onStartSprint(l, null) else model.toast("先掌握更多骨架以解锁此变例") },
@@ -238,8 +241,36 @@ private fun SectionLabel(title: String, hint: String?) {
     }
 }
 
+/**
+ * 同体系多条骨架共享前几步时，定位当前谱线与最相近兄弟线的分叉步，
+ * 直接从分叉处附近展示后续着法，让多张卡的差异一眼可辨。
+ */
+internal fun branchMoveSnippet(line: BookLine, siblings: List<BookLine>, maxShown: Int = 6): String {
+    val ch = line.chinese
+    if (ch.isEmpty()) return ""
+    val maxShared = siblings
+        .asSequence()
+        .filter { it.id != line.id }
+        .maxOfOrNull { other ->
+            var k = 0
+            val n = minOf(ch.size, other.chinese.size)
+            while (k < n && ch[k] == other.chinese[k]) k++
+            k
+        } ?: 0
+    val start = if (maxShared >= 3 && maxShared < ch.size) {
+        (maxShared - 1).coerceIn(0, (ch.size - maxShown).coerceAtLeast(0))
+    } else {
+        0
+    }
+    return buildString {
+        if (start > 0) append("…第${start / 2 + 1}回合 ")
+        append(ch.drop(start).take(maxShown).joinToString(" "))
+        if (start + maxShown < ch.size) append(" …")
+    }
+}
+
 @Composable
-private fun SprintLineRow(line: BookLine, progress: LineProgress, locked: Boolean, onClick: () -> Unit) {
+private fun SprintLineRow(line: BookLine, moveSnippet: String, progress: LineProgress, locked: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -268,12 +299,12 @@ private fun SprintLineRow(line: BookLine, progress: LineProgress, locked: Boolea
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(line.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(line.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(6.dp))
                 Text(kindLabel(line.kind), fontSize = 11.sp, color = OpeningColors.Indigo)
             }
             Text(
-                line.chinese.take(6).joinToString(" ") + if (line.chinese.size > 6) " …" else "",
+                moveSnippet,
                 fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (progress.total > 0) {

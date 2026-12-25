@@ -37,11 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchResult
 import com.yijie.xiangqi.engine.Wdl
-import com.yijie.xiangqi.training.analysis.GameAnalyzer
+import com.yijie.xiangqi.ui.board.EvalMath
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 
@@ -51,13 +50,8 @@ import com.yijie.xiangqi.ui.theme.LocalBoardPalette
  * 实时胜率条与赛后复盘使用同一胜率来源：GameAnalyzer.humanWin（cp 平滑逻辑映射，杀棋饱和），
  * 避免 Pikafish 原生 WDL 与复盘曲线两套口径。返回红方视角的 Wdl（千分比，无和棋段）。
  */
-fun redWinWdl(res: SearchResult, line: PvInfo? = res.best): Wdl? {
-    val pv = line ?: return null
-    val w = GameAnalyzer.humanWin(pv)
-    val red = if (res.sideToMove == Side.RED) w else 1.0 - w
-    val r = (red * 1000).toInt().coerceIn(0, 1000)
-    return Wdl(r, 0, 1000 - r)
-}
+fun redWinWdl(res: SearchResult, line: PvInfo? = res.best): Wdl? =
+    line?.let { EvalMath.humanRedWdl(it, res.sideToMove) }
 
 /** 红方胜率百分比文本。 */
 fun Wdl.redPercent(): Int = if (total == 0) 50 else (win * 100 / total)
