@@ -1,5 +1,6 @@
 package com.yijie.xiangqi.ui.screens.study
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,18 +14,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,13 +43,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
@@ -201,20 +214,49 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val evalNow = vm.evalCurve().getOrNull(ply)
     val liveWdl = liveLines.minByOrNull { it.multipv }?.wdl?.let { if (pos.sideToMove == Side.RED) it else it.flip() }
 
+    val videoOpen = lesson != null && controller != null && showVideo
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(
-                title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "课程研习",
-                subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
-                modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
-            ) {
-                when {
-                    vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
-                    vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
-                    report != null -> StatusPill("红${report.red.performance.label} · 黑${report.black.performance.label}")
-                    vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
-                    else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+            if (videoOpen) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .clickable { libraryTab = 0; showLibrary = true }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(LocalBoardPalette.current.redInk))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        vm.game?.title ?: "课程研习",
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    when {
+                        vm.loading != null -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
+                        vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
+                        else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+                    }
+                }
+            } else {
+                ScreenHeader(
+                    title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "课程研习",
+                    subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
+                    modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
+                ) {
+                    when {
+                        vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
+                        vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
+                        report != null -> StatusPill("红${report.red.performance.label} · 黑${report.black.performance.label}")
+                        vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
+                        else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+                    }
                 }
             }
             if (lesson != null) {
@@ -222,14 +264,13 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     vm, controller, showVideo, onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
                     folderChosen = settings.courseFolderUri != null, watched = lesson.id in settings.watchedLessons,
                     onPickFolder = pickFolder,
-                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.18f).dp,
+                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.145f).dp,
                 )
             }
-            // 视口高度：视频展开时让整盘完整留在视口内，不截断红方九宫；收起时留出一截分析面板
+            // 视口高度：视频展开时把省出的全部高度给棋盘（1216×2688 上 ≥ 75% 屏宽且完整可见双九宫）；收起时留出分析面板预览
             BoxWithConstraints(Modifier.weight(1f)) {
             val viewport = maxHeight
-            val videoOpen = lesson != null && controller != null && showVideo
-            val boardHeight = if (videoOpen) (viewport - 12.dp).coerceAtLeast(160.dp) else (viewport - 130.dp).coerceAtLeast(260.dp)
+            val boardHeight = if (videoOpen) (viewport - 2.dp).coerceAtLeast(180.dp) else (viewport - 130.dp).coerceAtLeast(260.dp)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 BoardWithSidebar(
                     maxBoardHeight = boardHeight,
@@ -290,15 +331,36 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 } else {
                     if (lesson != null) CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
                     CurrentMovePanel(vm, liveLines, arrowsOn, onToggleArrows = { arrowsOn = !arrowsOn })
-                    ReportPanel(vm, onSelectPly = { playing = false; vm.goTo(it) })
+                    ReportPanel(
+                        vm = vm,
+                        defaultSide = orientation,
+                        onSelectPly = { playing = false; vm.goTo(it) },
+                        onOpenCourseVideo = { off ->
+                            playing = false
+                            showVideo = true
+                            vm.openLesson(off.hit.lessonId, off.hit.varId, autoSeek = true)
+                        },
+                        onPracticeCourseVar = { off ->
+                            nav.open(NavRequest.Opening(lineId = off.hit.lineId, courseVarId = off.hit.varId))
+                        },
+                    )
                     CoachPanel(vm)
                 }
                 Spacer(Modifier.height(12.dp))
             }
             }
-            // ---------------- 底部：高频操作（单手可达）
+            // ---------------- 底部：高频操作（视频展开时压缩为 32dp 迷你步进条，收起时恢复完整播放控制）
             if (guessOn) {
                 GuessControls(vm)
+            } else if (videoOpen) {
+                MiniPlyBar(
+                    ply = ply,
+                    maxPly = record.size,
+                    playing = playing,
+                    onStep = { d -> playing = false; step(d) },
+                    onPlyChange = { playing = false; vm.goTo(it) },
+                    onTogglePlay = { playing = !playing },
+                )
             } else {
                 PlaybackControls(
                     ply = ply,
@@ -310,7 +372,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     onSpeedChange = { speed = it },
                 )
             }
-            ToolBar(Modifier.padding(bottom = 6.dp)) {
+            ToolBar(Modifier.padding(bottom = if (videoOpen) 2.dp else 6.dp)) {
                 ToolButton(StudyIcons.Library, "课程", onClick = { libraryTab = 0; showLibrary = true })
                 ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
                 ToolButton(
@@ -400,6 +462,78 @@ private fun VariationRow(vm: StudyViewModel) {
             AssistChip(onClick = { vm.backToMainline() }, label = { Text("↩ 回到原谱") })
         }
         vars.forEach { v -> AssistChip(onClick = { vm.enterVariation(v) }, label = { Text("变着：${v.label}") }) }
+    }
+}
+
+/** 视频展开时替代高大 PlaybackControls 的 30dp 迷你步进条：‹ / 进度细条 / X/Y / › / 自动。 */
+@Composable
+private fun MiniPlyBar(
+    ply: Int,
+    maxPly: Int,
+    playing: Boolean,
+    onStep: (Int) -> Unit,
+    onPlyChange: (Int) -> Unit,
+    onTogglePlay: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).clickable(enabled = ply > 0) { onStep(-1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    YiJieIcons.Prev, "上一步",
+                    tint = if (ply > 0) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Slider(
+                value = if (maxPly <= 0) 0f else ply.toFloat() / maxPly,
+                onValueChange = { f -> if (maxPly > 0) onPlyChange((f * maxPly).toInt().coerceIn(0, maxPly)) },
+                enabled = maxPly > 0,
+                modifier = Modifier.weight(1f).height(20.dp),
+            )
+            Text(
+                "$ply/$maxPly",
+                fontSize = 11.sp,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 2.dp),
+            )
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).clickable(enabled = ply < maxPly) { onStep(1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    YiJieIcons.Next, "下一步",
+                    tint = if (ply < maxPly) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (playing) scheme.primary else scheme.surfaceContainerHigh)
+                    .clickable(enabled = maxPly > 0, onClick = onTogglePlay)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (playing) "暂停" else "自动",
+                    fontSize = 11.sp,
+                    color = if (playing) scheme.onPrimary else scheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

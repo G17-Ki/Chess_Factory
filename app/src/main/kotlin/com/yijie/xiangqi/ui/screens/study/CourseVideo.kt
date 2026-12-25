@@ -21,6 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,12 +33,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -257,22 +260,42 @@ private fun VideoControls(controller: CourseVideoController, onFullscreen: () ->
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val dur = controller.durationMs.coerceAtLeast(1)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { controller.toggle() }, modifier = Modifier.size(40.dp)) {
-            Icon(if (controller.playing) YiJieIcons.Pause else YiJieIcons.Play, if (controller.playing) "暂停" else "播放", tint = Color.White)
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (exit) 48.dp else Dp.Unspecified) {
+        Row(
+            Modifier.fillMaxWidth().height(if (exit) 44.dp else 28.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(if (exit) 40.dp else 28.dp).clickable { controller.toggle() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (controller.playing) YiJieIcons.Pause else YiJieIcons.Play,
+                    if (controller.playing) "暂停" else "播放",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Slider(
+                value = if (dragging) dragValue else (controller.positionMs.toFloat() / dur).coerceIn(0f, 1f),
+                onValueChange = { dragging = true; dragValue = it },
+                onValueChangeFinished = { controller.seekTo((dragValue * dur).toLong()); dragging = false },
+                modifier = Modifier.weight(1f).height(20.dp),
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFE0B36A), inactiveTrackColor = Color(0x55FFFFFF)),
+            )
+            Text(
+                "${CourseNotes.time((controller.positionMs / 1000).toInt())}/${CourseNotes.time((controller.durationMs / 1000).toInt())}",
+                color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Text(
+                if (exit) "退出" else "全屏",
+                color = Color.White,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .clickable(onClick = onFullscreen),
+            )
         }
-        Slider(
-            value = if (dragging) dragValue else (controller.positionMs.toFloat() / dur).coerceIn(0f, 1f),
-            onValueChange = { dragging = true; dragValue = it },
-            onValueChangeFinished = { controller.seekTo((dragValue * dur).toLong()); dragging = false },
-            modifier = Modifier.weight(1f).height(32.dp),
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFE0B36A), inactiveTrackColor = Color(0x55FFFFFF)),
-        )
-        Text(
-            "${CourseNotes.time((controller.positionMs / 1000).toInt())}/${CourseNotes.time((controller.durationMs / 1000).toInt())}",
-            color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp),
-        )
-        TextButton(onClick = onFullscreen) { Text(if (exit) "退出全屏" else "全屏", color = Color.White, fontSize = 12.sp) }
     }
     DisposableEffect(Unit) { onDispose { dragging = false } }
 }

@@ -97,12 +97,12 @@ internal fun BadgeChip(badge: MoveBadge, modifier: Modifier = Modifier, count: I
     val c = BadgeStyle.color(badge)
     Row(
         modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.15f)).border(1.dp, c.copy(alpha = 0.6f), RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(badge.symbol, color = c, fontWeight = FontWeight.Black, fontSize = 13.sp)
+        Text(badge.symbol, color = c, fontWeight = FontWeight.Black, fontSize = 12.sp, maxLines = 1, softWrap = false)
         Spacer(Modifier.width(3.dp))
-        Text(badge.label + (count?.let { " $it" } ?: ""), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(badge.label + (count?.let { " $it" } ?: ""), color = c, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -205,12 +205,19 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
 // ---------------------------------------------------------------------- 复盘报告
 
 @Composable
-internal fun ReportPanel(vm: StudyViewModel, onSelectPly: (Int) -> Unit) {
+internal fun ReportPanel(
+    vm: StudyViewModel,
+    defaultSide: Side,
+    onSelectPly: (Int) -> Unit,
+    onOpenCourseVideo: (CourseOffBook) -> Unit,
+    onPracticeCourseVar: (CourseOffBook) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val report = vm.report
     val g = vm.game
     val evals = vm.evalCurve()
     val turning = vm.turningPoints()
+    val offBook = vm.courseOffBook
     SectionCard("专业复盘报告") {
         EvalGraph(
             evals = evals,
@@ -266,7 +273,122 @@ internal fun ReportPanel(vm: StudyViewModel, onSelectPly: (Int) -> Unit) {
                     Text("一键全盘复盘（后台运行）")
                 }
             }
-            else -> ReportSummary(report, g)
+            else -> {
+                ReportSummary(report, g)
+                Spacer(Modifier.height(10.dp))
+                ReportMistakeCapture(vm, report, g?.userSide ?: defaultSide)
+            }
+        }
+        if (offBook != null) {
+            Spacer(Modifier.height(10.dp))
+            CourseOffBookCard(
+                offBook = offBook,
+                onJumpPly = { onSelectPly(offBook.deviationPly) },
+                onWatchVideo = { onOpenCourseVideo(offBook) },
+                onPractice = { onPracticeCourseVar(offBook) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReportMistakeCapture(vm: StudyViewModel, report: GameReport, initialSide: Side) {
+    val scheme = MaterialTheme.colorScheme
+    var selectedSide by remember(vm.game?.key, initialSide) { mutableStateOf(initialSide) }
+    val badCount = remember(report, selectedSide) {
+        report.plies.count { it.mover == selectedSide && (it.badge == MoveBadge.MISTAKE || it.badge == MoveBadge.BLUNDER) }
+    }
+    val saved = vm.reportMistakeSaved[selectedSide]
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("复盘收错题", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            FilterChip(
+                selected = selectedSide == Side.RED,
+                onClick = { selectedSide = Side.RED },
+                label = { Text("我执红") },
+            )
+            FilterChip(
+                selected = selectedSide == Side.BLACK,
+                onClick = { selectedSide = Side.BLACK },
+                label = { Text("我执黑") },
+            )
+        }
+        if (badCount > 0) {
+            Button(
+                onClick = { vm.collectReportMistakes(selectedSide) },
+                enabled = !vm.reportMistakeSaving,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            ) {
+                Text(
+                    when {
+                        vm.reportMistakeSaving -> "正在收入错题本…"
+                        saved != null -> "✓ 已收入错题本（新增 ${saved.created} / 已有 ${saved.existing}）"
+                        else -> "将我方 $badCount 处 ?/?? 收入错题本"
+                    },
+                )
+            }
+        } else {
+            Text(
+                "${if (selectedSide == Side.RED) "红方" else "黑方"}本局 0 处 ?/?? 失误，发挥稳健！",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF3E8A68),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CourseOffBookCard(
+    offBook: CourseOffBook,
+    onJumpPly: () -> Unit,
+    onWatchVideo: () -> Unit,
+    onPractice: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = LocalBoardPalette.current.redInk
+    val hit = offBook.hit
+    val roundNo = (offBook.deviationPly + 1) / 2
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(ink.copy(alpha = 0.08f))
+            .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("开局补课推荐", style = MaterialTheme.typography.titleSmall, color = ink, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            AssistChip(
+                onClick = onJumpPly,
+                label = { Text("跳到第 ${offBook.deviationPly} 步") },
+            )
+        }
+        Text(
+            buildString {
+                append("第 $roundNo 回合")
+                offBook.playedChinese?.let { append("（$it）") }
+                append("起脱离《布局一点通》第 ${hit.lessonNumber} 讲 · ${hit.lessonTitle}（${hit.varTitle}）")
+                offBook.expectedChinese?.let { append("；课程推荐：$it") }
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurface,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = onWatchVideo, modifier = Modifier.weight(1f)) {
+                Text("看第${hit.lessonNumber}讲视频", maxLines = 1)
+            }
+            OutlinedButton(onClick = onPractice, modifier = Modifier.weight(1f)) {
+                Text("去背这条变化", maxLines = 1)
+            }
         }
     }
 }
@@ -276,7 +398,7 @@ private fun ReportSummary(r: GameReport, g: StudyGame?) {
     val redName = g?.subtitle?.substringBefore(" 对 ", "")?.takeIf { it.isNotBlank() && it.length <= 12 } ?: "红方"
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SideCard("红方", redName.takeIf { it != "红方" }, r.red, LocalBoardPalette.current.redInk, Modifier.weight(1f), g?.userSide == Side.RED)
-        SideCard("黑方", null, r.black, Color(0xFF2B2622), Modifier.weight(1f), g?.userSide == Side.BLACK)
+        SideCard("黑方", null, r.black, MaterialTheme.colorScheme.secondary, Modifier.weight(1f), g?.userSide == Side.BLACK)
     }
 }
 

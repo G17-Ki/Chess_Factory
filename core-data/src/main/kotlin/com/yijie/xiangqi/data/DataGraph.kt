@@ -13,6 +13,7 @@ import com.yijie.xiangqi.data.importer.Importers
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.KnowledgeInstaller
 import com.yijie.xiangqi.data.settings.SettingsRepository
+import com.yijie.xiangqi.data.user.BackupRepository
 import com.yijie.xiangqi.data.user.LibraryRepository
 import com.yijie.xiangqi.data.user.MasteryRepository
 import com.yijie.xiangqi.data.user.TrainingRepository
@@ -54,6 +55,7 @@ class DataGraph private constructor(context: Context) {
     val training: TrainingRepository by lazy { TrainingRepository(userDb, ::knowledge) }
     val mastery: MasteryRepository by lazy { MasteryRepository(userDb, ::knowledge) }
     val library: LibraryRepository by lazy { LibraryRepository(userDb) }
+    val backup: BackupRepository by lazy { BackupRepository(userDb, settings) }
 
     val pikafish: PikafishManager by lazy { PikafishManager.get(app) }
 

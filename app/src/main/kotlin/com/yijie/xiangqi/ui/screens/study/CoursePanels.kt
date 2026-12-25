@@ -64,7 +64,7 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 
 /**
- * 课程条（固定在打谱台抬头下方）：本讲视频 + 上一讲/下一讲 + 已学标记 + 逐着变化选择。
+ * 课程条（固定在打谱台抬头下方）：本讲视频 + 单行紧凑讲次控制（36dp）+ 逐着变化横滑胶囊。
  */
 @Composable
 internal fun CourseBar(
@@ -79,26 +79,45 @@ internal fun CourseBar(
 ) {
     val l = vm.lesson ?: return
     val scheme = MaterialTheme.colorScheme
+    val videoExpanded = controller != null && showVideo
     Column(Modifier.fillMaxWidth()) {
-        if (controller != null && showVideo) key(controller.uri) { CourseVideoPlayer(controller, videoMaxHeight) }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (videoExpanded) key(controller!!.uri) { CourseVideoPlayer(controller, videoMaxHeight) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(if (videoExpanded) 30.dp else 36.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             val idx = vm.courseLessons.indexOfFirst { it.id == l.id }
-            TextButton(onClick = { vm.nextLesson(-1) }, enabled = idx > 0) { Text("‹ 上一讲") }
+            CompactBarPill(
+                text = "‹ 上一讲",
+                enabled = idx > 0,
+                onClick = { vm.nextLesson(-1) },
+            )
             Spacer(Modifier.weight(1f))
             when {
-                controller != null -> TextButton(onClick = onToggleVideo) { Text(if (showVideo) "收起视频" else "▶ 播放视频") }
-                vm.videoScanning -> Text("扫描视频…", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                !folderChosen -> TextButton(onClick = onPickFolder) { Text("关联视频") }
-                vm.videoUnsupported(l) -> Text("视频格式不支持", style = MaterialTheme.typography.labelMedium, color = scheme.error)
-                else -> Text("未找到本讲视频", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                controller != null -> CompactBarPill(
+                    text = if (showVideo) "收起视频" else "▶ 播放视频",
+                    selected = !showVideo,
+                    onClick = onToggleVideo,
+                )
+                vm.videoScanning -> Text("扫描视频…", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                !folderChosen -> CompactBarPill(text = "关联视频", selected = true, onClick = onPickFolder)
+                vm.videoUnsupported(l) -> Text("格式不支持", fontSize = 11.sp, color = scheme.error)
+                else -> Text("无本讲视频", fontSize = 11.sp, color = scheme.onSurfaceVariant)
             }
-            FilterChip(
+            CompactBarPill(
+                text = if (watched) "已学 ✓" else "标已学",
                 selected = watched,
                 onClick = { vm.setWatched(l.id, !watched) },
-                label = { Text(if (watched) "已学 ✓" else "标记已学") },
-                modifier = Modifier.padding(horizontal = 4.dp),
             )
-            TextButton(onClick = { vm.nextLesson(1) }, enabled = idx in 0 until vm.courseLessons.size - 1) { Text("下一讲 ›") }
+            CompactBarPill(
+                text = "下一讲 ›",
+                enabled = idx in 0 until vm.courseLessons.size - 1,
+                onClick = { vm.nextLesson(1) },
+            )
         }
         if (vm.lessonVars.isNotEmpty()) {
             val rowState = rememberLazyListState()
@@ -108,24 +127,67 @@ internal fun CourseBar(
             }
             LazyRow(
                 state = rowState,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = if (videoExpanded) 2.dp else 4.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(vm.lessonVars, key = { _, v -> v.id }) { i, v ->
-                    FilterChip(
-                        selected = vm.currentVar?.id == v.id,
-                        onClick = { vm.selectVariation(v, seek = controller != null) },
-                        label = {
-                            Text(
-                                "${i + 1}. ${v.title} · ${v.line.moves.size}步" + (v.startSec?.let { " · ${CourseNotes.time(it)}" } ?: ""),
-                                maxLines = 1,
-                            )
-                        },
-                    )
+                    val on = vm.currentVar?.id == v.id
+                    val shape = RoundedCornerShape(50)
+                    Box(
+                        Modifier
+                            .height(if (videoExpanded) 24.dp else 32.dp)
+                            .clip(shape)
+                            .background(if (on) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
+                            .border(1.dp, if (on) scheme.primary else scheme.outlineVariant.copy(alpha = 0.6f), shape)
+                            .clickable { vm.selectVariation(v, seek = controller != null) }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "${i + 1}. ${v.title} · ${v.line.moves.size}步" + (v.startSec?.let { " · ${CourseNotes.time(it)}" } ?: ""),
+                            fontSize = 11.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) scheme.primary else scheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactBarPill(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .height(24.dp)
+            .clip(shape)
+            .background(if (selected) scheme.primary.copy(alpha = 0.15f) else scheme.surfaceContainerHigh.copy(alpha = 0.65f))
+            .border(1.dp, if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.5f), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = when {
+                !enabled -> scheme.onSurfaceVariant.copy(alpha = 0.4f)
+                selected -> scheme.primary
+                else -> scheme.onSurface
+            },
+            maxLines = 1,
+        )
     }
 }
 

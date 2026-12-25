@@ -1,28 +1,45 @@
 package com.yijie.xiangqi.ui.screens.spar
 
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +48,7 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.GameResult
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.settings.ClockPreset
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.Style
 import com.yijie.xiangqi.training.analysis.MoveBadge
@@ -43,6 +61,7 @@ import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.InfoLine
 import com.yijie.xiangqi.ui.components.SectionCard
@@ -54,6 +73,8 @@ import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -76,7 +97,14 @@ private fun SparSetupView(vm: SparViewModel, modifier: Modifier) {
     LaunchedEffect(Unit) {
         if (!vm.sparSettingsLoaded) {
             runCatching { graph.settings.current() }.getOrNull()?.let { s ->
-                if (!m.setup.fromPosition && !m.setup.isExam) m.setup = m.setup.copy(rank = s.sparringRank, style = s.sparringStyle)
+                if (!m.setup.fromPosition && !m.setup.isExam) {
+                    m.setup = m.setup.copy(
+                        rank = s.sparringRank,
+                        style = s.sparringStyle,
+                        blunderGuard = s.sparringBlunderGuard,
+                        clock = s.sparringClock,
+                    )
+                }
             }
             vm.sparSettingsLoaded = true
         }
@@ -88,12 +116,23 @@ private fun SparSetupView(vm: SparViewModel, modifier: Modifier) {
 
     fun update(next: SparSetup) {
         m.setup = next
-        vm.persist { runCatching { graph.settings.setSparring(next.rank, next.style) } }
+        vm.persist {
+            runCatching {
+                graph.settings.update {
+                    it.copy(
+                        sparringRank = next.rank,
+                        sparringStyle = next.style,
+                        sparringBlunderGuard = next.blunderGuard,
+                        sparringClock = next.clock,
+                    )
+                }
+            }
+        }
     }
 
     Column(modifier) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            BoardWithSidebar(maxBoardHeight = 330.dp) { bm ->
+            BoardWithSidebar(maxBoardHeight = 300.dp) { bm ->
                 XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
             }
             Spacer(Modifier.height(6.dp))
@@ -106,18 +145,40 @@ private fun SparSetupView(vm: SparViewModel, modifier: Modifier) {
             ChoiceChips(Rank.entries, s.rank, { it.label }, { update(s.copy(rank = it)) })
             SetupLabel("陪练风格")
             ChoiceChips(Style.entries, s.style, { it.label }, { update(s.copy(style = it)) })
+            SetupLabel("实战棋钟")
+            ChoiceChips(ClockPreset.entries, s.clock, { it.label }, { update(s.copy(clock = it)) })
             SetupLabel("我执")
             val sides: List<Side?> = if (s.fromPosition) listOf(null, Side.RED, Side.BLACK) else listOf(Side.RED, Side.BLACK)
             ChoiceChips(sides, s.userSide, { it?.let { side -> "执" + sideName(side) } ?: "轮走方（${sideName(pos.sideToMove)}）" }, { m.setup = s.copy(userSide = it) })
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("大漏防漏自查", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (s.isExam) "段位考核局强制关闭" else "走子亏 ≥2.5 分时暂停拦截，养成扫描反击习惯",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = s.effectiveBlunderGuard,
+                    onCheckedChange = { update(s.copy(blunderGuard = it)) },
+                    enabled = !s.isExam,
+                )
+            }
             Text(
                 styleNote(s.style),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
             )
         }
         SealRow {
-            if (s.fromPosition) SealButton("改从初始局面", { m.setup = SparSetup(rank = s.rank, style = s.style) }, Modifier.weight(1f), secondary = true)
+            if (s.fromPosition) SealButton("改从初始局面", { m.setup = SparSetup(rank = s.rank, style = s.style, blunderGuard = s.blunderGuard, clock = s.clock) }, Modifier.weight(1f), secondary = true)
             SealButton("开始对局", { m.start(s) }, Modifier.weight(1f))
         }
     }
@@ -148,16 +209,45 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
     val m = vm.sparring
     val graph = LocalDataGraph.current
     val feedback = LocalGameFeedback.current
+    val haptic = LocalHapticFeedback.current
     val kb = vm.kb
     val player = remember(kb) { HumanLikePlayer(graph.engine.searcher(), kb?.graph) }
     val boardState = rememberBoardState()
     val scope = rememberCoroutineScope()
     var hintBusy by remember { mutableStateOf(false) }
     var confirmResign by remember { mutableStateOf(false) }
+    var lastWarnSec by remember(m.seq) { mutableIntStateOf(-1) }
     val pos = m.position
 
-    LaunchedEffect(m.seq, m.record.size, m.phase) {
-        if (m.phase != SparringModel.Phase.PLAYING) return@LaunchedEffect
+    // 实战棋钟：100ms 精拍倒计时，≤10 秒关键读秒点轻触觉提醒，归零按棋规判负
+    LaunchedEffect(m.seq, m.clockActive) {
+        if (!m.clockActive) return@LaunchedEffect
+        var prev = SystemClock.elapsedRealtime()
+        while (isActive && m.clockActive) {
+            delay(100)
+            val now = SystemClock.elapsedRealtime()
+            val dt = (now - prev).coerceIn(0L, 1000L)
+            prev = now
+            val timedOut = m.tickClock(dt)
+            if (timedOut) {
+                feedback.error()
+                break
+            }
+            if (m.position.sideToMove == m.userSide) {
+                val leftMs = m.clockMsOf(m.userSide)
+                val sec = ((leftMs + 999L) / 1000L).toInt()
+                if (leftMs in 1L..10_000L && sec != lastWarnSec) {
+                    lastWarnSec = sec
+                    if (sec == 10 || sec <= 5) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                } else if (leftMs > 10_000L) {
+                    lastWarnSec = -1
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(m.seq, m.record.size, m.phase, m.blunderAlert, m.checkingBlunder) {
+        if (m.phase != SparringModel.Phase.PLAYING || m.blunderAlert != null || m.checkingBlunder) return@LaunchedEffect
         if (m.position.sideToMove != m.userSide) {
             m.ensureKeys(graph, kb)
             m.opponentMove(player) { before, mv -> feedback.move(before, mv) }
@@ -167,9 +257,21 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
     }
 
     val userWin = m.eval?.redWdl?.redPercent()?.let { if (m.userSide == Side.RED) it else 100 - it }
+    val alert = m.blunderAlert
     Column(modifier) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            BoardWithSidebar(sidebar = { sm -> WdlBar(m.eval?.redWdl, sm, m.orientation) }) { bm ->
+        if (m.clockEnabled) {
+            ClockStrip(
+                topSide = m.orientation.opponent,
+                bottomSide = m.orientation,
+                userSide = m.userSide,
+                activeSide = if (m.clockActive) pos.sideToMove else null,
+                redMs = m.redClockMs,
+                blackMs = m.blackClockMs,
+                presetLabel = m.setup.clock.label,
+            )
+        }
+        BoardScrollColumn(Modifier.weight(1f), reserve = if (alert != null) 4.dp else 96.dp) { maxBoard ->
+            BoardWithSidebar(maxBoardHeight = maxBoard, sidebar = { sm -> WdlBar(m.eval?.redWdl, sm, m.orientation) }) { bm ->
                 XiangqiBoard(
                     position = pos,
                     modifier = bm,
@@ -182,14 +284,17 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
                     state = boardState,
                     onIllegalMove = { feedback.error() },
                     onMove = { mv ->
-                        val before = pos.copy()
-                        if (m.play(mv)) feedback.move(before, mv)
+                        scope.launch {
+                            m.submitUserMove(graph, mv) { before, played -> feedback.move(before, played) }
+                        }
                     },
                 )
             }
             Spacer(Modifier.height(4.dp))
             InfoLine(
                 text = m.message ?: m.engineError?.let { "引擎异常：$it" } ?: when {
+                    m.checkingBlunder -> "防漏自查中…"
+                    alert != null -> "疑似大漏「${alert.playedChinese}」：请决定撤回重想或坚持走法"
                     m.thinking -> "陪练${m.setup.rank.label}思考中…"
                     m.userToMove -> m.lastReason?.let { "陪练上一手：$it · 轮到你走" } ?: "轮到你走（执${sideName(m.userSide)}）"
                     else -> "等待陪练…"
@@ -203,21 +308,29 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
             )
             if (m.setup.isExam) {
                 Text(
-                    "段位考核局：不可悔棋、不可提示；结束后自动计分。",
+                    "段位考核局：不可悔棋、不可提示、关闭防漏自查；结束后自动计分。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 )
             }
         }
+        if (alert != null) {
+            BlunderGuardBanner(
+                alert = alert,
+                onRetract = { m.retractBlunder() },
+                onShowThreat = { m.revealBlunderThreat() },
+                onInsist = { m.insistBlunder() },
+            )
+        }
         ToolBar(Modifier.padding(bottom = 6.dp)) {
             if (!m.setup.isExam) {
-                ToolButton(YiJieIcons.Undo, "悔棋", onClick = { m.undo() }, enabled = !m.thinking && m.record.size > m.prefixSize)
+                ToolButton(YiJieIcons.Undo, "悔棋", onClick = { m.undo() }, enabled = !m.thinking && !m.checkingBlunder && m.record.size > m.prefixSize)
                 ToolButton(YiJieIcons.Hint, if (hintBusy) "计算中" else "提示", onClick = {
                     scope.launch { hintBusy = true; try { m.hint(graph) } finally { hintBusy = false } }
                 }, enabled = m.userToMove && !hintBusy)
             }
-            ToolButton(SparIcons.Draw, "求和", onClick = { m.offerDraw() }, enabled = !m.thinking)
+            ToolButton(SparIcons.Draw, "求和", onClick = { m.offerDraw() }, enabled = !m.thinking && alert == null)
             ToolButton(SparIcons.Resign, "认输", onClick = { confirmResign = true })
             ToolButton(YiJieIcons.Flip, "翻转", onClick = { m.orientation = m.orientation.opponent })
         }
@@ -270,7 +383,8 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
                     color = when (score) { 1.0 -> ink; 0.0 -> scheme.onSurfaceVariant; else -> scheme.primary },
                 )
                 Text(
-                    "${m.setup.title.ifBlank { "陪练对局" }} · 陪练${m.setup.rank.label}${m.setup.style.label} · 你执${sideName(m.userSide)} · 共 ${m.record.size - m.prefixSize} 手",
+                    "${m.setup.title.ifBlank { "陪练对局" }} · 陪练${m.setup.rank.label}${m.setup.style.label} · 你执${sideName(m.userSide)} · 共 ${m.record.size - m.prefixSize} 手" +
+                        (if (m.guardSaves > 0) " · 防漏 ${m.guardSaves} 次" else ""),
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                 )
             }
@@ -438,6 +552,141 @@ private fun ExamCard(o: ExamOutcome, score: Double?) {
             true -> Text("考核通过！段位认证已记录。", color = scheme.primary, fontWeight = FontWeight.Bold)
             false -> Text("考核未通过，回到段位成长查看薄弱项后再报名。", color = scheme.error, fontWeight = FontWeight.Bold)
             null -> Text("还需再下 ${(o.need - o.played).coerceAtLeast(0)} 局，点「再来一局」继续考核。", color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ClockStrip(
+    topSide: Side,
+    bottomSide: Side,
+    userSide: Side,
+    activeSide: Side?,
+    redMs: Long,
+    blackMs: Long,
+    presetLabel: String,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ClockPill(
+            label = (if (topSide == userSide) "我" else "陪练") + "·" + sideName(topSide),
+            ms = if (topSide == Side.RED) redMs else blackMs,
+            active = activeSide == topSide,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            presetLabel,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        ClockPill(
+            label = (if (bottomSide == userSide) "我" else "陪练") + "·" + sideName(bottomSide),
+            ms = if (bottomSide == Side.RED) redMs else blackMs,
+            active = activeSide == bottomSide,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ClockPill(label: String, ms: Long, active: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val vermilion = Color(0xFFB8432F)
+    val low = ms in 1L..10_000L
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        low && active -> vermilion.copy(alpha = 0.16f)
+        active -> scheme.primaryContainer.copy(alpha = 0.7f)
+        else -> scheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    }
+    val border = when {
+        low -> vermilion.copy(alpha = 0.7f)
+        active -> scheme.primary.copy(alpha = 0.65f)
+        else -> scheme.outlineVariant.copy(alpha = 0.45f)
+    }
+    Row(
+        modifier
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 12.sp, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(
+            SparringModel.formatClock(ms),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (low) vermilion else if (active) scheme.onPrimaryContainer else scheme.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun BlunderGuardBanner(
+    alert: BlunderAlert,
+    onRetract: () -> Unit,
+    onShowThreat: () -> Unit,
+    onInsist: () -> Unit,
+) {
+    val vermilion = Color(0xFFB8432F)
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(vermilion.copy(alpha = 0.10f))
+            .border(1.5.dp, vermilion.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            "疑似大漏（约亏 ${"%.1f".format(alert.cpLoss / 100.0)} 分）",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = vermilion,
+        )
+        Text(
+            if (alert.showThreat && alert.threatChinese != null) {
+                "对手下一手可走「${alert.threatChinese}」（红色箭头）反击，要不要撤回重想？"
+            } else {
+                "先看看对手下一手怎么反击？（暂不剧透正着，自己算一遍涨棋最快）"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onRetract,
+                colors = ButtonDefaults.buttonColors(containerColor = vermilion, contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("撤回重想", fontSize = 12.sp, maxLines = 1)
+            }
+            FilledTonalButton(
+                onClick = onShowThreat,
+                enabled = !alert.showThreat && alert.threatMove != null,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(if (alert.showThreat) "已显威胁" else "看威胁箭头", fontSize = 12.sp, maxLines = 1)
+            }
+            TextButton(
+                onClick = onInsist,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+                Text("坚持这样走", fontSize = 12.sp, maxLines = 1)
+            }
         }
     }
 }

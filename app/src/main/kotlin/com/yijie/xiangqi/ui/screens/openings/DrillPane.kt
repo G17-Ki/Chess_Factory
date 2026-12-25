@@ -35,6 +35,7 @@ import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.user.CardEntity
+import com.yijie.xiangqi.data.user.DrillBatch
 import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.ReviewItem
 import com.yijie.xiangqi.engine.SearchLimit
@@ -53,6 +54,9 @@ import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.MasterySection
+import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +118,7 @@ internal fun flipItem(card: CardEntity, flip: Boolean, priority: Double = 0.0): 
 @Composable
 internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: () -> Unit, onOpenTree: (OpeningsPage.Tree) -> Unit) {
     val feedback = LocalGameFeedback.current
+    val nav = LocalAppNavigator.current
     val scope = rememberCoroutineScope()
     val graph = model.graph
     var mirrorOn by remember(page) { mutableStateOf(model.settings.mirrorRandom) }
@@ -124,6 +129,8 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
     var phase by remember(page) { mutableStateOf(DrillPhase.LOADING) }
     var practice by remember(page) { mutableStateOf(false) }
     var round by remember(page) { mutableIntStateOf(0) }
+    var extraNewRequest by remember(page) { mutableIntStateOf(0) }
+    var lastBatch by remember(page) { mutableStateOf<DrillBatch?>(null) }
     val wrongItems = remember(page) { mutableStateListOf<ReviewItem>() }
     var stats by remember(page) { mutableStateOf(DrillStats()) }
     var refutation by remember(page) { mutableStateOf<Refutation?>(null) }
@@ -142,7 +149,19 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
         phase = DrillPhase.LOADING
         val items = try {
             when (val s = page.scope) {
-                DrillScope.Due -> graph.training.drill(setOf(CardKind.OPENING), limit = 20, mirrorRandom = mirrorOn)
+                DrillScope.Due -> {
+                    val batch = graph.training.drillWithQuota(
+                        kinds = setOf(CardKind.OPENING),
+                        dailyNewLimit = model.settings.dailyNewCardLimit,
+                        limit = 20,
+                        mirrorRandom = mirrorOn,
+                        extraNew = extraNewRequest,
+                    )
+                    lastBatch = batch
+                    extraNewRequest = 0
+                    model.learnedNewOpeningToday = batch.learnedNewToday
+                    batch.items
+                }
                 is DrillScope.Entity -> withContext(Dispatchers.Default) {
                     model.cards.cardsFor(s.entity).filter { !it.suspended }.sortedWith(compareBy({ it.mirrored }, { it.step }))
                         .map { flipItem(it, mirrorOn && Random.nextBoolean()) }
@@ -193,7 +212,10 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
         model.launch {
             val o = graph.training.submit(it, played, latency, 0, usedHint, timedOut, cpLoss, false)
             lastRating = o.rating
-            if (o.wasNew) stats = stats.copy(newLearned = stats.newLearned + 1)
+            if (o.wasNew) {
+                stats = stats.copy(newLearned = stats.newLearned + 1)
+                model.learnedNewOpeningToday++
+            }
         }
     }
 
@@ -284,12 +306,15 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boardMax = maxHeight * 0.47f
         Column(Modifier.fillMaxSize()) {
+            val dailyLimit = model.settings.dailyNewCardLimit
+            val learnedNew = model.learnedNewOpeningToday
+            val quotaReached = page.scope is DrillScope.Due && learnedNew >= dailyLimit && model.openingNew() > 0
             PaneHeader(
                 title,
                 when (phase) {
                     DrillPhase.LOADING -> "正在排队…"
-                    DrillPhase.EMPTY -> "暂无卡片"
-                    DrillPhase.SUMMARY -> "本组完成"
+                    DrillPhase.EMPTY -> if (page.scope is DrillScope.Due) "今日新卡 $learnedNew/$dailyLimit" else "暂无卡片"
+                    DrillPhase.SUMMARY -> if (page.scope is DrillScope.Due) "本组完成 · 今日新卡 $learnedNew/$dailyLimit" else "本组完成"
                     else -> "第 ${index + 1}/${queue.size} 张 · ${item?.card?.title.orEmpty()}" + if (item?.flipped == true || item?.card?.mirrored == true) " · 镜像" else ""
                 },
                 onBack,
@@ -303,15 +328,65 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
             when (phase) {
                 DrillPhase.LOADING -> LoadingBox("正在从 FSRS 取卡…", Modifier.weight(1f))
                 DrillPhase.EMPTY -> Column(Modifier.weight(1f).fillMaxWidth().padding(top = 24.dp)) {
-                    NoteBlock(
-                        "今日无到期开局卡",
-                        if (page.scope is DrillScope.Entity) "这条线没有可背的卡（可能已剪枝，或你执的一方在此线无应着）。"
-                        else "所有开局卡都还没到复习时间。可以去「骨架速背」学新骨架，或在「武器库」启用业5~业9 推荐套餐。",
-                        accent = OpeningColors.Pine,
-                    )
+                    val batch = lastBatch
+                    if (page.scope is DrillScope.Due && batch != null && batch.newQuotaExhausted) {
+                        NoteBlock(
+                            "今日新卡配额已达 ${batch.learnedNewToday}/${batch.dailyNewLimit}，避免过载",
+                            "今日到期复习已清空！为防止明天复习爆仓，系统已暂缓其余 ${batch.totalNewAvailable} 张未学新卡的释放。精力充沛时可手动加练。",
+                            accent = OpeningColors.Pine,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SmallAction(
+                                "手动加练 5 张新卡",
+                                onClick = {
+                                    practice = false
+                                    extraNewRequest = 5
+                                    round++
+                                },
+                                icon = YiJieIcons.Play,
+                                color = OpeningColors.Ochre,
+                                filled = true,
+                            )
+                            SmallAction(
+                                "调整每日上限",
+                                onClick = { nav.open(NavRequest.Mastery(MasterySection.SETTINGS, settingsTab = "TRAINING")) },
+                                color = OpeningColors.Indigo,
+                            )
+                        }
+                    } else {
+                        NoteBlock(
+                            "今日无到期开局卡",
+                            if (page.scope is DrillScope.Entity) "这条线没有可背的卡（可能已剪枝，或你执的一方在此线无应着）。"
+                            else "所有开局卡都还没到复习时间。可以去「学谱与速背」学新变化，或在「武器库」启用业5~业9 推荐套餐。",
+                            accent = OpeningColors.Pine,
+                        )
+                    }
                 }
                 DrillPhase.SUMMARY -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     SummaryView(stats, wrongItems, practice)
+                    if (!practice && quotaReached && model.openingDue() == 0) {
+                        NoteBlock(
+                            "今日新卡配额已达 $learnedNew/$dailyLimit，避免过载",
+                            "到期复习已清空，另有 ${model.openingNew()} 张未学新卡待后续按天消化。",
+                            accent = OpeningColors.Pine,
+                        )
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                            SmallAction(
+                                "手动加练 5 张新卡",
+                                onClick = {
+                                    practice = false
+                                    extraNewRequest = 5
+                                    round++
+                                },
+                                icon = YiJieIcons.Play,
+                                color = OpeningColors.Ochre,
+                                filled = true,
+                            )
+                        }
+                    }
                 }
                 else -> if (item != null && pos != null) {
                     val ref = refutation
@@ -365,7 +440,11 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
                         ToolButton(YiJieIcons.Next, "跳过", onClick = { advance() })
                     }
                     DrillPhase.SUMMARY, DrillPhase.EMPTY -> {
-                        ToolButton(YiJieIcons.Restart, "再来一组", onClick = { practice = false; round++ }, enabled = phase == DrillPhase.SUMMARY || page.scope is DrillScope.Due)
+                        if (quotaReached && model.openingDue() == 0) {
+                            ToolButton(YiJieIcons.Play, "加练5新卡", onClick = { practice = false; extraNewRequest = 5; round++ })
+                        } else {
+                            ToolButton(YiJieIcons.Restart, "再来一组", onClick = { practice = false; round++ }, enabled = phase == DrillPhase.SUMMARY || page.scope is DrillScope.Due)
+                        }
                         ToolButton(YiJieIcons.Undo, "错题重练", onClick = {
                             val again = wrongItems.toList()
                             practice = true

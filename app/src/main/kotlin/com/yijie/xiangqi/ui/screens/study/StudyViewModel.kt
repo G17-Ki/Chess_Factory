@@ -21,16 +21,20 @@ import com.yijie.xiangqi.data.importer.ImportResult
 import com.yijie.xiangqi.data.importer.Importers
 import com.yijie.xiangqi.data.importer.ObkBook
 import com.yijie.xiangqi.data.knowledge.CourseLesson
+import com.yijie.xiangqi.data.knowledge.CoursePositionHit
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.GameSummary
 import com.yijie.xiangqi.data.knowledge.OpeningSystem
 import com.yijie.xiangqi.data.user.GameAnalysisJson
+import com.yijie.xiangqi.data.user.MistakeCardsResult
+import com.yijie.xiangqi.data.user.MistakeEntity
 import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.engine.SearchResult
 import com.yijie.xiangqi.training.analysis.GameAnalyzer
 import com.yijie.xiangqi.training.analysis.GameReport
+import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.EngineContext
 import com.yijie.xiangqi.training.explain.Explanation
 import com.yijie.xiangqi.training.explain.MotifExplainer
@@ -60,6 +64,15 @@ sealed interface GuessPhase {
 
 /** 视频跳转请求。 */
 data class VideoSeek(val ms: Long, val token: Int)
+
+/** 复盘时在前 24 步定位到的《布局一点通》脱谱点与补课推荐。 */
+data class CourseOffBook(
+    val lastInCoursePly: Int,
+    val deviationPly: Int,
+    val hit: CoursePositionHit,
+    val playedChinese: String?,
+    val expectedChinese: String?,
+)
 
 /** 一次导入（一个文件或一段粘贴文本）的结果。 */
 data class ImportEntry(
@@ -102,7 +115,11 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     var analysisDone by mutableIntStateOf(0); private set
     var analysisTotal by mutableIntStateOf(0); private set
     var analysisError by mutableStateOf<String?>(null); private set
+    var courseOffBook by mutableStateOf<CourseOffBook?>(null); private set
+    var reportMistakeSaving by mutableStateOf(false); private set
+    var reportMistakeSaved by mutableStateOf<Map<Side, MistakeCardsResult>>(emptyMap()); private set
     private var analysisJob: Job? = null
+    private var offBookJob: Job? = null
     private var visible = true
     private var analysisLimit: SearchLimit? = null
 
@@ -366,6 +383,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         val stored = g.storedAnalysis?.let { GameAnalysisJson.decode(it) }?.toReport(g.startFen, record.moves)
         stored?.let { putReport(lineKey(record), it) }
         report = reports[lineKey(record)]
+        reportMistakeSaved = emptyMap()
+        refreshCourseOffBook(record, isCourseView = keepLesson)
     }
 
     // ================================================================== 翻步与分支
@@ -406,6 +425,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
             coachThread = emptyList()
             report = reports[lineKey(r)]
             partialEvals = emptyList()
+            reportMistakeSaved = emptyMap()
+            refreshCourseOffBook(r, isCourseView = lesson != null && !branched)
             if (analysisWanted && report == null) startAnalysis(debounceMs = 600)
             else if (report != null) stopAnalysisJob()
         }
@@ -519,6 +540,108 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     private fun stopAnalysis() {
         stopAnalysisJob()
         analysisWanted = false
+    }
+
+    /** 异步遍历前 24 步规范局面，查询《布局一点通》course_pos 定位脱谱点。 */
+    private fun refreshCourseOffBook(target: GameRecord, isCourseView: Boolean) {
+        offBookJob?.cancel()
+        courseOffBook = null
+        if (isCourseView || target.size < 3) return
+        offBookJob = viewModelScope.launch {
+            val found = runCatching {
+                withContext(Dispatchers.IO) { findCourseOffBook(target) }
+            }.getOrNull()
+            if (record === target) courseOffBook = found
+        }
+    }
+
+    private suspend fun findCourseOffBook(target: GameRecord): CourseOffBook? {
+        val kb = graph.knowledge()
+        val maxPly = minOf(24, target.size)
+        var lastPly = -1
+        var lastHits: List<CoursePositionHit> = emptyList()
+        for (p in 1..maxPly) {
+            val hits = kb.courseMatchesAt(target.positionAt(p).canonicalKey)
+            if (hits.isNotEmpty()) {
+                lastPly = p
+                lastHits = hits
+            }
+        }
+        // 至少匹配 2 个半回合（1 个完整回合）且后续存在脱谱着法，避免无意义推荐
+        if (lastPly < 2 || lastPly >= target.size || lastHits.isEmpty()) return null
+        val bestHit = lastHits.sortedWith(
+            compareByDescending<CoursePositionHit> { it.nextMoveUci != null }
+                .thenByDescending { it.ply == lastPly }
+                .thenByDescending { it.verification == "video" }
+                .thenByDescending { it.totalPlies },
+        ).first()
+        val before = target.positionAt(lastPly)
+        val played = target.moves[lastPly]
+        val playedCn = runCatching { Notation.toChinese(before, played) }.getOrNull()
+        val expectedMove = bestHit.nextMoveUci?.let(Move::parseOrNull)?.let { m ->
+            when {
+                before.isLegal(m) -> m
+                before.isLegal(m.mirror()) -> m.mirror()
+                else -> null
+            }
+        }
+        val expectedCn = expectedMove?.let { runCatching { Notation.toChinese(before, it) }.getOrNull() }
+        return CourseOffBook(
+            lastInCoursePly = lastPly,
+            deviationPly = lastPly + 1,
+            hit = bestHit,
+            playedChinese = playedCn,
+            expectedChinese = expectedCn,
+        )
+    }
+
+    /** 一键将当前复盘报告中指定一方的 `?`/`??` 写入错题本并生成 FSRS 错题卡。 */
+    fun collectReportMistakes(side: Side) {
+        val r = report ?: return
+        if (reportMistakeSaving) return
+        val g = game
+        val badPlies = r.plies.filter { it.mover == side && (it.badge == MoveBadge.MISTAKE || it.badge == MoveBadge.BLUNDER) }
+        if (badPlies.isEmpty()) {
+            message = "${if (side == Side.RED) "红方" else "黑方"}本局无 ?/?? 失误"
+            return
+        }
+        reportMistakeSaving = true
+        viewModelScope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                val items = badPlies.map { p ->
+                    val pos = Fen.parse(p.fenBefore, strict = false)
+                    MistakeEntity(
+                        fen = p.fenBefore,
+                        positionKey = pos.canonicalKey,
+                        played = p.move.uci,
+                        best = p.bestMove?.uci,
+                        cpLoss = p.cpLoss,
+                        winDrop = p.winDrop,
+                        origin = "game",
+                        gameId = g?.userGameId,
+                        ply = p.ply,
+                        explanation = p.explanation?.text.orEmpty(),
+                        createdAt = now,
+                        lastAt = now,
+                    )
+                }
+                val res = withContext(Dispatchers.IO) { graph.training.addMistakeCards(items) }
+                reportMistakeSaved = reportMistakeSaved + (side to res)
+                message = when {
+                    res.created > 0 && res.existing > 0 -> "已新增 ${res.created} 张错题卡（${res.existing} 张已在复习队列）"
+                    res.created > 0 -> "已新增 ${res.created} 张错题卡，已进入 FSRS 复习"
+                    res.existing > 0 -> "这 ${res.existing} 处失误已在错题本队列中"
+                    else -> "本方暂无可生成错题卡的漏着"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "收录错题失败：${e.message}"
+            } finally {
+                reportMistakeSaving = false
+            }
+        }
     }
 
     private fun putReport(key: String, r: GameReport) {

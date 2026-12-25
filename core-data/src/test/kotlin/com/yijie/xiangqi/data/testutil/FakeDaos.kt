@@ -38,15 +38,19 @@ private class Table<T>(private val idOf: (T) -> Long, private val withId: (T, Lo
     }
     fun update(t: T) { val id = idOf(t); if (rows.value.containsKey(id)) rows.value = rows.value + (id to t) }
     fun delete(pred: (T) -> Boolean) { rows.value = rows.value.filterValues { !pred(it) } }
+    fun clear() { rows.value = emptyMap() }
     fun replaceAll(f: (T) -> T) { rows.value = rows.value.mapValues { f(it.value) } }
 }
 
 class FakeCardDao : CardDao {
     private val t = Table<CardEntity>({ it.id }, { c, id -> c.copy(id = id) })
     fun all() = t.all()
+    override suspend fun listAll() = t.all()
     override suspend fun insertAll(cards: List<CardEntity>): List<Long> = cards.map { c ->
         if (t.all().any { it.source == c.source && it.sourceId == c.sourceId && it.step == c.step && it.mirrored == c.mirrored }) -1L else t.insert(c)
     }
+    override suspend fun upsertAll(cards: List<CardEntity>) { cards.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun update(card: CardEntity) = t.update(card)
     override suspend fun get(id: Long) = t.get(id)
     override fun observe(id: Long): Flow<CardEntity?> = t.rows.map { it[id] }
@@ -56,6 +60,12 @@ class FakeCardDao : CardDao {
         t.all().filter { !it.suspended && it.reps == 0 }.sortedWith(compareByDescending<CardEntity> { it.encounterFreq }.thenBy { it.id }).take(limit)
     override suspend fun dueOfKinds(kinds: List<String>, now: Long, limit: Int) =
         t.all().filter { !it.suspended && it.kind in kinds && (it.reps == 0 || it.due <= now) }.sortedBy { it.due }.take(limit)
+    override suspend fun dueReviewedOfKinds(kinds: List<String>, now: Long, limit: Int) =
+        t.all().filter { !it.suspended && it.kind in kinds && it.reps > 0 && it.due <= now }.sortedBy { it.due }.take(limit)
+    override suspend fun newCardsOfKinds(kinds: List<String>, limit: Int) =
+        t.all().filter { !it.suspended && it.kind in kinds && it.reps == 0 }.sortedWith(compareByDescending<CardEntity> { it.encounterFreq }.thenBy { it.id }).take(limit)
+    override suspend fun countNewOfKinds(kinds: List<String>) =
+        t.all().count { !it.suspended && it.kind in kinds && it.reps == 0 }
     override fun observeDueCount(now: Long) = t.rows.map { m -> m.values.count { !it.suspended && it.reps > 0 && it.due <= now } }
     override fun observeNewCount() = t.rows.map { m -> m.values.count { !it.suspended && it.reps == 0 } }
     override suspend fun byKinds(kinds: List<String>) = t.all().filter { it.kind in kinds }
@@ -71,22 +81,30 @@ class FakeCardDao : CardDao {
 class FakeReviewLogDao : ReviewLogDao {
     private val t = Table<ReviewLogEntity>({ it.id }, { c, id -> c.copy(id = id) })
     fun all() = t.all()
+    override suspend fun listAll() = t.all()
     override suspend fun insert(log: ReviewLogEntity) = t.insert(log)
+    override suspend fun upsertAll(logs: List<ReviewLogEntity>) { logs.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun recentOfKinds(kinds: List<String>, limit: Int) = t.all().filter { it.kind in kinds }.sortedByDescending { it.at }.take(limit)
     override suspend fun forCard(cardId: Long) = t.all().filter { it.cardId == cardId }.sortedBy { it.at }
     override suspend fun cardsEverCorrect(kind: String) = t.all().filter { it.kind == kind && it.correct }.map { it.cardId }.distinct()
     override fun observeSince(since: Long) = t.rows.map { m -> m.values.filter { it.at >= since }.sortedByDescending { it.at } }
     override fun observeCount() = t.rows.map { it.size }
+    override suspend fun countNewLearnedSince(kinds: List<String>, since: Long): Int =
+        t.all().filter { it.kind in kinds }.groupBy { it.cardId }.count { (_, list) -> (list.minOfOrNull { it.at } ?: 0L) >= since }
 }
 
 class FakeRepertoireDao : RepertoireDao {
     private val t = Table<RepertoireEntity>({ it.id }, { c, id -> c.copy(id = id) })
     private val mv = Table<RepertoireMoveEntity>({ it.id }, { c, id -> c.copy(id = id) })
     fun all() = t.all()
+    override suspend fun listAll() = t.all()
     fun moves() = mv.all()
     override suspend fun insert(line: RepertoireEntity): Long =
         if (t.all().any { it.source == line.source && it.sourceRef == line.sourceRef }) -1L else t.insert(line)
     override suspend fun insertAll(lines: List<RepertoireEntity>) = lines.map { insert(it) }
+    override suspend fun upsertAll(lines: List<RepertoireEntity>) { lines.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun update(line: RepertoireEntity) = t.update(line)
     override suspend fun get(id: Long) = t.get(id)
     override suspend fun bySourceRef(source: String, ref: String) = t.all().firstOrNull { it.source == source && it.sourceRef == ref }
@@ -110,8 +128,11 @@ class FakeRepertoireDao : RepertoireDao {
 class FakeUserGameDao : UserGameDao {
     private val t = Table<UserGameEntity>({ it.id }, { c, id -> c.copy(id = id) })
     fun all() = t.all()
+    override suspend fun listAll() = t.all()
     override suspend fun insert(game: UserGameEntity) = t.insert(game)
     override suspend fun insertAll(games: List<UserGameEntity>) = games.map { t.insert(it) }
+    override suspend fun upsertAll(games: List<UserGameEntity>) { games.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun update(game: UserGameEntity) = t.update(game)
     override suspend fun get(id: Long) = t.get(id)
     override fun observe(id: Long) = t.rows.map { it[id] }
@@ -126,8 +147,11 @@ class FakeUserGameDao : UserGameDao {
 class FakeMistakeDao : MistakeDao {
     private val t = Table<MistakeEntity>({ it.id }, { c, id -> c.copy(id = id) })
     fun all() = t.all()
+    override suspend fun listAll() = t.all()
     override suspend fun insert(m: MistakeEntity): Long =
         if (t.all().any { it.positionKey == m.positionKey && it.played == m.played }) -1L else t.insert(m)
+    override suspend fun upsertAll(items: List<MistakeEntity>) { items.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun update(m: MistakeEntity) = t.update(m)
     override suspend fun find(key: Long, played: String) = t.all().firstOrNull { it.positionKey == key && it.played == played }
     override fun observeOpen() = t.rows.map { m -> m.values.filter { !it.resolved }.sortedByDescending { it.lastAt } }
@@ -139,8 +163,11 @@ class FakeMistakeDao : MistakeDao {
 
 class FakeDailyStatDao : DailyStatDao {
     val rows = MutableStateFlow<Map<Long, DailyStatEntity>>(emptyMap())
+    override suspend fun listAll() = rows.value.values.sortedBy { it.day }
     override suspend fun get(day: Long) = rows.value[day]
     override suspend fun upsert(s: DailyStatEntity) { rows.value = rows.value + (s.day to s) }
+    override suspend fun upsertAll(items: List<DailyStatEntity>) { items.forEach { upsert(it) } }
+    override suspend fun deleteAll() { rows.value = emptyMap() }
     override fun observeFrom(fromDay: Long) = rows.map { m -> m.values.filter { it.day >= fromDay }.sortedBy { it.day } }
     override fun observeDay(day: Long) = rows.map { it[day] }
     override suspend fun activeDays(limit: Int) =
@@ -149,7 +176,10 @@ class FakeDailyStatDao : DailyStatDao {
 
 class FakeExamDao : ExamDao {
     private val t = Table<ExamEntity>({ it.id }, { c, id -> c.copy(id = id) })
+    override suspend fun listAll() = t.all()
     override suspend fun insert(e: ExamEntity) = t.insert(e)
+    override suspend fun upsertAll(items: List<ExamEntity>) { items.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override suspend fun update(e: ExamEntity) = t.update(e)
     override suspend fun get(id: Long) = t.get(id)
     override fun observeAll() = t.rows.map { m -> m.values.sortedByDescending { it.startedAt } }
@@ -159,7 +189,10 @@ class FakeExamDao : ExamDao {
 
 class FakeWeaponDao : WeaponDao {
     private val t = Table<WeaponEntity>({ it.id }, { c, id -> c.copy(id = id) })
+    override suspend fun listAll() = t.all()
     override suspend fun upsert(w: WeaponEntity) = t.insert(w)
+    override suspend fun upsertAll(items: List<WeaponEntity>) { items.forEach { t.insert(it) } }
+    override suspend fun deleteAll() = t.clear()
     override fun observeAll() = t.rows.map { m -> m.values.sortedByDescending { it.createdAt } }
     override suspend fun at(key: Long) = t.all().filter { it.positionKey == key }
     override suspend fun delete(id: Long) = t.delete { it.id == id }

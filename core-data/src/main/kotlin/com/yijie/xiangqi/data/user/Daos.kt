@@ -33,6 +33,24 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE suspended = 0 AND kind IN (:kinds) AND (reps = 0 OR due <= :now) ORDER BY due LIMIT :limit")
     suspend fun dueOfKinds(kinds: List<String>, now: Long, limit: Int): List<CardEntity>
 
+    @Query("SELECT * FROM cards WHERE suspended = 0 AND kind IN (:kinds) AND reps > 0 AND due <= :now ORDER BY due LIMIT :limit")
+    suspend fun dueReviewedOfKinds(kinds: List<String>, now: Long, limit: Int): List<CardEntity>
+
+    @Query("SELECT * FROM cards WHERE suspended = 0 AND kind IN (:kinds) AND reps = 0 ORDER BY encounter_freq DESC, id LIMIT :limit")
+    suspend fun newCardsOfKinds(kinds: List<String>, limit: Int): List<CardEntity>
+
+    @Query("SELECT COUNT(*) FROM cards WHERE suspended = 0 AND kind IN (:kinds) AND reps = 0")
+    suspend fun countNewOfKinds(kinds: List<String>): Int
+
+    @Query("SELECT * FROM cards ORDER BY id")
+    suspend fun listAll(): List<CardEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(cards: List<CardEntity>)
+
+    @Query("DELETE FROM cards")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM cards WHERE suspended = 0 AND reps > 0 AND due <= :now")
     fun observeDueCount(now: Long): Flow<Int>
 
@@ -77,6 +95,19 @@ interface ReviewLogDao {
 
     @Query("SELECT COUNT(*) FROM review_logs")
     fun observeCount(): Flow<Int>
+
+    /** 统计自 [since] 起首次学习的卡片张数（按卡片最早作答时间去重，不受同日反复重练影响）。 */
+    @Query("SELECT COUNT(*) FROM (SELECT card_id FROM review_logs WHERE kind IN (:kinds) GROUP BY card_id HAVING MIN(at) >= :since)")
+    suspend fun countNewLearnedSince(kinds: List<String>, since: Long): Int
+
+    @Query("SELECT * FROM review_logs ORDER BY id")
+    suspend fun listAll(): List<ReviewLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(logs: List<ReviewLogEntity>)
+
+    @Query("DELETE FROM review_logs")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -122,6 +153,15 @@ interface RepertoireDao {
 
     @Query("DELETE FROM repertoire_moves WHERE book = :book")
     suspend fun deleteBook(book: String)
+
+    @Query("SELECT * FROM repertoire ORDER BY id")
+    suspend fun listAll(): List<RepertoireEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(lines: List<RepertoireEntity>)
+
+    @Query("DELETE FROM repertoire")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -155,6 +195,15 @@ interface UserGameDao {
 
     @Query("DELETE FROM user_games WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM user_games ORDER BY id")
+    suspend fun listAll(): List<UserGameEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(games: List<UserGameEntity>)
+
+    @Query("DELETE FROM user_games")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -182,6 +231,15 @@ interface MistakeDao {
 
     @Query("UPDATE mistakes SET card_id = :cardId WHERE id = :id")
     suspend fun linkCard(id: Long, cardId: Long)
+
+    @Query("SELECT * FROM mistakes ORDER BY id")
+    suspend fun listAll(): List<MistakeEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<MistakeEntity>)
+
+    @Query("DELETE FROM mistakes")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -200,6 +258,15 @@ interface DailyStatDao {
 
     @Query("SELECT day FROM daily_stats WHERE reviews > 0 OR games > 0 ORDER BY day DESC LIMIT :limit")
     suspend fun activeDays(limit: Int): List<Long>
+
+    @Query("SELECT * FROM daily_stats ORDER BY day")
+    suspend fun listAll(): List<DailyStatEntity>
+
+    @Upsert
+    suspend fun upsertAll(items: List<DailyStatEntity>)
+
+    @Query("DELETE FROM daily_stats")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -221,6 +288,15 @@ interface ExamDao {
 
     @Query("SELECT * FROM exams WHERE passed = 1 ORDER BY finished_at DESC")
     suspend fun passed(): List<ExamEntity>
+
+    @Query("SELECT * FROM exams ORDER BY id")
+    suspend fun listAll(): List<ExamEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<ExamEntity>)
+
+    @Query("DELETE FROM exams")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -236,4 +312,13 @@ interface WeaponDao {
 
     @Query("DELETE FROM weapons WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM weapons ORDER BY id")
+    suspend fun listAll(): List<WeaponEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<WeaponEntity>)
+
+    @Query("DELETE FROM weapons")
+    suspend fun deleteAll()
 }

@@ -57,19 +57,23 @@ sealed interface NavRequest {
         val startPly: Int = 0,
     ) : NavRequest { override val tab get() = AppTab.STUDY }
 
+    /** 切换到进阶实战下的指定分段（0=实战陪练，1=战术专题，2=残局精练，3=对局记录），不重置进行中的对局。 */
+    data class SparSection(val section: Int) : NavRequest { override val tab get() = AppTab.SPAR }
+
     /** 打开飞刀实验室的指定飞刀。 */
     data class Trap(val trapId: Long) : NavRequest { override val tab get() = AppTab.TRAPS }
 
-    /** 在开局树中定位局面（startFen + moves，[cursor] 为空时停在末尾），或打开某条 line。 */
+    /** 在开局树中定位局面（startFen + moves，[cursor] 为空时停在末尾），打开某条 line，或直达某条课程变化速背。 */
     data class Opening(
         val startFen: String = Position.START_FEN,
         val moves: List<String> = emptyList(),
         val lineId: Long? = null,
         val cursor: Int? = null,
+        val courseVarId: String? = null,
     ) : NavRequest { override val tab get() = AppTab.OPENINGS }
 
-    /** 打开段位成长下的某个子页（如错题本、设置）。 */
-    data class Mastery(val section: MasterySection) : NavRequest { override val tab get() = AppTab.MASTERY }
+    /** 打开段位成长下的某个子页（如错题本、设置；[settingsTab] 可选直达某设置页如 "TRAINING"）。 */
+    data class Mastery(val section: MasterySection, val settingsTab: String? = null) : NavRequest { override val tab get() = AppTab.MASTERY }
 }
 
 enum class MasterySection { OVERVIEW, MISTAKES, EXAMS, SETTINGS }

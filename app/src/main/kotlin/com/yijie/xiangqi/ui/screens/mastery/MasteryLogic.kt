@@ -193,6 +193,7 @@ object MasteryLogic {
     val MOVETIME_STEPS = listOf(500L, 1_000L, 2_000L, 3_000L, 5_000L, 8_000L, 10_000L, 15_000L, 20_000L, 30_000L)
 
     val GOAL_STEPS = listOf(5, 10, 15, 20, 30, 40, 50, 60, 80, 100, 150, 200)
+    val NEW_CARD_STEPS = listOf(5, 10, 15, 20, 30)
     const val DEPTH_MIN = 8
     const val DEPTH_MAX = 40
     const val REFLEX_MIN = 3

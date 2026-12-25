@@ -2,6 +2,7 @@ package com.yijie.xiangqi.ui.screens.mastery
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +54,7 @@ private fun MasterySection.label() = when (this) {
 
 /**
  * 段位成长：业5→业9 认证段位、五维雷达、进阶路线、热力日历（总览）；实战漏招错题本；段位认证考核；全部设置。
- * 分区切换条放在底部，单手可达。接受 [NavRequest.Mastery] 跳转到指定分区。
+ * 顶部分段条置于抬头正下方，与「进阶实战」风格统一，消灭底部双栏叠放。接受 [NavRequest.Mastery] 跳转到指定分区。
  */
 @Composable
 fun MasteryScreen(modifier: Modifier = Modifier) {
@@ -67,6 +69,9 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
         if (req is NavRequest.Mastery) {
             drill = null
             section = req.section
+            req.settingsTab?.let { name ->
+                SettingsPage.entries.firstOrNull { it.name == name }?.let { settingsPage = it }
+            }
         }
     }
 
@@ -82,7 +87,8 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
         ScreenHeader("段位成长", subtitle(section, s, settings)) {
             if (s != null) RankSeal(MasteryLogic.sealLabel(s.currentRank), lit = true, size = 38.dp, fontSize = 13.sp)
         }
-        Box(Modifier.weight(1f)) {
+        SectionBar(section) { section = it }
+        Box(Modifier.weight(1f).padding(top = 4.dp)) {
             AnimatedContent(section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "mastery-section") { sec ->
                 when (sec) {
                     MasterySection.OVERVIEW -> MasteryOverview(
@@ -98,7 +104,6 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        SectionBar(section) { section = it }
     }
 }
 
@@ -112,37 +117,39 @@ private fun subtitle(section: MasterySection, s: MasterySnapshot?, settings: Set
     MasterySection.SETTINGS -> "引擎 · 云库 · 教练 · 外观 · 训练 · 资产"
 }
 
-/** 底部分区切换条（单手可达）。 */
+/** 顶部分区切换条（与 Tab 4「进阶实战」SegmentedTabs 风格统一）。 */
 @Composable
 private fun SectionBar(selected: MasterySection, onSelect: (MasterySection) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(scheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 14.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.surfaceContainer)
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         MasterySection.entries.forEach { sec ->
             val on = sec == selected
+            val bg by animateColorAsState(if (on) scheme.primaryContainer else Color.Transparent, label = "mastery-seg-bg")
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) scheme.primary else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(sec) }
-                    .padding(vertical = 10.dp),
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(bg)
+                    .clickable(role = Role.Tab) { onSelect(sec) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     sec.label(),
-                    color = if (on) scheme.onPrimary else scheme.onSurface,
+                    color = if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     fontFamily = BrandKaiFamily,
                     fontSize = 15.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
                 )
             }
         }

@@ -2,18 +2,21 @@ package com.yijie.xiangqi.ui.screens.spar
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.GameResult
 import com.yijie.xiangqi.core.GameState
 import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.WinReason
 import com.yijie.xiangqi.core.DrawReason
 import com.yijie.xiangqi.data.DataGraph
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.data.settings.ClockPreset
 import com.yijie.xiangqi.data.user.ExamEntity
 import com.yijie.xiangqi.data.user.MistakeCardsResult
 import com.yijie.xiangqi.data.user.MistakeEntity
@@ -50,14 +53,30 @@ data class SparSetup(
     val userSide: Side? = Side.RED,
     val rank: Rank = Rank.L5,
     val style: Style = Style.SOLID,
+    /** 大漏防漏自查开关（考核局强制关闭）。 */
+    val blunderGuard: Boolean = true,
+    /** 实战棋钟预设。 */
+    val clock: ClockPreset = ClockPreset.UNLIMITED,
 ) {
     val isExam: Boolean get() = examId != null
+    val effectiveBlunderGuard: Boolean get() = blunderGuard && !isExam
     val fromPosition: Boolean get() = startFen != Position.START_FEN || prefix.isNotEmpty()
 
     fun startRecord(): GameRecord = GameRecord.of(Fen.parse(startFen, strict = false), prefix)
 
     fun resolvedUserSide(): Side = userSide ?: startRecord().positionAt(prefix.size).sideToMove
 }
+
+/** 疑似大漏的防漏拦截提示（不剧透己方正着，仅允许按需查看对手反击威胁箭头）。 */
+data class BlunderAlert(
+    val beforePos: Position,
+    val played: Move,
+    val playedChinese: String,
+    val cpLoss: Int,
+    val threatMove: Move?,
+    val threatChinese: String?,
+    val showThreat: Boolean = false,
+)
 
 /** 当前局面的实时引擎评估（唯一胜率来源，口径同赛后复盘）。 */
 data class LiveEval(val fen: String, val redWdl: Wdl?, val sideToMove: Side, val result: SearchResult) {
@@ -102,6 +121,19 @@ class SparringModel {
         private set
     var undos by mutableIntStateOf(0)
         private set
+    /** 防漏自查拦截提示（非空时暂停陪练应着与棋钟）。 */
+    var blunderAlert by mutableStateOf<BlunderAlert?>(null)
+        private set
+    var checkingBlunder by mutableStateOf(false)
+        private set
+    var guardSaves by mutableIntStateOf(0)
+        private set
+    /** 红黑双方剩余时间（ms）；ClockPreset.UNLIMITED 时为 0。 */
+    var redClockMs by mutableLongStateOf(0L)
+        private set
+    var blackClockMs by mutableLongStateOf(0L)
+        private set
+    private var preBlunderClock: Pair<Long, Long>? = null
     private var startedAt = 0L
 
     /** 本局陪练牵引用的局面键（每局加载一次）。 */
@@ -136,7 +168,12 @@ class SparringModel {
 
     val prefixSize: Int get() = setup.prefix.size
     val position: Position get() = record.positionAt(record.size)
-    val userToMove: Boolean get() = phase == Phase.PLAYING && result == GameResult.Ongoing && position.sideToMove == userSide
+    val userToMove: Boolean
+        get() = phase == Phase.PLAYING && result == GameResult.Ongoing &&
+            position.sideToMove == userSide && blunderAlert == null && !checkingBlunder
+    val clockEnabled: Boolean get() = setup.clock != ClockPreset.UNLIMITED
+    val clockActive: Boolean
+        get() = clockEnabled && phase == Phase.PLAYING && !result.isOver && blunderAlert == null && !checkingBlunder
 
     // ------------------------------------------------------------ 对局
 
@@ -155,6 +192,12 @@ class SparringModel {
         hintArrows = emptyList()
         hints = 0
         undos = 0
+        blunderAlert = null
+        checkingBlunder = false
+        guardSaves = 0
+        redClockMs = s.clock.initialMs
+        blackClockMs = s.clock.initialMs
+        preBlunderClock = null
         startedAt = System.currentTimeMillis()
         clearPost()
         phase = if (result.isOver) Phase.FINISHED else Phase.PLAYING
@@ -167,6 +210,9 @@ class SparringModel {
         result = GameResult.Ongoing
         eval = null
         hintArrows = emptyList()
+        blunderAlert = null
+        checkingBlunder = false
+        preBlunderClock = null
         clearPost()
         seq++
     }
@@ -188,17 +234,151 @@ class SparringModel {
     /** 走一步（用户或陪练）。返回是否成功。 */
     fun play(m: Move): Boolean {
         if (phase != Phase.PLAYING || result.isOver || !game.position.isLegal(m)) return false
+        val mover = game.position.sideToMove
         game.play(m)
         record = record.play(record.size, m)
         result = game.result
         hintArrows = emptyList()
         message = null
-        if (result.isOver) phase = Phase.FINISHED
+        if (clockEnabled && !result.isOver) {
+            if (setup.clock.perMoveOnly) {
+                if (mover == Side.RED) redClockMs = setup.clock.initialMs else blackClockMs = setup.clock.initialMs
+            } else if (setup.clock.incrementMs > 0) {
+                if (mover == Side.RED) redClockMs += setup.clock.incrementMs else blackClockMs += setup.clock.incrementMs
+            }
+        }
+        if (result.isOver) {
+            blunderAlert = null
+            phase = Phase.FINISHED
+        }
         return true
     }
 
+    /** 推进实战棋钟 [elapsedMs] 毫秒；若走子方超时则判负并返回 true。 */
+    fun tickClock(elapsedMs: Long): Boolean {
+        if (!clockActive || elapsedMs <= 0L) return false
+        val mover = position.sideToMove
+        if (mover == Side.RED) {
+            redClockMs = (redClockMs - elapsedMs).coerceAtLeast(0L)
+            if (redClockMs == 0L) { declareTimeout(Side.RED); return true }
+        } else {
+            blackClockMs = (blackClockMs - elapsedMs).coerceAtLeast(0L)
+            if (blackClockMs == 0L) { declareTimeout(Side.BLACK); return true }
+        }
+        return false
+    }
+
+    fun clockMsOf(side: Side): Long = if (side == Side.RED) redClockMs else blackClockMs
+
+    fun declareTimeout(timedOutSide: Side) {
+        if (phase != Phase.PLAYING || result.isOver) return
+        blunderAlert = null
+        checkingBlunder = false
+        game.declare(GameResult.Win(timedOutSide.opponent, WinReason.TIMEOUT))
+        result = game.result
+        phase = Phase.FINISHED
+    }
+
+    /**
+     * 用户落子：先即时上盘，若开启「大漏防漏自查」（且非考核局）则快速检验本手亏损；
+     * 亏损 ≥ 250 分时弹出自查拦截条并暂缓陪练应着。
+     */
+    suspend fun submitUserMove(graph: DataGraph, m: Move, onPlayed: (Position, Move) -> Unit): Boolean {
+        if (!userToMove || !game.position.isLegal(m)) return false
+        val before = position.copy()
+        val beforeFen = Fen.format(before)
+        val cachedEval = eval?.takeIf { it.fen == beforeFen }
+        val savedClock = redClockMs to blackClockMs
+        if (!play(m)) return false
+        onPlayed(before, m)
+        if (result.isOver || !setup.effectiveBlunderGuard) return true
+
+        val after = position.copy()
+        val afterFen = Fen.format(after)
+        val seqNow = seq
+        val sizeNow = record.size
+        checkingBlunder = true
+        preBlunderClock = savedClock
+        try {
+            val beforeCp = cachedEval?.result?.best?.score?.let { SparLogic.cpFor(userSide, cachedEval.sideToMove, it) }
+                ?: run {
+                    val r = graph.engine.search(beforeFen, emptyList(), SearchLimit(depth = 10, movetimeMs = 250), 1)
+                    r.best?.score?.let { SparLogic.cpFor(userSide, before.sideToMove, it) }
+                }
+            val afterRes = graph.engine.search(afterFen, emptyList(), SearchLimit(depth = 10, movetimeMs = 350), 1)
+            val afterCp = afterRes.best?.score?.let { SparLogic.cpFor(userSide, after.sideToMove, it) }
+            if (seq != seqNow || record.size != sizeNow || phase != Phase.PLAYING) return true
+            val cpLoss = if (beforeCp != null && afterCp != null) (beforeCp - afterCp).coerceAtLeast(0) else 0
+            if (cpLoss >= BLUNDER_GUARD_CP) {
+                val threat = afterRes.bestMove?.let(Move::parseOrNull)?.takeIf { after.isLegal(it) }
+                triggerBlunderAlert(before, m, cpLoss, threat)
+            } else {
+                preBlunderClock = null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // 引擎暂不可用时静默放行，不阻塞对局
+            preBlunderClock = null
+        } finally {
+            checkingBlunder = false
+        }
+        return true
+    }
+
+    /** 触发防漏自查拦截（也便于单元测试直接验证状态流转）。 */
+    fun triggerBlunderAlert(beforePos: Position, played: Move, cpLoss: Int, threatMove: Move?) {
+        val after = beforePos.copy().also { if (it.isLegal(played)) it.makeMove(played) }
+        val playedCn = runCatching { Notation.toChinese(beforePos, played) }.getOrDefault(played.uci)
+        val threatCn = threatMove?.takeIf { after.isLegal(it) }?.let { runCatching { Notation.toChinese(after, it) }.getOrNull() }
+        blunderAlert = BlunderAlert(
+            beforePos = beforePos,
+            played = played,
+            playedChinese = playedCn,
+            cpLoss = cpLoss,
+            threatMove = threatMove?.takeIf { after.isLegal(it) },
+            threatChinese = threatCn,
+            showThreat = false,
+        )
+    }
+
+    /** 显示对手反击威胁箭头（不剧透己方正着）。 */
+    fun revealBlunderThreat() {
+        val alert = blunderAlert ?: return
+        blunderAlert = alert.copy(showThreat = true)
+        hintArrows = listOfNotNull(alert.threatMove?.let { BoardArrow(it, ArrowKind.THREAT) })
+    }
+
+    /** 撤回大漏重想：不计入普通悔棋次数，记入防漏自查次数，并恢复该步加时前棋钟。 */
+    fun retractBlunder() {
+        if (blunderAlert == null || phase != Phase.PLAYING || record.size <= prefixSize) return
+        val target = record.size - 1
+        val keep = record.moves.take(target)
+        record = record.truncate(target)
+        game = GameState(setup.startFen).also { g -> keep.forEach { g.play(it) } }
+        result = game.result
+        preBlunderClock?.let { (r, b) -> redClockMs = r; blackClockMs = b }
+        preBlunderClock = null
+        blunderAlert = null
+        hintArrows = emptyList()
+        guardSaves++
+        message = "已撤回重想（防漏自查第 $guardSaves 次）"
+    }
+
+    /** 坚持这样走：关闭拦截提示，交给陪练正常应着。 */
+    fun insistBlunder() {
+        if (blunderAlert == null) return
+        blunderAlert = null
+        preBlunderClock = null
+        hintArrows = emptyList()
+    }
+
     fun undo() {
-        if (setup.isExam || phase != Phase.PLAYING || thinking) return
+        if (setup.isExam || phase != Phase.PLAYING || thinking || checkingBlunder) return
+        if (blunderAlert != null) {
+            retractBlunder()
+            return
+        }
         val target = SparLogic.undoTarget({ record.positionAt(it).sideToMove }, record.size, userSide, prefixSize)
         if (target >= record.size) return
         val keep = record.moves.take(target)
@@ -213,6 +393,8 @@ class SparringModel {
 
     fun resign() {
         if (phase != Phase.PLAYING) return
+        blunderAlert = null
+        checkingBlunder = false
         game.declare(GameResult.Win(userSide.opponent, WinReason.RESIGN))
         result = game.result
         phase = Phase.FINISHED
@@ -415,6 +597,23 @@ class SparringModel {
     }
 
     companion object {
+        /** 构成“大漏”触发防漏自查的最低分差（250 cp = 2.5 分）。 */
+        const val BLUNDER_GUARD_CP = 250
+
+        /** 格式化棋钟时间（>10 秒显示 MM:SS，≤10 秒显示 0:08.4）。 */
+        fun formatClock(ms: Long): String {
+            val clamped = ms.coerceAtLeast(0L)
+            if (clamped <= 10_000L) {
+                val sec = clamped / 1000L
+                val tenths = (clamped % 1000L) / 100L
+                return String.format("0:%02d.%d", sec, tenths)
+            }
+            val totalSec = (clamped + 999L) / 1000L
+            val m = totalSec / 60L
+            val s = totalSec % 60L
+            return String.format("%d:%02d", m, s)
+        }
+
         /** 陪练牵引用：用户未解决错题的局面键。 */
         suspend fun weakKeys(graph: DataGraph): Set<Long> =
             runCatching { graph.training.observeOpenMistakes().first().map { it.positionKey }.toSet() }.getOrDefault(emptySet())

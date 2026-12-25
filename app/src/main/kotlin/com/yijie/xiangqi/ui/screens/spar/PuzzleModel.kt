@@ -149,6 +149,48 @@ class PuzzleModel {
         load(p)
     }
 
+    /** 同类型再练 1 题：按当前题的母题标签 / 专题 / 题型与相近等级分抽取同类题巩固。 */
+    suspend fun nextSameTheme(kb: KnowledgeBase, store: SparProgressStore) {
+        val cur = puzzle ?: run { next(kb, store); return }
+        syncStore(store)
+        val curThemes = puzzleThemes
+        val curRawTags = cur.themes.toSet()
+        val sameKindPool = withContext(Dispatchers.IO) {
+            val source = if (pool.isNotEmpty() && (poolKind == PuzzleKindFilter.ALL || poolKind?.kind == cur.kind)) {
+                pool.filter { it.kind == cur.kind }
+            } else {
+                kb.puzzles(kind = cur.kind, limit = 5000).filter { p ->
+                    p.solution.isNotEmpty() && runCatching { Fen.parse(p.fen, strict = false).isLegal(p.solution.first()) }.getOrDefault(false)
+                }
+            }
+            source.onEach { p -> themeCache.getOrPut(p.id) { PuzzleLogic.themesOf(p) } }
+        }
+        val others = sameKindPool.filter { it.id != cur.id }
+        val byRawTag = if (curRawTags.isNotEmpty()) others.filter { p -> p.themes.any { it in curRawTags } } else emptyList()
+        val byTheme = if (curThemes.isNotEmpty()) others.filter { p -> themeCache[p.id]?.any { it in curThemes } == true } else emptyList()
+        val candidates = when {
+            byRawTag.isNotEmpty() -> byRawTag
+            byTheme.isNotEmpty() -> byTheme
+            others.isNotEmpty() -> others
+            else -> pool.filter { it.id != cur.id }
+        }
+        val picked = PuzzleLogic.pick(candidates, cur.rating, store.solvedPuzzles, recent.toList())
+        if (picked == null) {
+            next(kb, store)
+            return
+        }
+        val tagName = picked.themes.firstOrNull { it in curRawTags }
+            ?: (themeCache[picked.id].orEmpty().firstOrNull { it in curThemes }?.label)
+            ?: when (cur.kind) {
+                PuzzleKinds.MATE -> "杀法"
+                PuzzleKinds.TACTIC -> "战术"
+                PuzzleKinds.PUNISH -> "抓失误"
+                else -> "同类"
+            }
+        load(picked)
+        message = "同类型巩固（$tagName · 评分 ${picked.rating}）"
+    }
+
     private fun load(p: Puzzle) {
         puzzle = p
         puzzleThemes = themeCache[p.id] ?: PuzzleLogic.themesOf(p)

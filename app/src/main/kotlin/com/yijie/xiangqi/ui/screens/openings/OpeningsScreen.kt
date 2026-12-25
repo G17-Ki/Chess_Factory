@@ -46,15 +46,17 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.ui.components.StatusPill
-import com.yijie.xiangqi.ui.components.ToolBar
-import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** 学谱与速背二级页的两种模式：课程深谱（默认）｜ 通用骨架。 */
+enum class LearnMode { COURSE, SKELETON }
 
 /** 开局 Tab 内的子页面（简单返回栈）。 */
 sealed interface OpeningsPage {
@@ -69,10 +71,13 @@ sealed interface OpeningsPage {
         val orientation: Side = Side.RED,
     ) : OpeningsPage
 
-    data class Sprint(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
-
-    /** 课程深谱：黄丹青《布局一点通》47 讲 655 条视频逐帧核验变化，可按体系筛选、导读默写、收录或直达视频。 */
-    data class CourseLines(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
+    /** 合并后的学谱与速背：顶部在《布局一点通》与《通用骨架》间切换。 */
+    data class Learn(
+        val systemId: String? = null,
+        val side: Side = Side.RED,
+        val mode: LearnMode = LearnMode.COURSE,
+        val initialCourseVarId: String? = null,
+    ) : OpeningsPage
 
     data class Drill(val scope: DrillScope) : OpeningsPage
 
@@ -94,6 +99,17 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
 
     ConsumeNavRequests(AppTab.OPENINGS) { req ->
         if (req !is NavRequest.Opening) return@ConsumeNavRequests
+        if (!req.courseVarId.isNullOrBlank()) {
+            stack.clear()
+            stack.add(OpeningsPage.Home)
+            stack.add(
+                OpeningsPage.Learn(
+                    mode = LearnMode.COURSE,
+                    initialCourseVarId = req.courseVarId,
+                ),
+            )
+            return@ConsumeNavRequests
+        }
         model.launch {
             var fen = req.startFen
             var moves = req.moves.mapNotNull { Move.parseOrNull(it) }
@@ -142,11 +158,7 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
             when (p) {
                 OpeningsPage.Home -> OpeningsHome(model, onOpen = ::push)
                 is OpeningsPage.Tree -> OpeningTreePane(model, p, onBack = ::pop)
-                is OpeningsPage.Sprint -> SkeletonSprintPane(
-                    model, p, onBack = ::pop, onOpenTree = ::push,
-                    onOpenCourse = { sysId, s -> push(OpeningsPage.CourseLines(sysId, s)) },
-                )
-                is OpeningsPage.CourseLines -> CourseOpeningsPane(model, p, onBack = ::pop, onOpenTree = ::push)
+                is OpeningsPage.Learn -> LearnPane(model, p, onBack = ::pop, onOpenTree = ::push)
                 is OpeningsPage.Drill -> DrillPane(model, p, onBack = ::pop, onOpenTree = ::push)
                 OpeningsPage.Repertoire -> RepertoirePane(
                     model,
@@ -156,7 +168,7 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
                 )
             }
         }
-        MessageBar(model.message, model::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = 76.dp))
+        MessageBar(model.message, model::dismissMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
     }
 }
 
@@ -165,51 +177,85 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val nav = LocalAppNavigator.current
     val due = model.openingDue()
-    val fresh = model.openingNew()
-    val goal = model.settings.dailyGoal.coerceAtLeast(1)
+    val todayNewAvail = model.todayNewOpeningAvailable()
+    val learnedNew = model.learnedNewOpeningToday
+    val dailyLimit = model.settings.dailyNewCardLimit
     val done = model.today?.reviews ?: 0
-    val correct = model.today?.correct ?: 0
+    val goal = model.settings.dailyGoal.coerceAtLeast(1)
+    val puzzlesToday = model.today?.puzzles ?: 0
+    val gamesToday = model.today?.games ?: 0
+    val nextLesson = model.nextUnwatchedLesson()
+    val playableCount = model.playableLessons().size
+    val watchedCount = model.watchedLessonsCount()
+    val activeRepertoire = model.repertoire.count { !it.pruned }
     val rankSide = Side.RED
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader(
             title = "开局背谱",
-            subtitle = "七大体系 · 骨架速背 · FSRS 盲背 · 变例星图",
+            subtitle = "七大体系 · 课程速背 · FSRS 盲背",
             onBack = null,
         ) {
-            StatusPill(if (model.streak > 0) "连续 ${model.streak} 天" else "今日开练", color = OpeningColors.Vermilion)
+            StatusPill(
+                if (model.streak > 0) "连续 ${model.streak} 天" else "今日开练",
+                color = OpeningColors.Vermilion,
+            )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
-                TodayCard(
+                TodayPlanCard(
                     due = due,
-                    fresh = fresh,
-                    allDue = model.allDue,
-                    done = done,
-                    correct = correct,
-                    goal = goal,
-                    onDrill = { onOpen(OpeningsPage.Drill(DrillScope.Due)) },
+                    todayNewAvail = todayNewAvail,
+                    learnedNew = learnedNew,
+                    dailyLimit = dailyLimit,
+                    reviewsDone = done,
+                    reviewGoal = goal,
+                    hasAnyCards = model.openingTotal() > 0,
+                    nextLesson = nextLesson,
+                    watchedCount = watchedCount,
+                    totalLessons = playableCount,
+                    lastLessonWatched = model.settings.lastLessonId != null && model.settings.lastLessonId in model.settings.watchedLessons,
+                    puzzlesToday = puzzlesToday,
+                    gamesToday = gamesToday,
+                    onReview = {
+                        if (model.openingTotal() == 0) onOpen(OpeningsPage.Learn(mode = LearnMode.COURSE))
+                        else onOpen(OpeningsPage.Drill(DrillScope.Due))
+                    },
+                    onLesson = {
+                        if (nextLesson != null) {
+                            nav.open(NavRequest.Study(lessonId = nextLesson.id))
+                        } else {
+                            onOpen(OpeningsPage.Learn(mode = LearnMode.COURSE))
+                        }
+                    },
+                    onPuzzles = { nav.open(NavRequest.SparSection(1)) },
+                    onSpar = { nav.open(NavRequest.SparSection(0)) },
                 )
             }
             item {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EntryCard(
+                        MainEntryCard(
                             icon = OpeningIcons.Skeleton,
-                            title = "骨架速背",
-                            text = "3~5 分钟导读主干，默写后按频次解锁枝叶",
+                            title = "学谱与速背",
+                            subtitle = if (model.courseVars.isNotEmpty()) "${playableCount}讲${model.courseVars.size}变 · 导读默写" else "骨架导读 · 逐步默写",
                             color = OpeningColors.Vermilion,
                             modifier = Modifier.weight(1f),
-                            onClick = { onOpen(OpeningsPage.Sprint(model.systems.firstOrNull()?.system?.id, rankSide)) },
+                            onClick = { onOpen(OpeningsPage.Learn(side = rankSide, mode = LearnMode.COURSE)) },
                         )
-                        EntryCard(
+                        MainEntryCard(
                             icon = YiJieIcons.Blind,
                             title = "FSRS 盲背",
-                            text = when {
-                                due + fresh > 0 -> "到期 $due · 新卡 $fresh，错步即讲即练"
-                                model.openingTotal() > 0 -> "今日已清 · 共 ${model.openingTotal()} 张卡，明日再来"
-                                else -> "暂无卡片，先在武器库启用套餐"
+                            subtitle = when {
+                                due > 0 -> "到期 $due · 新卡 $learnedNew/$dailyLimit"
+                                todayNewAvail > 0 -> "新卡 $learnedNew/$dailyLimit · 可学 $todayNewAvail"
+                                model.openingTotal() > 0 -> "今日已清 · 新卡 $learnedNew/$dailyLimit"
+                                else -> "先收谱线开启记忆"
                             },
                             color = OpeningColors.Indigo,
                             modifier = Modifier.weight(1f),
@@ -217,37 +263,32 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EntryCard(
+                        CompactUtilityCard(
                             icon = OpeningIcons.Tree,
                             title = "变例星图",
-                            text = "定式名 · 实战占比 · 评分 · 掌握热力，云库延伸",
+                            detail = "胜率与延伸",
                             color = OpeningColors.Pine,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Tree()) },
                         )
-                        EntryCard(
+                        CompactUtilityCard(
                             icon = OpeningIcons.Collect,
                             title = "我的武器库",
-                            text = "${model.repertoire.count { !it.pruned }} 条谱线 · ${model.weapons.size} 把秘密武器",
+                            detail = "${activeRepertoire}谱 · ${model.weapons.size}武器",
                             color = OpeningColors.Ochre,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Repertoire) },
                         )
                     }
-                    if (model.courseVars.isNotEmpty()) {
-                        CourseOpeningsBanner(
-                            lessonsCount = model.courseLessons.count { it.variationCount > 0 },
-                            variationCount = model.courseVars.size,
-                            maxPly = model.maxCoursePly(),
-                            onClick = { onOpen(OpeningsPage.CourseLines(side = rankSide)) },
-                        )
-                    }
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("开局体系", fontFamily = BrandKaiFamily, fontSize = 19.sp, color = scheme.onBackground, modifier = Modifier.weight(1f))
-                    Text("点按速背 · 右侧看星图", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text("点行学谱 · 右侧星图", fontSize = 12.sp, color = scheme.onSurfaceVariant)
                 }
             }
             when {
@@ -259,18 +300,20 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                     SystemRow(
                         summary = s,
                         mastered = s.skeletons.count { l -> skeletonMastered(model, l.id) },
-                        onSprint = { onOpen(OpeningsPage.Sprint(s.system.id, rankSide)) },
+                        onLearn = {
+                            onOpen(
+                                OpeningsPage.Learn(
+                                    systemId = s.system.id,
+                                    side = rankSide,
+                                    mode = if (s.courseVars.isNotEmpty()) LearnMode.COURSE else LearnMode.SKELETON,
+                                ),
+                            )
+                        },
                         onTree = { onOpen(OpeningsPage.Tree(s.startFen, s.trunk, preferMirror = true)) },
                     )
                 }
             }
-            item { Spacer(Modifier.height(12.dp)) }
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(YiJieIcons.Blind, if (due > 0) "盲背 $due" else "盲背", onClick = { onOpen(OpeningsPage.Drill(DrillScope.Due)) })
-            ToolButton(OpeningIcons.Skeleton, "速背", onClick = { onOpen(OpeningsPage.Sprint(model.systems.firstOrNull()?.system?.id, rankSide)) })
-            ToolButton(OpeningIcons.Tree, "星图", onClick = { onOpen(OpeningsPage.Tree()) })
-            ToolButton(OpeningIcons.Collect, "武器库", onClick = { onOpen(OpeningsPage.Repertoire) })
+            item { Spacer(Modifier.height(14.dp)) }
         }
     }
 }
@@ -283,71 +326,210 @@ private fun skeletonMastered(model: OpeningsModel, lineId: Long): Boolean =
         .values
         .any { OpeningLogic.progressOf(it).isMastered }
 
+private data class PlanStep(
+    val title: String,
+    val detail: String,
+    val done: Boolean,
+    val ctaLabel: String,
+    val onClick: () -> Unit,
+)
+
 @Composable
-private fun TodayCard(
+private fun TodayPlanCard(
     due: Int,
-    fresh: Int,
-    allDue: Int,
-    done: Int,
-    correct: Int,
-    goal: Int,
-    onDrill: () -> Unit,
+    todayNewAvail: Int,
+    learnedNew: Int,
+    dailyLimit: Int,
+    reviewsDone: Int,
+    reviewGoal: Int,
+    hasAnyCards: Boolean,
+    nextLesson: com.yijie.xiangqi.data.knowledge.CourseLesson?,
+    watchedCount: Int,
+    totalLessons: Int,
+    lastLessonWatched: Boolean,
+    puzzlesToday: Int,
+    gamesToday: Int,
+    onReview: () -> Unit,
+    onLesson: () -> Unit,
+    onPuzzles: () -> Unit,
+    onSpar: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
+    val pendingReview = due + todayNewAvail
+    val reviewDone = (hasAnyCards && pendingReview == 0) || reviewsDone >= reviewGoal
+    val lessonDone = totalLessons > 0 && (watchedCount >= totalLessons || lastLessonWatched)
+    val puzzlesDone = puzzlesToday >= 3
+    val gameDone = gamesToday >= 1
+
+    val steps = listOf(
+        PlanStep(
+            title = "清复习",
+            detail = when {
+                !hasAnyCards -> "去收首条谱"
+                reviewDone -> "已练 $reviewsDone 张"
+                due > 0 -> "待清 $due · 新 $todayNewAvail"
+                else -> "新卡 $learnedNew/$dailyLimit"
+            },
+            done = reviewDone,
+            ctaLabel = when {
+                !hasAnyCards -> "开始第 1 步：去学第一条布局谱"
+                due > 0 -> "开始第 1 步：清空 $due 张复习卡"
+                else -> "开始第 1 步：盲背 $todayNewAvail 张新卡"
+            },
+            onClick = onReview,
+        ),
+        PlanStep(
+            title = "学新课",
+            detail = when {
+                nextLesson == null -> "布局一点通"
+                watchedCount >= totalLessons && totalLessons > 0 -> "47 讲已全学"
+                else -> "第${nextLesson.number}讲 · $watchedCount/$totalLessons"
+            },
+            done = lessonDone,
+            ctaLabel = nextLesson?.let { "开始第 2 步：看第${it.number}讲视频" } ?: "开始第 2 步：学《布局一点通》",
+            onClick = onLesson,
+        ),
+        PlanStep(
+            title = "练算力",
+            detail = "战术 $puzzlesToday/3 题",
+            done = puzzlesDone,
+            ctaLabel = "开始第 3 步：练 ${(3 - puzzlesToday).coerceAtLeast(1)} 道战术题",
+            onClick = onPuzzles,
+        ),
+        PlanStep(
+            title = "打一局",
+            detail = if (gameDone) "已打 $gamesToday 局" else "实战 0/1 局",
+            done = gameDone,
+            ctaLabel = "开始第 4 步：打 1 局陪练",
+            onClick = onSpar,
+        ),
+    )
+
+    val completedCount = steps.count { it.done }
+    val nextStep = steps.firstOrNull { !it.done }
+    val primaryLabel = nextStep?.ctaLabel ?: "今日 4 步已完成 · 继续盲背巩固"
+    val primaryAction = nextStep?.onClick ?: onReview
+
     Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(shape)
-            .background(scheme.surfaceContainer.copy(alpha = 0.92f))
+            .background(scheme.surfaceContainer.copy(alpha = 0.94f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), shape)
-            .clickable(role = Role.Button, onClick = onDrill)
-            .padding(16.dp),
+            .padding(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text("今日待复习", fontSize = 13.sp, color = scheme.onSurfaceVariant)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("$due", fontFamily = BrandKaiFamily, fontSize = 40.sp, color = OpeningColors.Vermilion, fontWeight = FontWeight.Bold)
-                    Text(" 张开局卡", fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.padding(bottom = 8.dp))
-                }
-                Text(
-                    "新卡 $fresh · 全部到期 $allDue",
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "今日 20 分钟练棋",
+                fontFamily = BrandKaiFamily,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            StatusPill(
+                "$completedCount / 4",
+                color = if (completedCount == 4) OpeningColors.Pine else OpeningColors.Vermilion,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        ThinProgress(
+            completedCount / 4f,
+            Modifier.fillMaxWidth(),
+            color = if (completedCount == 4) OpeningColors.Pine else OpeningColors.Ochre,
+            height = 5.dp,
+        )
+        Spacer(Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlanStepTile(1, steps[0], Modifier.weight(1f))
+                PlanStepTile(2, steps[1], Modifier.weight(1f))
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("每日目标", fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                Text("$done / $goal", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                Text(
-                    if (done > 0) "正确率 ${correct * 100 / done}%" else "今天还没练",
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlanStepTile(3, steps[2], Modifier.weight(1f))
+                PlanStepTile(4, steps[3], Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(10.dp))
-        ThinProgress(done.toFloat() / goal, Modifier.fillMaxWidth(), color = if (done >= goal) OpeningColors.Pine else OpeningColors.Ochre, height = 6.dp)
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val ctaColor = if (completedCount == 4) OpeningColors.Pine else OpeningColors.Vermilion
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(ctaColor)
+                .clickable(role = Role.Button, onClick = primaryAction)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(YiJieIcons.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
-                if (done >= goal) "今日目标已达成，可继续巩固。" else "点此开始盲背：走错即显示对手反击与正着讲解。",
-                fontSize = 12.sp,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                primaryLabel,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
             )
-            SmallAction("开始", onClick = onDrill, icon = YiJieIcons.Play, color = OpeningColors.Vermilion, filled = true)
         }
     }
 }
 
 @Composable
-private fun EntryCard(
+private fun PlanStepTile(index: Int, step: PlanStep, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    val accent = if (step.done) OpeningColors.Pine else scheme.outlineVariant
+    Row(
+        modifier
+            .clip(shape)
+            .background(if (step.done) OpeningColors.Pine.copy(alpha = 0.09f) else scheme.surface.copy(alpha = 0.72f))
+            .border(1.dp, accent.copy(alpha = if (step.done) 0.4f else 0.45f), shape)
+            .clickable(role = Role.Button, onClick = step.onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(if (step.done) OpeningColors.Pine else OpeningColors.Vermilion.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (step.done) "✓" else "$index",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (step.done) Color.White else OpeningColors.Vermilion,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                step.title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                step.detail,
+                fontSize = 11.sp,
+                color = if (step.done) OpeningColors.Pine else scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MainEntryCard(
     icon: ImageVector,
     title: String,
-    text: String,
+    subtitle: String,
     color: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -357,10 +539,10 @@ private fun EntryCard(
     Column(
         modifier
             .clip(shape)
-            .background(color.copy(alpha = 0.08f))
-            .border(1.dp, color.copy(alpha = 0.35f), shape)
+            .background(color.copy(alpha = 0.09f))
+            .border(1.dp, color.copy(alpha = 0.38f), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(30.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -370,16 +552,50 @@ private fun EntryCard(
             Text(title, fontFamily = BrandKaiFamily, fontSize = 17.sp, color = scheme.onSurface, maxLines = 1)
         }
         Spacer(Modifier.height(6.dp))
-        Text(text, fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(32.dp))
+        Text(
+            subtitle,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
 @Composable
-private fun SystemRow(summary: SystemSummary, mastered: Int, onSprint: () -> Unit, onTree: () -> Unit) {
+private fun CompactUtilityCard(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = 0.9f))
+            .border(1.dp, color.copy(alpha = 0.3f), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1)
+            Text(detail, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SystemRow(summary: SystemSummary, mastered: Int, onLearn: () -> Unit, onTree: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
     val total = summary.skeletons.size
-    val unlocked = OpeningLogic.unlockedCount(mastered, total, summary.deeper.size)
     Row(
         Modifier
             .fillMaxWidth()
@@ -387,13 +603,21 @@ private fun SystemRow(summary: SystemSummary, mastered: Int, onSprint: () -> Uni
             .clip(shape)
             .background(scheme.surfaceContainer.copy(alpha = 0.9f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), shape)
-            .clickable(role = Role.Button, onClick = onSprint)
-            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            .clickable(role = Role.Button, onClick = onLearn)
+            .padding(start = 14.dp, top = 11.dp, bottom = 11.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(summary.system.name, fontFamily = BrandKaiFamily, fontSize = 17.sp, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(
+                    summary.system.name,
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 17.sp,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(OpeningLogic.gamesText(summary.system.games), fontSize = 11.sp, color = scheme.onSurfaceVariant)
             }
@@ -405,14 +629,12 @@ private fun SystemRow(summary: SystemSummary, mastered: Int, onSprint: () -> Uni
             Spacer(Modifier.height(4.dp))
             Text(
                 buildString {
-                    append("骨架 $mastered/$total · 枝叶 $unlocked/${summary.deeper.size}")
-                    if (summary.courseVars.isNotEmpty()) append(" · 课程深谱 ${summary.courseVars.size}")
-                    else append(" · 共 ${summary.totalLines} 条")
+                    if (summary.courseVars.isNotEmpty()) append("课程 ${summary.courseVars.size} 变 · ")
+                    append("骨架 $mastered/$total")
                 },
                 fontSize = 11.sp,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         Box(

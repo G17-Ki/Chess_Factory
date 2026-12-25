@@ -74,6 +74,8 @@ internal fun setupFrom(req: NavRequest.Spar, fallback: SparSetup): SparSetup {
         userSide = req.userSide,
         rank = req.rank ?: fallback.rank,
         style = fallback.style,
+        blunderGuard = if (req.examId != null) false else fallback.blunderGuard,
+        clock = fallback.clock,
     )
 }
 
@@ -103,13 +105,24 @@ fun SparScreen(modifier: Modifier = Modifier) {
     }
 
     ConsumeNavRequests(AppTab.SPAR) { req ->
-        if (req is NavRequest.Spar) {
-            vm.section = 0
-            scope.launch {
-                val s = runCatching { graph.settings.current() }.getOrNull()
-                val base = SparSetup(rank = s?.sparringRank ?: vm.sparring.setup.rank, style = s?.sparringStyle ?: vm.sparring.setup.style)
-                vm.sparring.start(setupFrom(req, base))
+        when (req) {
+            is NavRequest.Spar -> {
+                vm.section = 0
+                scope.launch {
+                    val s = runCatching { graph.settings.current() }.getOrNull()
+                    val base = SparSetup(
+                        rank = s?.sparringRank ?: vm.sparring.setup.rank,
+                        style = s?.sparringStyle ?: vm.sparring.setup.style,
+                        blunderGuard = s?.sparringBlunderGuard ?: vm.sparring.setup.blunderGuard,
+                        clock = s?.sparringClock ?: vm.sparring.setup.clock,
+                    )
+                    vm.sparring.start(setupFrom(req, base))
+                }
             }
+            is NavRequest.SparSection -> {
+                vm.section = req.section.coerceIn(0, 2)
+            }
+            else -> Unit
         }
     }
 

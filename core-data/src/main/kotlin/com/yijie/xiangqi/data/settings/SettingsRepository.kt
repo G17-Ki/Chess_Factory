@@ -30,6 +30,14 @@ import kotlinx.coroutines.withContext
 /** 棋盘主题。 */
 enum class BoardTheme(val label: String) { WALNUT("胡桃木"), PAPER("宣纸"), JADE_NIGHT("墨玉夜") }
 
+/** 实战陪练棋钟预设。 */
+enum class ClockPreset(val label: String, val initialMs: Long, val incrementMs: Long, val perMoveOnly: Boolean) {
+    UNLIMITED("不限时", 0L, 0L, false),
+    BLITZ_5_0("5+0 快棋", 5 * 60_000L, 0L, false),
+    RAPID_10_10("10+10 常规", 10 * 60_000L, 10_000L, false),
+    BYOYOMI_30("步时 30 秒", 30_000L, 0L, true),
+}
+
 /** 引擎设置（来自设置页）。depth / movetime 为“分析”默认上限，二者都给时先到先停。 */
 data class EngineSettings(
     val threads: Int = EngineConfig.defaultThreads(),
@@ -66,10 +74,16 @@ data class Settings(
     val traditionalGlyphs: Boolean = true,
     val sparringRank: Rank = Rank.L5,
     val sparringStyle: Style = Style.SOLID,
+    /** 陪练大漏防漏自查默认开关（考核局强制关闭）。 */
+    val sparringBlunderGuard: Boolean = true,
+    /** 陪练实战棋钟默认预设。 */
+    val sparringClock: ClockPreset = ClockPreset.UNLIMITED,
     /** 用户自评 / 当前训练段位（决定遭遇率与套餐）。 */
     val trainingRank: Rank = Rank.L5,
     /** 每日目标复习卡数。 */
     val dailyGoal: Int = 30,
+    /** FSRS 每日新卡限流（防止收全章后次日爆仓）。 */
+    val dailyNewCardLimit: Int = 15,
     val mirrorRandom: Boolean = false,
     /** 飞刀快反限时（秒）。 */
     val reflexTimeLimitSec: Int = 8,
@@ -124,8 +138,11 @@ class SettingsRepository(
             traditionalGlyphs = p[K.GLYPHS] ?: d.traditionalGlyphs,
             sparringRank = enumOr(p[K.SPAR_RANK], d.sparringRank),
             sparringStyle = enumOr(p[K.SPAR_STYLE], d.sparringStyle),
+            sparringBlunderGuard = p[K.SPAR_GUARD] ?: d.sparringBlunderGuard,
+            sparringClock = enumOr(p[K.SPAR_CLOCK], d.sparringClock),
             trainingRank = enumOr(p[K.TRAIN_RANK], d.trainingRank),
             dailyGoal = p[K.DAILY_GOAL] ?: d.dailyGoal,
+            dailyNewCardLimit = p[K.DAILY_NEW_LIMIT] ?: d.dailyNewCardLimit,
             mirrorRandom = p[K.MIRROR] ?: d.mirrorRandom,
             reflexTimeLimitSec = p[K.REFLEX] ?: d.reflexTimeLimitSec,
             onboarded = p[K.ONBOARDED] ?: d.onboarded,
@@ -174,8 +191,11 @@ class SettingsRepository(
         p[K.GLYPHS] = s.traditionalGlyphs
         p[K.SPAR_RANK] = s.sparringRank.name
         p[K.SPAR_STYLE] = s.sparringStyle.name
+        p[K.SPAR_GUARD] = s.sparringBlunderGuard
+        p[K.SPAR_CLOCK] = s.sparringClock.name
         p[K.TRAIN_RANK] = s.trainingRank.name
         p[K.DAILY_GOAL] = s.dailyGoal.coerceIn(1, 1000)
+        p[K.DAILY_NEW_LIMIT] = s.dailyNewCardLimit.coerceIn(0, 200)
         p[K.MIRROR] = s.mirrorRandom
         p[K.REFLEX] = s.reflexTimeLimitSec.coerceIn(2, 120)
         p[K.ONBOARDED] = s.onboarded
@@ -216,8 +236,11 @@ class SettingsRepository(
         val GLYPHS = booleanPreferencesKey("traditional_glyphs")
         val SPAR_RANK = stringPreferencesKey("sparring_rank")
         val SPAR_STYLE = stringPreferencesKey("sparring_style")
+        val SPAR_GUARD = booleanPreferencesKey("sparring_blunder_guard")
+        val SPAR_CLOCK = stringPreferencesKey("sparring_clock")
         val TRAIN_RANK = stringPreferencesKey("training_rank")
         val DAILY_GOAL = intPreferencesKey("daily_goal")
+        val DAILY_NEW_LIMIT = intPreferencesKey("daily_new_card_limit")
         val MIRROR = booleanPreferencesKey("mirror_random")
         val REFLEX = intPreferencesKey("reflex_time_limit_sec")
         val ONBOARDED = booleanPreferencesKey("onboarded")

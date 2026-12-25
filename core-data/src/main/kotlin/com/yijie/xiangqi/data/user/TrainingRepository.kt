@@ -37,6 +37,8 @@ interface Transactor {
 class DayClock(private val zone: ZoneId = ZoneId.systemDefault(), private val nowMs: () -> Long = System::currentTimeMillis) {
     fun now(): Long = nowMs()
     fun epochDay(ms: Long = nowMs()): Long = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+    fun dayStartMs(ms: Long = nowMs()): Long =
+        Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 }
 
 /**
@@ -146,11 +148,53 @@ class TrainingRepository(
         return scheduler.queue(due, fresh, now, limit, newLimit, mirrorRandom)
     }
 
-    /** 专项训练（如飞刀快反、错题、残局）：只取指定类型的到期或新卡。 */
-    suspend fun drill(kinds: Set<CardKind>, limit: Int = 20, mirrorRandom: Boolean = false): List<ReviewItem> {
+    /** 专项训练（如飞刀快反、错题、残局）：到期复习卡优先，新卡受 [newLimit] 控制（默认不单独限流）。 */
+    suspend fun drill(
+        kinds: Set<CardKind>,
+        limit: Int = 20,
+        mirrorRandom: Boolean = false,
+        newLimit: Int? = null,
+    ): List<ReviewItem> {
         val now = clock.now()
-        val cs = cards.dueOfKinds(kinds.map { it.name }, now, limit * 4)
-        return scheduler.queue(cs.filter { !it.memory.isNew }, cs.filter { it.memory.isNew }, now, limit, limit, mirrorRandom)
+        val ks = kinds.map { it.name }
+        val effectiveNew = (newLimit ?: limit).coerceAtLeast(0)
+        val reviewed = cards.dueReviewedOfKinds(ks, now, limit * 4)
+        val fresh = if (effectiveNew > 0) cards.newCardsOfKinds(ks, effectiveNew * 4) else emptyList()
+        return scheduler.queue(reviewed, fresh, now, limit, effectiveNew, mirrorRandom)
+    }
+
+    /** 今日已首次学习的新卡数量（按指定卡片类型统计，跨本地午夜自动归零）。 */
+    suspend fun learnedNewToday(kinds: Set<CardKind>): Int =
+        logs.countNewLearnedSince(kinds.map { it.name }, clock.dayStartMs())
+
+    /**
+     * 按每日新卡配额组装盲背队列：到期复习卡全部优先放行，新卡受 `(dailyNewLimit - 今日已学新卡).coerceAtLeast(0) + extraNew` 约束。
+     * @param extraNew 用户显式点击「手动加练 N 张新卡」时传入正数
+     */
+    suspend fun drillWithQuota(
+        kinds: Set<CardKind>,
+        dailyNewLimit: Int,
+        limit: Int = 20,
+        mirrorRandom: Boolean = false,
+        extraNew: Int = 0,
+    ): DrillBatch {
+        val now = clock.now()
+        val ks = kinds.map { it.name }
+        val learned = logs.countNewLearnedSince(ks, clock.dayStartMs())
+        val remainingQuota = (dailyNewLimit - learned).coerceAtLeast(0)
+        val allowedNew = (remainingQuota + extraNew.coerceAtLeast(0)).coerceAtMost(limit)
+        val reviewed = cards.dueReviewedOfKinds(ks, now, limit * 4)
+        val fresh = if (allowedNew > 0) cards.newCardsOfKinds(ks, allowedNew * 4) else emptyList()
+        val items = scheduler.queue(reviewed, fresh, now, limit, allowedNew, mirrorRandom)
+        val totalNewAvail = cards.countNewOfKinds(ks)
+        return DrillBatch(
+            items = items,
+            dueCount = items.count { !it.card.memory.isNew },
+            newCount = items.count { it.card.memory.isNew },
+            learnedNewToday = learned,
+            dailyNewLimit = dailyNewLimit,
+            totalNewAvailable = totalNewAvail,
+        )
     }
 
     /**
@@ -365,4 +409,17 @@ class TrainingRepository(
 /** [TrainingRepository.addMistakeCards] 的结果：新建卡数 / 已在队列中的卡数 / 无最佳着法而跳过的条数。 */
 data class MistakeCardsResult(val created: Int, val existing: Int, val skipped: Int) {
     val total: Int get() = created + existing
+}
+
+/** [TrainingRepository.drillWithQuota] 的结果，附带当日新卡配额与剩余可学新卡信息。 */
+data class DrillBatch(
+    val items: List<ReviewItem>,
+    val dueCount: Int,
+    val newCount: Int,
+    val learnedNewToday: Int,
+    val dailyNewLimit: Int,
+    val totalNewAvailable: Int,
+) {
+    val remainingNewQuota: Int get() = (dailyNewLimit - learnedNewToday).coerceAtLeast(0)
+    val newQuotaExhausted: Boolean get() = remainingNewQuota == 0 && totalNewAvailable > 0
 }

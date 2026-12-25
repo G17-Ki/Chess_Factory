@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,13 +80,23 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
         scope.launch { pm.next(k, store) }
     }
 
+    fun sameThemePuzzle() {
+        val k = vm.kb ?: return
+        scope.launch { pm.nextSameTheme(k, store) }
+    }
+
     val p = pm.puzzle
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
     val scroll = rememberScrollState()
-    // 解出/揭晓后把判定与讲解滚入视野
-    LaunchedEffect(pm.puzzle?.id, pm.status) {
-        if (pm.status != PuzzleModel.Status.SOLVING) { delay(200); scroll.animateScrollTo(scroll.maxValue) } else scroll.scrollTo(0)
+    // 解出/揭晓后把判定、讲解与「同类型再练 1 题」滚入视野（含答案演示新增招法条和 FSRS 写入后重算的 maxValue）
+    LaunchedEffect(pm.puzzle?.id, pm.status, scroll.maxValue) {
+        if (pm.status != PuzzleModel.Status.SOLVING) {
+            delay(120)
+            scroll.animateScrollTo(scroll.maxValue)
+        } else if (pm.record.size == 0) {
+            scroll.scrollTo(0)
+        }
     }
     Column(modifier) {
         BoardScrollColumn(Modifier.weight(1f), reserve = 150.dp, scroll = scroll) { maxBoard ->
@@ -173,6 +185,45 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
                             color = scheme.primary,
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                         )
+                        val missed = pm.status == PuzzleModel.Status.REVEALED || pm.wrong > 0 || pm.usedHint
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (missed) {
+                                FilledTonalButton(
+                                    onClick = { sameThemePuzzle() },
+                                    enabled = kb != null && !pm.verifying,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("同类型再练 1 题", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = { newPuzzle() },
+                                    enabled = kb != null && !pm.verifying,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("下一题", maxLines = 1)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { sameThemePuzzle() },
+                                    enabled = kb != null && !pm.verifying,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("同类型再练 1 题", maxLines = 1)
+                                }
+                                FilledTonalButton(
+                                    onClick = { newPuzzle() },
+                                    enabled = kb != null && !pm.verifying,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("下一题", maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }

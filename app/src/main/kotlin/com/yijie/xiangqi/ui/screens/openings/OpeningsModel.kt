@@ -73,6 +73,8 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
         internal set
     var streak by mutableIntStateOf(0)
         internal set
+    var learnedNewOpeningToday by mutableIntStateOf(0)
+        internal set
 
     /** 底部提示条文本（短暂显示）。 */
     var message by mutableStateOf<String?>(null)
@@ -108,10 +110,35 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
     fun lesson(id: String): CourseLesson? = courseLessons.firstOrNull { it.id == id }
     fun maxCoursePly(): Int = courseVars.maxOfOrNull { it.line.moves.size } ?: 0
 
-    /** 开局卡（未暂停）中已到期的复习数 / 未学新卡数。 */
+    /** 开局卡（未暂停）中已到期的复习数 / 未学新卡数 / 今日配额内可释放新卡数。 */
     fun openingDue(now: Long = System.currentTimeMillis()): Int = cards.all.count { !it.suspended && it.reps > 0 && it.due <= now }
     fun openingNew(): Int = cards.all.count { !it.suspended && it.reps == 0 }
     fun openingTotal(): Int = cards.all.count { !it.suspended }
+    fun remainingNewOpeningQuota(): Int = (settings.dailyNewCardLimit - learnedNewOpeningToday).coerceAtLeast(0)
+    fun todayNewOpeningAvailable(): Int = minOf(openingNew(), remainingNewOpeningQuota())
+
+    fun playableLessons(): List<CourseLesson> = courseLessons.filter { it.variationCount > 0 }.sortedBy { it.seq }
+
+    /** 下一讲待学《布局一点通》：若上次未标已学则续看，否则取下一讲未学；全学完返回第一讲。 */
+    fun nextUnwatchedLesson(): CourseLesson? {
+        val playable = playableLessons()
+        if (playable.isEmpty()) return null
+        val watched = settings.watchedLessons
+        val last = settings.lastLessonId?.let { id -> playable.firstOrNull { it.id == id } }
+        if (last != null && last.id !in watched) return last
+        return playable.firstOrNull { it.id !in watched } ?: playable.first()
+    }
+
+    fun watchedLessonsCount(): Int {
+        val watched = settings.watchedLessons
+        return playableLessons().count { it.id in watched }
+    }
+
+    fun refreshDailyQuota() {
+        launch {
+            learnedNewOpeningToday = graph.training.learnedNewToday(setOf(CardKind.OPENING))
+        }
+    }
 
     internal suspend fun load() {
         try {
@@ -176,7 +203,15 @@ fun rememberOpeningsModel(): OpeningsModel {
         graph.training.observeToday().collect {
             model.today = it
             model.streak = runCatching { graph.training.streak() }.getOrDefault(model.streak)
+            model.learnedNewOpeningToday = runCatching {
+                graph.training.learnedNewToday(setOf(CardKind.OPENING))
+            }.getOrDefault(model.learnedNewOpeningToday)
         }
+    }
+    LaunchedEffect(model) {
+        model.learnedNewOpeningToday = runCatching {
+            graph.training.learnedNewToday(setOf(CardKind.OPENING))
+        }.getOrDefault(0)
     }
     return model
 }

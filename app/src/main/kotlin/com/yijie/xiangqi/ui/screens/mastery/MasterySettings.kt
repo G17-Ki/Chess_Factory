@@ -1,5 +1,7 @@
 package com.yijie.xiangqi.ui.screens.mastery
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,9 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -38,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import com.yijie.xiangqi.data.coach.CoachRequest
 import com.yijie.xiangqi.data.coach.CoachSource
 import com.yijie.xiangqi.data.download.PackType
 import com.yijie.xiangqi.data.settings.ByokConfig
+import com.yijie.xiangqi.data.settings.ClockPreset
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.engine.android.EngineState
@@ -73,8 +79,12 @@ import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.YiJieTheme
 import com.yijie.xiangqi.ui.toAppTheme
 import com.yijie.xiangqi.ui.toBoardTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /** 设置子页。 */
 internal enum class SettingsPage(val label: String) { ENGINE("引擎"), NETWORK("云库·教练"), LOOK("外观·声效"), TRAINING("训练"), PACKS("扩展资产"), ABOUT("关于") }
@@ -471,9 +481,30 @@ private fun TrainingCard(s: Settings) {
         Spacer(Modifier.height(6.dp))
         ChoiceChips(Rank.entries, s.trainingRank, { it.label }) { r -> upd { it.copy(trainingRank = r) } }
         Spacer(Modifier.height(8.dp))
-        StepSlider("每日目标", MasteryLogic.nearestIndexInt(MasteryLogic.GOAL_STEPS, s.dailyGoal), MasteryLogic.GOAL_STEPS.size, { "${MasteryLogic.GOAL_STEPS[it]} 题" }, { i -> upd { it.copy(dailyGoal = MasteryLogic.GOAL_STEPS[i]) } }, subtitle = "热力日历以此为满格")
+        StepSlider(
+            "每日目标",
+            MasteryLogic.nearestIndexInt(MasteryLogic.GOAL_STEPS, s.dailyGoal),
+            MasteryLogic.GOAL_STEPS.size,
+            { "${MasteryLogic.GOAL_STEPS[it]} 题" },
+            { i -> upd { it.copy(dailyGoal = MasteryLogic.GOAL_STEPS[i]) } },
+            subtitle = "热力日历以此为满格",
+        )
+        StepSlider(
+            "每日新卡上限",
+            MasteryLogic.nearestIndexInt(MasteryLogic.NEW_CARD_STEPS, s.dailyNewCardLimit),
+            MasteryLogic.NEW_CARD_STEPS.size,
+            { "${MasteryLogic.NEW_CARD_STEPS[it]} 张" },
+            { i -> upd { it.copy(dailyNewCardLimit = MasteryLogic.NEW_CARD_STEPS[i]) } },
+            subtitle = "FSRS 每日新卡限流，防收全章后隔天到期爆仓（默认 15 张）",
+        )
         SwitchRow("镜像随机", "复习时随机左右镜像局面，防止“背位置”", s.mirrorRandom) { v -> upd { it.copy(mirrorRandom = v) } }
-        StepSlider("飞刀快反限时", (s.reflexTimeLimitSec - MasteryLogic.REFLEX_MIN).coerceIn(0, MasteryLogic.REFLEX_MAX - MasteryLogic.REFLEX_MIN), MasteryLogic.REFLEX_MAX - MasteryLogic.REFLEX_MIN + 1, { "${it + MasteryLogic.REFLEX_MIN} 秒" }, { i -> upd { it.copy(reflexTimeLimitSec = i + MasteryLogic.REFLEX_MIN) } })
+        StepSlider(
+            "飞刀快反限时",
+            (s.reflexTimeLimitSec - MasteryLogic.REFLEX_MIN).coerceIn(0, MasteryLogic.REFLEX_MAX - MasteryLogic.REFLEX_MIN),
+            MasteryLogic.REFLEX_MAX - MasteryLogic.REFLEX_MIN + 1,
+            { "${it + MasteryLogic.REFLEX_MIN} 秒" },
+            { i -> upd { it.copy(reflexTimeLimitSec = i + MasteryLogic.REFLEX_MIN) } },
+        )
     }
     SectionCard("陪练默认") {
         Text("陪练段位", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -483,6 +514,116 @@ private fun TrainingCard(s: Settings) {
         Text("陪练风格", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(6.dp))
         ChoiceChips(Style.entries, s.sparringStyle, { it.label }) { st -> upd { it.copy(sparringStyle = st) } }
+        Spacer(Modifier.height(10.dp))
+        Text("实战棋钟", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(6.dp))
+        ChoiceChips(ClockPreset.entries, s.sparringClock, { it.label }) { cl -> upd { it.copy(sparringClock = cl) } }
+        Spacer(Modifier.height(6.dp))
+        SwitchRow("大漏防漏自查", "陪练走子亏 ≥2.5 分时暂停拦截提醒（段位考核局强制关闭）", s.sparringBlunderGuard) { v ->
+            upd { it.copy(sparringBlunderGuard = v) }
+        }
+    }
+    BackupCard()
+}
+
+@Composable
+private fun BackupCard() {
+    val graph = LocalDataGraph.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var pendingRestore by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = null
+        scope.launch {
+            val res = runCatching {
+                val (json, summary) = graph.backup.exportJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("无法打开目标文件")
+                }
+                summary
+            }
+            status = res.fold(
+                { sm ->
+                    true to "导出成功：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学"
+                },
+                { err -> false to "导出失败：${err.message ?: err.javaClass.simpleName}" },
+            )
+            busy = false
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        status = null
+        scope.launch {
+            val read = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("无法读取该文件")
+                }
+            }
+            busy = false
+            read.fold(
+                { raw -> pendingRestore = raw },
+                { err -> status = false to "读取失败：${err.message ?: err.javaClass.simpleName}" },
+            )
+        }
+    }
+
+    SectionCard("学习档案备份") {
+        Caption("一键导出或恢复 FSRS 记忆卡、武器库、错题本、对局记录、热力日历与已学课程进度（JSON 明文）。安全红线：绝不导出 BYOK API Key，换机重装零丢失。")
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            InkButton(if (busy) "处理中…" else "导出备份", Modifier.weight(1f), primary = true, enabled = !busy) {
+                val stamp = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+                exportLauncher.launch("yijie-backup-$stamp.json")
+            }
+            InkButton("从备份恢复", Modifier.weight(1f), primary = false, enabled = !busy) {
+                restoreLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }
+        }
+        status?.let { (ok, text) ->
+            Spacer(Modifier.height(8.dp))
+            Caption(text, color = if (ok) Color(0xFF3C8D5A) else MaterialTheme.colorScheme.error)
+        }
+    }
+
+    val rawToRestore = pendingRestore
+    if (rawToRestore != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text("从备份恢复学习档案") },
+            text = {
+                Text("将使用所选 JSON 备份覆盖本机的 FSRS 复习卡、错题本、开局库、对局记录与课程已学进度。本机已加密存储的 BYOK API Key 与本地视频文件夹授权将保留不变。确定继续吗？")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val data = rawToRestore
+                    pendingRestore = null
+                    busy = true
+                    scope.launch {
+                        val res = runCatching { graph.backup.restoreJson(data) }
+                        status = res.fold(
+                            { sm ->
+                                true to "恢复完成：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学"
+                            },
+                            { err -> false to "恢复失败：${err.message ?: "备份文件格式无效"}" },
+                        )
+                        busy = false
+                    }
+                }) { Text("确定恢复") }
+            },
+            dismissButton = { TextButton(onClick = { pendingRestore = null }) { Text("取消") } },
+        )
     }
 }
 

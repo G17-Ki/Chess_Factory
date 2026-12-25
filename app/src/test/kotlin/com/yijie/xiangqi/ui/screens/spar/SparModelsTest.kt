@@ -6,7 +6,9 @@ import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.WinReason
 import com.yijie.xiangqi.data.knowledge.Endgame
+import com.yijie.xiangqi.data.settings.ClockPreset
 import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.nav.NavRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,5 +96,72 @@ class SparModelsTest {
         assertFalse(em.ongoing)
         em.close()
         assertNull(em.current)
+    }
+
+    @Test fun blunderGuardRetractThreatAndInsist() {
+        val m = SparringModel()
+        m.start(SparSetup(userSide = Side.RED, blunderGuard = true, clock = ClockPreset.RAPID_10_10))
+        val before = m.position.copy()
+        assertTrue(m.play(mv("h2e2")))
+        m.triggerBlunderAlert(before, mv("h2e2"), cpLoss = 320, threatMove = mv("h9g7"))
+        assertFalse(m.userToMove)
+        assertFalse(m.clockActive)
+        assertEquals(320, m.blunderAlert!!.cpLoss)
+        assertFalse(m.blunderAlert!!.showThreat)
+
+        // 查看对手威胁箭头：只显示红色 THREAT 箭头，不剧透正着
+        m.revealBlunderThreat()
+        assertTrue(m.blunderAlert!!.showThreat)
+        assertEquals(1, m.hintArrows.size)
+        assertEquals(ArrowKind.THREAT, m.hintArrows.first().kind)
+
+        // 撤回重想：不记入普通悔棋次数，增加防漏自查计数
+        m.retractBlunder()
+        assertNull(m.blunderAlert)
+        assertEquals(0, m.record.size)
+        assertEquals(0, m.undos)
+        assertEquals(1, m.guardSaves)
+        assertTrue(m.userToMove)
+
+        // 坚持这样走：清空拦截，轮到陪练应着
+        val before2 = m.position.copy()
+        assertTrue(m.play(mv("h2e2")))
+        m.triggerBlunderAlert(before2, mv("h2e2"), cpLoss = 280, threatMove = mv("h9g7"))
+        m.insistBlunder()
+        assertNull(m.blunderAlert)
+        assertEquals(1, m.record.size)
+        assertEquals(Side.BLACK, m.position.sideToMove)
+
+        // 考核局强制关闭防漏自查
+        assertFalse(SparSetup(examId = 5, blunderGuard = true).effectiveBlunderGuard)
+    }
+
+    @Test fun chessClockCountdownIncrementByoyomiAndTimeout() {
+        // 10+10 加秒制
+        val rapid = SparringModel()
+        rapid.start(SparSetup(userSide = Side.RED, clock = ClockPreset.RAPID_10_10))
+        assertTrue(rapid.clockEnabled)
+        assertEquals(600_000L, rapid.redClockMs)
+        assertFalse(rapid.tickClock(5_000L))
+        assertEquals(595_000L, rapid.redClockMs)
+        assertTrue(rapid.play(mv("h2e2")))
+        assertEquals(605_000L, rapid.redClockMs) // 走子后加 10 秒
+
+        // 步时 30 秒：每步重置为 30 秒
+        val byo = SparringModel()
+        byo.start(SparSetup(userSide = Side.RED, clock = ClockPreset.BYOYOMI_30))
+        assertFalse(byo.tickClock(12_000L))
+        assertEquals(18_000L, byo.redClockMs)
+        assertTrue(byo.play(mv("h2e2")))
+        assertEquals(30_000L, byo.redClockMs)
+
+        // 5+0 快棋超时判负
+        val blitz = SparringModel()
+        blitz.start(SparSetup(userSide = Side.RED, clock = ClockPreset.BLITZ_5_0))
+        assertEquals("5:00", SparringModel.formatClock(blitz.redClockMs))
+        assertEquals("0:08.5", SparringModel.formatClock(8_500L))
+        assertTrue(blitz.tickClock(300_000L))
+        assertEquals(SparringModel.Phase.FINISHED, blitz.phase)
+        assertEquals(GameResult.Win(Side.BLACK, WinReason.TIMEOUT), blitz.result)
     }
 }

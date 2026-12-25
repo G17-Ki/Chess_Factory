@@ -123,105 +123,82 @@ internal fun buildPlyInfos(kb: KnowledgeBase, line: BookLine): List<PlyInfo> {
 }
 
 /**
- * 骨架速背：按体系列出骨架主干（6 条左右）与按实战频次排序的枝叶变例；
- * 掌握骨架（FSRS 稳定度 ≥ 2 天）后逐层解锁更深的变例。
+ * 通用骨架内容区（嵌入在统一的「学谱与速背」二级页内）：
+ * 按体系列出主干骨架与按实战频次解锁的枝叶变例，无重复底部工具条。
  */
 @Composable
-internal fun SkeletonSprintPane(
+internal fun SkeletonSprintContent(
     model: OpeningsModel,
-    page: OpeningsPage.Sprint,
-    onBack: () -> Unit,
+    systemId: String?,
+    onSystemChange: (String?) -> Unit,
+    side: Side,
+    onSideChange: (Side) -> Unit,
+    onStartSprint: (BookLine, CourseVariation?) -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
-    onOpenCourse: (String?, Side) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier,
 ) {
-    var systemId by remember(page) { mutableStateOf(page.systemId) }
-    var side by remember(page) { mutableStateOf(page.side) }
-    var active by remember(page) { mutableStateOf<Pair<BookLine, CourseVariation?>?>(null) }
     val listState = rememberLazyListState()
     val summary = model.system(systemId) ?: model.systems.firstOrNull()
-    val kb = model.kb
-    if (kb == null || summary == null) {
-        Column(Modifier.fillMaxSize()) {
-            PaneHeader("骨架速背", null, onBack)
-            LoadingBox(model.loadError?.let { "谱库载入失败：$it" } ?: "正在载入开局谱库…")
-        }
+    if (summary == null) {
+        LoadingBox(model.loadError?.let { "谱库载入失败：$it" } ?: "正在载入开局谱库…", modifier)
         return
     }
-    val running = active
-    if (running != null) {
-        SprintSession(model, kb, running.first, side, courseVar = running.second, onExit = { active = null }, onOpenTree = onOpenTree)
-        return
-    }
-    val nav = LocalAppNavigator.current
     val sideStr = OpeningLogic.sideValue(side)
     fun progress(l: BookLine) = OpeningLogic.progressOf(model.cards.lineCards(l.id).filter { it.userSide == sideStr && !it.mirrored })
     val mastered = summary.skeletons.count { progress(it).isMastered }
     val unlocked = OpeningLogic.unlockedCount(mastered, summary.skeletons.size, summary.deeper.size)
     val shownDeeper = summary.deeper.take((unlocked + 8).coerceAtMost(summary.deeper.size))
-    val featuredCourse = remember(summary.courseVars) {
-        summary.courseVars
-            .sortedWith(compareByDescending<CourseVariation> { it.verification == "video" }.thenByDescending { it.line.moves.size })
-            .take(5)
-    }
+    val nextSkeleton = summary.skeletons.firstOrNull { !progress(it).isMastered } ?: summary.skeletons.firstOrNull()
 
-    Column(Modifier.fillMaxSize()) {
-        PaneHeader("骨架速背 · ${summary.system.name}", "骨架已掌握 $mastered/${summary.skeletons.size} · 枝叶已解锁 $unlocked/${summary.deeper.size}", onBack)
-        ChipRow(Modifier.padding(vertical = 4.dp)) {
+    Column(modifier.fillMaxWidth()) {
+        ChipRow(Modifier.padding(vertical = 3.dp)) {
             model.systems.forEach { s ->
-                SmallAction(s.system.name, onClick = { systemId = s.system.id }, filled = s.system.id == summary.system.id, color = OpeningColors.Vermilion)
+                SmallAction(
+                    s.system.name,
+                    onClick = { onSystemChange(s.system.id) },
+                    filled = s.system.id == summary.system.id,
+                    color = OpeningColors.Vermilion,
+                )
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PillChoice(listOf("执红", "执黑"), if (side == Side.RED) 0 else 1, { onSideChange(if (it == 0) Side.RED else Side.BLACK) })
+            Spacer(Modifier.weight(1f))
+            SmallAction(
+                "速背下一条",
+                onClick = { nextSkeleton?.let { onStartSprint(it, null) } },
+                icon = OpeningIcons.Skeleton,
+                color = OpeningColors.Vermilion,
+                enabled = nextSkeleton != null,
+                filled = true,
+            )
+            SmallAction(
+                "星图",
+                onClick = { onOpenTree(OpeningsPage.Tree(summary.startFen, summary.trunk, preferMirror = true, orientation = side)) },
+                icon = OpeningIcons.Tree,
+                color = OpeningColors.Pine,
+            )
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("我执", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 8.dp))
-                    PillChoice(listOf("红方", "黑方"), if (side == Side.RED) 0 else 1, { side = if (it == 0) Side.RED else Side.BLACK })
-                    Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "骨架 $mastered/${summary.skeletons.size} · 枝叶解锁 $unlocked/${summary.deeper.size}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
                     HeatLegend()
                 }
             }
             if (summary.system.blurb.isNotBlank()) item { NoteBlock("体系要旨", summary.system.blurb, accent = OpeningColors.Indigo) }
             item { SectionLabel("主干骨架", "3~5 分钟导读 + 默写，掌握后解锁枝叶") }
             items(summary.skeletons, key = { "s${it.id}" }) { l ->
-                SprintLineRow(l, progress(l), locked = false, onClick = { active = l to null })
-            }
-            if (summary.courseVars.isNotEmpty()) {
-                item {
-                    SectionLabel(
-                        "课程深谱 · 布局一点通（${summary.courseVars.size} 条）",
-                        "免解锁 · 最深 ${summary.courseVars.maxOf { it.line.moves.size }} 步",
-                    )
-                }
-                items(featuredCourse, key = { "cv${it.id}" }) { v ->
-                    CourseVariationRow(
-                        v = v,
-                        progress = progress(v.line),
-                        onSprint = { active = v.line to v },
-                        onVideo = { nav.open(NavRequest.Study(lessonId = v.lessonId, variationId = v.id, autoSeek = true)) },
-                        onTree = {
-                            onOpenTree(
-                                OpeningsPage.Tree(
-                                    startFen = v.line.startFen,
-                                    moves = v.line.moves,
-                                    cursor = v.line.moves.size,
-                                    preferMirror = OpeningLogic.inferPreferMirror(v.line.startFen, v.line.moves),
-                                    orientation = side,
-                                ),
-                            )
-                        },
-                    )
-                }
-                if (summary.courseVars.size > featuredCourse.size) {
-                    item {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                            SmallAction(
-                                "查看本体系全部 ${summary.courseVars.size} 条课程深谱 ›",
-                                onClick = { onOpenCourse(summary.system.id, side) },
-                                color = OpeningColors.Vermilion,
-                            )
-                        }
-                    }
-                }
+                SprintLineRow(l, progress(l), locked = false, onClick = { onStartSprint(l, null) })
             }
             item {
                 SectionLabel(
@@ -231,29 +208,24 @@ internal fun SkeletonSprintPane(
             }
             if (summary.deeper.isEmpty()) item { NoteBlock(null, "此体系暂无更深的谱线。", accent = OpeningColors.Ochre) }
             items(shownDeeper.withIndex().toList(), key = { "d${it.value.id}" }) { (i, l) ->
-                SprintLineRow(l, progress(l), locked = i >= unlocked, onClick = { if (i < unlocked) active = l to null else model.toast("先掌握更多骨架以解锁此变例") })
+                SprintLineRow(
+                    l,
+                    progress(l),
+                    locked = i >= unlocked,
+                    onClick = { if (i < unlocked) onStartSprint(l, null) else model.toast("先掌握更多骨架以解锁此变例") },
+                )
             }
             if (shownDeeper.size < summary.deeper.size) {
                 item {
                     Text(
                         "…另有 ${summary.deeper.size - shownDeeper.size} 条更冷门的变例，逐步解锁",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                     )
                 }
             }
-            item { Spacer(Modifier.height(8.dp)) }
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            val next = summary.skeletons.firstOrNull { !progress(it).isMastered } ?: summary.skeletons.firstOrNull()
-            ToolButton(OpeningIcons.Skeleton, "速背下一条", onClick = { next?.let { active = it to null } }, enabled = next != null)
-            ToolButton(OpeningIcons.Tree, "体系星图", onClick = {
-                onOpenTree(OpeningsPage.Tree(summary.startFen, summary.trunk, preferMirror = true, orientation = side))
-            })
-            if (summary.courseVars.isNotEmpty()) {
-                ToolButton(YiJieIcons.Study, "课程深谱", onClick = { onOpenCourse(summary.system.id, side) })
-            }
-            ToolButton(YiJieIcons.Flip, if (side == Side.RED) "改执黑" else "改执红", onClick = { side = side.opponent })
+            item { Spacer(Modifier.height(14.dp)) }
         }
     }
 }

@@ -39,6 +39,9 @@ class SettingsRepositoryTest {
         assertFalse(s.byok.isConfigured)
         assertEquals(Rank.L5, s.sparringRank)
         assertEquals(Style.SOLID, s.sparringStyle)
+        assertTrue(s.sparringBlunderGuard)
+        assertEquals(ClockPreset.UNLIMITED, s.sparringClock)
+        assertEquals(15, s.dailyNewCardLimit)
         assertEquals(3, s.engine.multiPv)
         assertNull(s.engine.nnuePath)
     }
@@ -50,7 +53,8 @@ class SettingsRepositoryTest {
                 engine = EngineSettings(threads = 3, hashMb = 256, depth = 22, movetimeMs = 5_000, multiPv = 4, nnuePath = "/x/y.nnue"),
                 cloudEnabled = false, theme = BoardTheme.JADE_NIGHT, soundOn = false, soundVolume = 0.3f, haptics = false,
                 volumeKeyStepping = false, showCoordinates = false, animateMoves = false, sparringRank = Rank.L8,
-                sparringStyle = Style.TRAPPY, trainingRank = Rank.L7, dailyGoal = 55, mirrorRandom = true, reflexTimeLimitSec = 5,
+                sparringStyle = Style.TRAPPY, sparringBlunderGuard = false, sparringClock = ClockPreset.RAPID_10_10,
+                trainingRank = Rank.L7, dailyGoal = 55, dailyNewCardLimit = 20, mirrorRandom = true, reflexTimeLimitSec = 5,
                 onboarded = true, courseFolderUri = "content://tree/primary%3AMovies", watchedLessons = setOf("C05", "C22.2"),
                 lastLessonId = "C07",
             )
@@ -68,20 +72,24 @@ class SettingsRepositoryTest {
         assertEquals(0.3f, s.soundVolume, 1e-6f)
         assertEquals(Rank.L8, s.sparringRank)
         assertEquals(Style.TRAPPY, s.sparringStyle)
+        assertFalse(s.sparringBlunderGuard)
+        assertEquals(ClockPreset.RAPID_10_10, s.sparringClock)
         assertEquals(Rank.L7, s.trainingRank)
         assertEquals(55, s.dailyGoal)
+        assertEquals(20, s.dailyNewCardLimit)
         assertTrue(s.mirrorRandom)
         assertEquals(5, s.reflexTimeLimitSec)
         assertTrue(s.onboarded)
         assertFalse(r.cloudEnabled.first())
 
         // 越界值被夹紧
-        r.update { it.copy(engine = it.engine.copy(threads = 999, multiPv = 0), soundVolume = 3f, dailyGoal = 0) }
+        r.update { it.copy(engine = it.engine.copy(threads = 999, multiPv = 0), soundVolume = 3f, dailyGoal = 0, dailyNewCardLimit = 500) }
         val c = r.current()
         assertEquals(64, c.engine.threads)
         assertEquals(1, c.engine.multiPv)
         assertEquals(1f, c.soundVolume, 0f)
         assertEquals(1, c.dailyGoal)
+        assertEquals(200, c.dailyNewCardLimit)
     }
 
     @Test fun apiKeyIsEncryptedAtRest() = runBlocking<Unit> {
