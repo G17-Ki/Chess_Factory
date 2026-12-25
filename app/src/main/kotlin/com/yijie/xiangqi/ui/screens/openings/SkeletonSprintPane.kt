@@ -90,7 +90,7 @@ internal data class PlyInfo(
 )
 
 /** 速背一条线最多导读的半回合数（支持课程 25~32 步深水变化）。 */
-internal const val SPRINT_MAX_PLIES = 40
+internal const val SPRINT_MAX_PLIES = 60
 
 internal fun sprintPlies(line: BookLine): Int = line.moves.size.coerceAtMost(SPRINT_MAX_PLIES)
 

@@ -120,10 +120,11 @@ class RealKnowledgeDbTest {
         assertEquals(c08.variationCount, c08Vars.size)
         assertTrue(c08Vars.any { it.line.moves.size >= 31 && it.branchPly > 0 && it.verification == "video" })
         val allVars = kb.allCourseVariations()
-        assertEquals(391, allVars.size)
-        assertEquals(391, lessons.sumOf { it.variationCount })
+        assertEquals(655, allVars.size)
+        assertEquals(655, lessons.sumOf { it.variationCount })
+        assertTrue("全部课程变化应经视频逐帧核验", allVars.all { it.verification == "video" })
         assertTrue("全部课程变化应从初始局面起完整展开", allVars.all { it.line.startFen == Position.START_FEN && it.line.moves.isNotEmpty() })
-        assertTrue(allVars.maxOf { it.line.moves.size } >= 32)
+        assertTrue(allVars.maxOf { it.line.moves.size } >= 42)
         for (v in allVars) {
             val pos = Fen.parse(v.line.startFen, strict = false)
             for (m in v.line.moves) { assertTrue(v.id, pos.isLegal(m)); pos.makeMove(m) }

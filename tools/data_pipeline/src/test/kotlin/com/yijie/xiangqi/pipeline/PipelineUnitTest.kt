@@ -174,14 +174,15 @@ class PipelineUnitTest {
         assertEquals(line.size, edges.size)
         assertTrue(edges.all { it.acc.fromCourse && it.acc.games == 0 })
 
-        // 验证仓库中黄丹青 47 讲 391 条变化全部自初始局面合法还原
+        // 验证仓库中黄丹青 47 讲 655 条视频逐帧核验变化全部自初始局面合法还原
         val contentDir = File(com.yijie.xiangqi.engine.HostEngine.repoRoot(), "content")
         val seed = SeedContent(contentDir, Stats())
         val lines = seed.lines()
-        assertEquals(391, seed.courseVars.size)
+        assertEquals(655, seed.courseVars.size)
         assertEquals(47, seed.courseVars.map { it.lessonId }.distinct().size)
+        assertTrue(seed.courseVars.all { it.verification == "video" })
         assertTrue(seed.courseVars.all { lines[it.seedIndex].startFen == Position.START_FEN })
-        assertTrue(seed.courseVars.maxOf { lines[it.seedIndex].moves.size } >= 32)
-        assertTrue(seed.coursePositions.size > 4000)
+        assertTrue(seed.courseVars.maxOf { lines[it.seedIndex].moves.size } >= 42)
+        assertTrue(seed.coursePositions.size > 10000)
     }
 }

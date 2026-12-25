@@ -71,7 +71,7 @@ sealed interface OpeningsPage {
 
     data class Sprint(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
 
-    /** 课程深谱：黄丹青《布局一点通》47 讲 391 条深水变化，可按体系筛选、导读默写、收录或直达视频。 */
+    /** 课程深谱：黄丹青《布局一点通》47 讲 655 条视频逐帧核验变化，可按体系筛选、导读默写、收录或直达视频。 */
     data class CourseLines(val systemId: String? = null, val side: Side = Side.RED) : OpeningsPage
 
     data class Drill(val scope: DrillScope) : OpeningsPage

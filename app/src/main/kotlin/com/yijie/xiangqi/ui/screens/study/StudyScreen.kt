@@ -107,12 +107,13 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val lesson = vm.lesson
     val controller = vm.controllerFor(vm.videoFor(lesson))
     if (controller != null && lesson != null) controller.onCompleted = { vm.setWatched(lesson.id, true) }
-    LaunchedEffect(vm.seekRequest) {
+    LaunchedEffect(vm.seekRequest, controller) {
         val r = vm.seekRequest ?: return@LaunchedEffect
         val c = controller ?: return@LaunchedEffect
         showVideo = true
         c.seekTo(r.ms)
         c.play()
+        vm.clearSeek(r.token)
     }
     DisposableEffect(vm) {
         vm.onShown()

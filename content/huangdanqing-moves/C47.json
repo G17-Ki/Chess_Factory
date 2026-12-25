@@ -1,31 +1,32 @@
 {
   "course_id": "C47",
   "title": "进马局（完结篇）",
-  "status": "transcript_restored",
+  "status": "video_verified",
   "source": {
     "collection": "黄丹青《布局一点通》",
-    "basis": "课程转录第16节逐着复原（经 core-xiangqi 规则校验）"
+    "video": "47、进马局（完结篇）.mp4",
+    "basis": "全视频棋盘逐帧核验（3fps 全程扫描 + 30fps 关键段精扫）+ 转录对齐"
   },
   "variations": [
     {
-      "variation_id": "HDQ-C47-A",
+      "variation_id": "HDQ-C47-01",
       "course_id": "C47",
-      "title": "起马局先手屏风马公共根谱",
+      "title": "主线 · 马八进七 卒3进1（4步）",
       "parent_variation_id": null,
       "branch_ply": 0,
-      "source_start": "00:22",
-      "source_end": "06:55",
+      "source_start": "00:25",
+      "source_end": "01:40",
       "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
-      "end_fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 0 3",
+      "end_fen": "rnbakabnr/9/1c5c1/p3p3p/2p3p2/9/P1P1P1P1P/1CN3NC1/9/R1BAKAB1R w - - 0 3",
       "moves": [
         {
           "chinese": "马八进七",
           "ucci": "b0c2",
-          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 0 1",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒3进1",
@@ -34,67 +35,58 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
-        },
-        {
-          "chinese": "兵三进一",
-          "ucci": "g3g4",
-          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
-          "captured": null,
-          "check": "",
-          "comment": null,
-          "provenance": "transcript_exact"
-        },
-        {
-          "chinese": "马2进3",
-          "ucci": "b9c7",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 0 3",
-          "captured": null,
-          "check": "",
-          "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马二进三",
           "ucci": "h0g2",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 0 3",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN3NC1/9/R1BAKAB1R b - - 1 2",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "rnbakabnr/9/1c5c1/p3p3p/2p3p2/9/P1P1P1P1P/1CN3NC1/9/R1BAKAB1R w - - 0 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         }
       ],
-      "source_quote": "好，那么接下来我们直接进入到正题。红方这棋手第一步棋马8进7或者是马二进三，我们称它为骑马居。",
-      "source_explanation": null,
-      "course_endpoint": "book",
-      "provenance": "transcript",
+      "source_quote": "那作为红旗来讲，这个骑马车都能演变成哪些阵势呢？红包这个骑马车，它本身就是一个防御型阵势。这个防御型阵势我们之前提到过，其中以平风马和反攻马这两种阵势最为常见。",
+      "source_explanation": "视频 00:25–01:40 逐帧核验，全线 4 步完整延伸至老师演示终点（卒7进1）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
       "verification": {
-        "status": "transcript",
-        "video_checked": false,
+        "status": "video",
+        "video_checked": true,
         "legal_moves_checked": true,
         "fen_checked": true
       },
       "complete": true
     },
     {
-      "variation_id": "HDQ-C47-A1",
+      "variation_id": "HDQ-C47-02",
       "course_id": "C47",
-      "title": "黑车1平7送卒出车与炮八进四",
-      "parent_variation_id": "HDQ-C47-A",
-      "branch_ply": 5,
-      "source_start": "06:55",
-      "source_end": "10:39",
+      "title": "起马局先手屏风马公共根谱",
+      "parent_variation_id": "HDQ-C47-01",
+      "branch_ply": 2,
+      "source_start": "02:08",
+      "source_end": "04:36",
       "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
-      "end_fen": "2bakabnr/6r2/1cn4c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 0 6",
+      "end_fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
       "moves": [
         {
           "chinese": "马八进七",
           "ucci": "b0c2",
-          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 0 1",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒3进1",
@@ -103,7 +95,7 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "兵三进一",
@@ -112,61 +104,712 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马2进3",
           "ucci": "b9c7",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马二进三",
           "ucci": "h0g2",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马8进9",
+          "ucci": "h9i7",
+          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "那么像这种平稳局面对于双方来讲应该注重什么呢？首先我们要明白这个平稳局面和这个进攻局面是完全不一样的。比如说这个当头炮开局他要求的就是要快速出子，快速的压制敌人，进攻敌人。",
+      "source_explanation": "视频 02:08–04:36 逐帧核验，第 2 回合由「兵三进一」分支，完整延伸至第 6 步（马8进9）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-03",
+      "course_id": "C47",
+      "title": "第3回合 车1进1（相三进五）",
+      "parent_variation_id": "HDQ-C47-02",
+      "branch_ply": 5,
+      "source_start": "04:36",
+      "source_end": "06:59",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2bakabnr/9/1cn2c3/p3p3p/2p3r2/5N3/P1P1P3P/1CN1BC3/9/R1BAKA2R w - - 2 8",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "车1进1",
           "ucci": "a9a8",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 0 4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
-          "chinese": "车一进一",
-          "ucci": "i0i1",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 0 4",
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN1B1NC1/9/R1BAKA2R b - - 4 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "2bakabnr/r8/1cn4c1/p3p3p/2p3p2/6P2/P1P1P3P/1CN1B1NC1/9/R1BAKA2R w - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g4g5",
+          "fen": "2bakabnr/r8/1cn4c1/p3p3p/2p3P2/9/P1P1P3P/1CN1B1NC1/9/R1BAKA2R b - - 0 5",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "车1平7",
           "ucci": "a8g8",
-          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 0 5",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p3p/2p3P2/9/P1P1P3P/1CN1B1NC1/9/R1BAKA2R w - - 1 6",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p3p/2p3P2/5N3/P1P1P3P/1CN1B2C1/9/R1BAKA2R b - - 2 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车7进3",
+          "ucci": "g8g5",
+          "fen": "2bakabnr/9/1cn4c1/p3p3p/2p3r2/5N3/P1P1P3P/1CN1B2C1/9/R1BAKA2R w - - 0 7",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二平四",
+          "ucci": "h2f2",
+          "fen": "2bakabnr/9/1cn4c1/p3p3p/2p3r2/5N3/P1P1P3P/1CN1BC3/9/R1BAKA2R b - - 1 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮8平6",
+          "ucci": "h7f7",
+          "fen": "2bakabnr/9/1cn2c3/p3p3p/2p3r2/5N3/P1P1P3P/1CN1BC3/9/R1BAKA2R w - - 2 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "鞠婧祎出横居是有自己的构思所在的，从表面上来看，这个横距一般是要走到四路线或者是六路线这两条通道上面。将来可以走到巡河线对足火马，或者是走到兵线攻击敌人的这个三马或者是七路马。",
+      "source_explanation": "视频 04:36–06:59 逐帧核验，第 3 回合由「车1进1」分支，完整延伸至第 14 步（炮8平6）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-04",
+      "course_id": "C47",
+      "title": "第4回合 马三进四（车1平6）",
+      "parent_variation_id": "HDQ-C47-03",
+      "branch_ply": 6,
+      "source_start": "07:21",
+      "source_end": "08:04",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2bakab1r/5r3/1cn3nc1/p3p3p/2p6/5NBC1/P1P1P3P/1CN6/9/R1BAKA2R w - - 1 8",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平6",
+          "ucci": "a8f8",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二进二",
+          "ucci": "h2h4",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/5NPC1/P1P1P3P/1CN6/9/R1BAKAB1R b - - 6 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p3p/2p3p2/5NPC1/P1P1P3P/1CN6/9/R1BAKAB1R w - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p3p/2p3p2/5NPC1/P1P1P3P/1CN1B4/9/R1BAKA2R b - - 1 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g5g4",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p3p/2p6/5NpC1/P1P1P3P/1CN1B4/9/R1BAKA2R w - - 0 7",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "相五进三",
+          "ucci": "e2g4",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p3p/2p6/5NBC1/P1P1P3P/1CN6/9/R1BAKA2R b - - 0 7",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马8进7",
+          "ucci": "h9g7",
+          "fen": "2bakab1r/5r3/1cn3nc1/p3p3p/2p6/5NBC1/P1P1P3P/1CN6/9/R1BAKA2R w - - 1 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "比如说你蹬足，那么这个马踏进去之后形成一个孤子深入的状态，也容易受到黑驹的追击。比如说黑方进去抓马，对不对？你这个马还要后退或者是平炮保。",
+      "source_explanation": "视频 07:21–08:04 逐帧核验，第 4 回合由「马三进四」分支，完整延伸至第 14 步（马8进7）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-05",
+      "course_id": "C47",
+      "title": "第5回合 马四进三（车6进2）",
+      "parent_variation_id": "HDQ-C47-04",
+      "branch_ply": 8,
+      "source_start": "08:03",
+      "source_end": "08:26",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2bakabnr/9/1cn4c1/p3prN1p/2p3P2/9/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 0 6",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平6",
+          "ucci": "a8f8",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马四进三",
+          "ucci": "f4g6",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1N1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 0 5",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车6进2",
+          "ucci": "f8f6",
+          "fen": "2bakabnr/9/1cn4c1/p3prN1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKAB1R w - - 1 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g4g5",
+          "fen": "2bakabnr/9/1cn4c1/p3prN1p/2p3P2/9/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 0 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "比如说你蹬足，那么这个马踏进去之后形成一个孤子深入的状态，也容易受到黑驹的追击。比如说黑方进去抓马，对不对？你这个马还要后退或者是平炮保。",
+      "source_explanation": "视频 08:03–08:26 逐帧核验，第 5 回合由「马四进三」分支，完整延伸至第 11 步（兵三进一）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-06",
+      "course_id": "C47",
+      "title": "第6回合 炮二平三（炮8平7）",
+      "parent_variation_id": "HDQ-C47-05",
+      "branch_ply": 10,
+      "source_start": "08:25",
+      "source_end": "08:50",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2baka1nr/9/1cn1b1c2/p3prN1p/2p6/6P2/P1P1P3P/1CN3C2/9/R1BAKABR1 w - - 5 8",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平6",
+          "ucci": "a8f8",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/5NP2/P1P1P3P/1CN4C1/9/R1BAKAB1R w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马四进三",
+          "ucci": "f4g6",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1N1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKAB1R b - - 0 5",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车6进2",
+          "ucci": "f8f6",
+          "fen": "2bakabnr/9/1cn4c1/p3prN1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKAB1R w - - 1 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二平三",
+          "ucci": "h2g2",
+          "fen": "2bakabnr/9/1cn4c1/p3prN1p/2p6/6P2/P1P1P3P/1CN3C2/9/R1BAKAB1R b - - 2 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮8平7",
+          "ucci": "h7g7",
+          "fen": "2bakabnr/9/1cn3c2/p3prN1p/2p6/6P2/P1P1P3P/1CN3C2/9/R1BAKAB1R w - - 3 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平二",
+          "ucci": "i0h0",
+          "fen": "2bakabnr/9/1cn3c2/p3prN1p/2p6/6P2/P1P1P3P/1CN3C2/9/R1BAKABR1 b - - 4 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "象7进5",
+          "ucci": "g9e7",
+          "fen": "2baka1nr/9/1cn1b1c2/p3prN1p/2p6/6P2/P1P1P3P/1CN3C2/9/R1BAKABR1 w - - 5 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "好，我们再退到刚才的局面。刚才我们说到在这个局面下，红旗他也构思了一种反击的思路。就是红方此时走这个鞠婧祎出横车，黑方这个时候如果再走车一平七，红方在这个地方，它有一部比较有针对性的7，就是走这个炮八进四进这个竹林炮，准备平炮压马打象与黑棋对抢先手。",
+      "source_explanation": "视频 08:25–08:50 逐帧核验，第 6 回合由「炮二平三」分支，完整延伸至第 14 步（象7进5）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-07",
+      "course_id": "C47",
+      "title": "黑车1平7送卒出车与炮八进四",
+      "parent_variation_id": "HDQ-C47-06",
+      "branch_ply": 6,
+      "source_start": "08:57",
+      "source_end": "10:14",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2C1kabnr/4a1r2/1cn4c1/p3p3p/2p6/9/P1P1P1p1P/2N4C1/3RN4/R1BAKAB2 b - - 1 9",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一进一",
+          "ucci": "i0i1",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平7",
+          "ucci": "a8g8",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "炮八进四",
           "ucci": "b2b6",
-          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 0 5",
+          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 6 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒7进1",
@@ -175,49 +818,103 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "炮八平七",
           "ucci": "b6c6",
-          "fen": "2bakabnr/6r2/1cn4c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 0 6",
+          "fen": "2bakabnr/6r2/1cn4c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 1 6",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g5g4",
+          "fen": "2bakabnr/6r2/1cn4c1/p1C1p3p/2p6/6p2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 0 7",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮七进三",
+          "ucci": "c6c9",
+          "fen": "2Cakabnr/6r2/1cn4c1/p3p3p/2p6/6p2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 0 7",
+          "captured": "b",
+          "check": "+",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "士4进5",
+          "ucci": "d9e8",
+          "fen": "2C1kabnr/4a1r2/1cn4c1/p3p3p/2p6/6p2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 1 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平六",
+          "ucci": "i1d1",
+          "fen": "2C1kabnr/4a1r2/1cn4c1/p3p3p/2p6/6p2/P1P1P3P/2N3NC1/3R5/R1BAKAB2 b - - 2 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g4g3",
+          "fen": "2C1kabnr/4a1r2/1cn4c1/p3p3p/2p6/9/P1P1P1p1P/2N3NC1/3R5/R1BAKAB2 w - - 0 9",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三退五",
+          "ucci": "g2e1",
+          "fen": "2C1kabnr/4a1r2/1cn4c1/p3p3p/2p6/9/P1P1P1p1P/2N4C1/3RN4/R1BAKAB2 b - - 1 9",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再退到刚才的原始局面。那么黑方走，鞠婧祎准备车平7，红旗该怎么办呢？",
-      "source_explanation": null,
-      "course_endpoint": "book",
-      "provenance": "transcript",
+      "source_quote": "那么这个打向黑方就面临着选择，黑方是巩是不拱呢？如果拱掉黑方少一个象，势必这个底线会有所顾忌。毕竟红方这个沉底炮还是非常厉害的。",
+      "source_explanation": "视频 08:57–10:14 逐帧核验，第 4 回合由「车一进一」分支，完整延伸至第 17 步（马三退五）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
       "verification": {
-        "status": "transcript",
-        "video_checked": false,
+        "status": "video",
+        "video_checked": true,
         "legal_moves_checked": true,
         "fen_checked": true
       },
       "complete": true
     },
     {
-      "variation_id": "HDQ-C47-A2",
+      "variation_id": "HDQ-C47-08",
       "course_id": "C47",
-      "title": "黑马3进2封车与马三进四",
-      "parent_variation_id": "HDQ-C47-A",
-      "branch_ply": 5,
-      "source_start": "12:01",
-      "source_end": "13:47",
+      "title": "第6回合 象3进5（车九平八）",
+      "parent_variation_id": "HDQ-C47-07",
+      "branch_ply": 11,
+      "source_start": "10:17",
+      "source_end": "11:34",
       "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
-      "end_fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/1np6/5NP2/P1P1P3P/2N4C1/8R/R1BAKAB2 b - - 0 6",
+      "end_fen": "3akabnr/6r2/c1n1b2c1/p1C1p3p/2pN5/6p2/P1P1P3P/2N4C1/8R/1RBAKAB2 b - - 1 9",
       "moves": [
         {
           "chinese": "马八进七",
           "ucci": "b0c2",
-          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 0 1",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒3进1",
@@ -226,7 +923,7 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "兵三进一",
@@ -235,112 +932,166 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马2进3",
           "ucci": "b9c7",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马二进三",
           "ucci": "h0g2",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车1进1",
           "ucci": "a9a8",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 0 4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车一进一",
           "ucci": "i0i1",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 0 4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 4 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车1平7",
           "ucci": "a8g8",
-          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 0 5",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 5 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "炮八进四",
           "ucci": "b2b6",
-          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 0 5",
+          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 6 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
-          "chinese": "马3进2",
-          "ucci": "c7b5",
-          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/1np6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 0 6",
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "2bakabnr/6r2/1cn4c1/pC2p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 0 6",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮八平七",
+          "ucci": "b6c6",
+          "fen": "2bakabnr/6r2/1cn4c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 1 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "象3进5",
+          "ucci": "c9e7",
+          "fen": "3akabnr/6r2/1cn1b2c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 2 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车九平八",
+          "ucci": "a0b0",
+          "fen": "3akabnr/6r2/1cn1b2c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/1RBAKAB2 b - - 3 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮2平1",
+          "ucci": "b7a7",
+          "fen": "3akabnr/6r2/c1n1b2c1/p1C1p3p/2p3p2/6P2/P1P1P3P/2N3NC1/8R/1RBAKAB2 w - - 4 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "马三进四",
           "ucci": "g2f4",
-          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/1np6/5NP2/P1P1P3P/2N4C1/8R/R1BAKAB2 b - - 0 6",
+          "fen": "3akabnr/6r2/c1n1b2c1/p1C1p3p/2p3p2/5NP2/P1P1P3P/2N4C1/8R/1RBAKAB2 b - - 5 8",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g5g4",
+          "fen": "3akabnr/6r2/c1n1b2c1/p1C1p3p/2p6/5Np2/P1P1P3P/2N4C1/8R/1RBAKAB2 w - - 0 9",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马四进六",
+          "ucci": "f4d5",
+          "fen": "3akabnr/6r2/c1n1b2c1/p1C1p3p/2pN5/6p2/P1P1P3P/2N4C1/8R/1RBAKAB2 b - - 1 9",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再往后再退一下，刚才我们说到黑方车一平七，红方炮8进4，准备压马打象。",
-      "source_explanation": "黑飞象及红再出横车为后续构思，未将不同黑方应法混接。",
-      "course_endpoint": "book",
-      "provenance": "transcript",
+      "source_quote": "那黑方这个炮无论往哪躲红旗这个三路马就会马三进四。",
+      "source_explanation": "视频 10:17–11:34 逐帧核验，第 6 回合由「象3进5」分支，完整延伸至第 17 步（马四进六）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
       "verification": {
-        "status": "transcript",
-        "video_checked": false,
+        "status": "video",
+        "video_checked": true,
         "legal_moves_checked": true,
         "fen_checked": true
       },
       "complete": true
     },
     {
-      "variation_id": "HDQ-C47-A3",
+      "variation_id": "HDQ-C47-09",
       "course_id": "C47",
-      "title": "黑车1平4与红双横车",
-      "parent_variation_id": "HDQ-C47-A",
-      "branch_ply": 5,
-      "source_start": "10:39",
-      "source_end": "12:01",
+      "title": "第4回合 车1平6（车九进一）",
+      "parent_variation_id": "HDQ-C47-08",
+      "branch_ply": 7,
+      "source_start": "11:40",
+      "source_end": "12:03",
       "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
-      "end_fen": "2bakabnr/3r5/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/R7R/2BAKAB2 b - - 0 5",
+      "end_fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/R7R/2BAKAB2 b - - 6 5",
       "moves": [
         {
           "chinese": "马八进七",
           "ucci": "b0c2",
-          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 0 1",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒3进1",
@@ -349,7 +1100,7 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "兵三进一",
@@ -358,94 +1109,94 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马2进3",
           "ucci": "b9c7",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马二进三",
           "ucci": "h0g2",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车1进1",
           "ucci": "a9a8",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 0 4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车一进一",
           "ucci": "i0i1",
-          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 0 4",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 4 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
-          "chinese": "车1平4",
-          "ucci": "a8d8",
-          "fen": "2bakabnr/3r5/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 0 5",
+          "chinese": "车1平6",
+          "ucci": "a8f8",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 5 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车九进一",
           "ucci": "a0a1",
-          "fen": "2bakabnr/3r5/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/R7R/2BAKAB2 b - - 0 5",
+          "fen": "2bakabnr/5r3/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/R7R/2BAKAB2 b - - 6 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         }
       ],
-      "source_quote": "那黑方这个炮无论往哪躲红旗这个三路马就会马三进四。红方把这个子全部都向黑方的右侧击中，先不要着急去吃黑方的卒，不给黑方这个车杀上来的机会，放黑方这个足过来，红旗加快了整体的进攻速度，在马四进就扑进去，扑进去之后，下步要登……",
-      "source_explanation": "黑车1平6同理，红方双横车抢内道。",
-      "course_endpoint": "book",
-      "provenance": "transcript",
+      "source_quote": "好，我们再往后再退一下，刚才我们说到黑方车一平七，红方炮8进4，准备压马打象。那么这个时候黑方可以改变一下策略，不要着急冲这个足，可以先走一招马三进二别，让红方这个炮压制跳外马，封住红方的车，不让红方这个车轻易的出来。",
+      "source_explanation": "视频 11:40–12:03 逐帧核验，第 4 回合由「车1平6」分支，完整延伸至第 9 步（车九进一）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
       "verification": {
-        "status": "transcript",
-        "video_checked": false,
+        "status": "video",
+        "video_checked": true,
         "legal_moves_checked": true,
         "fen_checked": true
       },
       "complete": true
     },
     {
-      "variation_id": "HDQ-C47-B",
+      "variation_id": "HDQ-C47-10",
       "course_id": "C47",
-      "title": "起马局先手反宫马",
-      "parent_variation_id": null,
-      "branch_ply": 0,
-      "source_start": "13:47",
-      "source_end": "17:49",
+      "title": "第5回合 马3进4（车一平六）",
+      "parent_variation_id": "HDQ-C47-08",
+      "branch_ply": 9,
+      "source_start": "12:23",
+      "source_end": "12:38",
       "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
-      "end_fen": "r1bakabr1/9/1cn3c1n/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 w - - 0 6",
+      "end_fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/2pn5/6P2/P1P1P3P/2N3NC1/3R5/R1BAKAB2 b - - 8 6",
       "moves": [
         {
           "chinese": "马八进七",
           "ucci": "b0c2",
-          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 0 1",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "卒3进1",
@@ -454,61 +1205,484 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
-          "chinese": "炮二平四",
-          "ucci": "h2f2",
-          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR b - - 0 2",
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马2进3",
           "ucci": "b9c7",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR w - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "马二进三",
           "ucci": "h0g2",
-          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R b - - 0 3",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
-          "chinese": "马8进9",
-          "ucci": "h9i7",
-          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R w - - 0 4",
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一进一",
+          "ucci": "i0i1",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平7",
+          "ucci": "a8g8",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮八进四",
+          "ucci": "b2b6",
+          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 6 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马3进4",
+          "ucci": "c7d5",
+          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/2pn5/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 7 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平六",
+          "ucci": "i1d1",
+          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/2pn5/6P2/P1P1P3P/2N3NC1/3R5/R1BAKAB2 b - - 8 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "好，我们再往后再退一下，刚才我们说到黑方车一平七，红方炮8进4，准备压马打象。那么这个时候黑方可以改变一下策略，不要着急冲这个足，可以先走一招马三进二别，让红方这个炮压制跳外马，封住红方的车，不让红方这个车轻易的出来。",
+      "source_explanation": "视频 12:23–12:38 逐帧核验，第 5 回合由「马3进4」分支，完整延伸至第 11 步（车一平六）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-11",
+      "course_id": "C47",
+      "title": "黑马3进2封车与马三进四",
+      "parent_variation_id": "HDQ-C47-10",
+      "branch_ply": 9,
+      "source_start": "12:37",
+      "source_end": "13:57",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "2baka1nr/9/1c2b2c1/pC2p3p/1np6/5N3/P1P1P3P/2N4C1/6R2/2BAKAB2 b - - 0 10",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR b - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN4C1/9/R1BAKABNR w - - 1 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R b - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1进1",
+          "ucci": "a9a8",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/9/R1BAKAB1R w - - 3 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一进一",
+          "ucci": "i0i1",
+          "fen": "2bakabnr/r8/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 b - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车1平7",
+          "ucci": "a8g8",
+          "fen": "2bakabnr/6r2/1cn4c1/p3p1p1p/2p6/6P2/P1P1P3P/1CN3NC1/8R/R1BAKAB2 w - - 5 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮八进四",
+          "ucci": "b2b6",
+          "fen": "2bakabnr/6r2/1cn4c1/pC2p1p1p/2p6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 b - - 6 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马3进2",
+          "ucci": "c7b5",
+          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/1np6/6P2/P1P1P3P/2N3NC1/8R/R1BAKAB2 w - - 7 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "2bakabnr/6r2/1c5c1/pC2p1p1p/1np6/5NP2/P1P1P3P/2N4C1/8R/R1BAKAB2 b - - 8 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "象7进5",
+          "ucci": "g9e7",
+          "fen": "2baka1nr/6r2/1c2b2c1/pC2p1p1p/1np6/5NP2/P1P1P3P/2N4C1/8R/R1BAKAB2 w - - 9 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车九进一",
+          "ucci": "a0a1",
+          "fen": "2baka1nr/6r2/1c2b2c1/pC2p1p1p/1np6/5NP2/P1P1P3P/2N4C1/R7R/2BAKAB2 b - - 10 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "2baka1nr/6r2/1c2b2c1/pC2p3p/1np3p2/5NP2/P1P1P3P/2N4C1/R7R/2BAKAB2 w - - 0 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g4g5",
+          "fen": "2baka1nr/6r2/1c2b2c1/pC2p3p/1np3P2/5N3/P1P1P3P/2N4C1/R7R/2BAKAB2 b - - 0 8",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车7进3",
+          "ucci": "g8g5",
+          "fen": "2baka1nr/9/1c2b2c1/pC2p3p/1np3r2/5N3/P1P1P3P/2N4C1/R7R/2BAKAB2 w - - 0 9",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平三",
+          "ucci": "i1g1",
+          "fen": "2baka1nr/9/1c2b2c1/pC2p3p/1np3r2/5N3/P1P1P3P/2N4C1/R5R2/2BAKAB2 b - - 1 9",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车7进4",
+          "ucci": "g5g1",
+          "fen": "2baka1nr/9/1c2b2c1/pC2p3p/1np6/5N3/P1P1P3P/2N4C1/R5r2/2BAKAB2 w - - 0 10",
+          "captured": "R",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车九平三",
+          "ucci": "a1g1",
+          "fen": "2baka1nr/9/1c2b2c1/pC2p3p/1np6/5N3/P1P1P3P/2N4C1/6R2/2BAKAB2 b - - 0 10",
+          "captured": "r",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "好，我们再往后再退一下，刚才我们说到黑方车一平七，红方炮8进4，准备压马打象。",
+      "source_explanation": "视频 12:37–13:57 逐帧核验，第 5 回合由「马3进2」分支，完整延伸至第 19 步（车九平三）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-12",
+      "course_id": "C47",
+      "title": "第2回合 炮二平四（马2进3）",
+      "parent_variation_id": "HDQ-C47-11",
+      "branch_ply": 2,
+      "source_start": "13:58",
+      "source_end": "14:56",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "r1bakabr1/9/1cn3nc1/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 b - - 0 5",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二平四",
+          "ucci": "h2f2",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR b - - 1 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR w - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R b - - 3 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马8进7",
+          "ucci": "h9g7",
+          "fen": "r1bakab1r/9/1cn3nc1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R w - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "车一平二",
           "ucci": "i0h0",
-          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 b - - 0 4",
+          "fen": "r1bakab1r/9/1cn3nc1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 b - - 5 4",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
         },
         {
           "chinese": "车9平8",
           "ucci": "i9h9",
-          "fen": "r1bakabr1/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 w - - 0 5",
+          "fen": "r1bakabr1/9/1cn3nc1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 w - - 6 5",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "r1bakabr1/9/1cn3nc1/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "那么下手棋，红方要出车了，黑方这个八路马就要动一动了。黑方这个八路马有两个地方可以跳，那一般情况下它会跳边马，如果跳正码也是可以的，形成一个平衡码阵型。",
+      "source_explanation": "视频 13:58–14:56 逐帧核验，第 2 回合由「炮二平四」分支，完整延伸至第 9 步（兵三进一）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-13",
+      "course_id": "C47",
+      "title": "第3回合 马8进9（车一平二）",
+      "parent_variation_id": "HDQ-C47-12",
+      "branch_ply": 5,
+      "source_start": "14:56",
+      "source_end": "15:54",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "r2akabr1/9/1cn1b2cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN1BCN2/9/R2AKABR1 b - - 2 6",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二平四",
+          "ucci": "h2f2",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR b - - 1 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR w - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R b - - 3 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马8进9",
+          "ucci": "h9i7",
+          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R w - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平二",
+          "ucci": "i0h0",
+          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 b - - 5 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车9平8",
+          "ucci": "i9h9",
+          "fen": "r1bakabr1/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 w - - 6 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "兵三进一",
@@ -517,25 +1691,211 @@
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "象3进5",
+          "ucci": "c9e7",
+          "fen": "r2akabr1/9/1cn1b2cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 w - - 1 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "相七进五",
+          "ucci": "c0e2",
+          "fen": "r2akabr1/9/1cn1b2cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN1BCN2/9/R2AKABR1 b - - 2 6",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        }
+      ],
+      "source_quote": "那黑方这边炮8平7，是有必要给大家说一下的。平炮对车这个地方，表面上来看黑方好像亏损了一步棋，对了个蜗居。可是接下来黑方的这个冲击足非常厉害，红方由于没有飞象下部这个冲击卒，红方必须得跳马，黑方仍然要冲。",
+      "source_explanation": "视频 14:56–15:54 逐帧核验，第 3 回合由「马8进9」分支，完整延伸至第 11 步（相七进五）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
+      "verification": {
+        "status": "video",
+        "video_checked": true,
+        "legal_moves_checked": true,
+        "fen_checked": true
+      },
+      "complete": true
+    },
+    {
+      "variation_id": "HDQ-C47-14",
+      "course_id": "C47",
+      "title": "起马局先手反宫马",
+      "parent_variation_id": "HDQ-C47-13",
+      "branch_ply": 9,
+      "source_start": "15:54",
+      "source_end": "17:50",
+      "start_fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
+      "end_fen": "r1bakabn1/9/1cn3c2/p3p3p/2p6/5NB2/P1P1P3P/1CN2C3/9/R1BAKA3 b - - 0 9",
+      "moves": [
+        {
+          "chinese": "马八进七",
+          "ucci": "b0c2",
+          "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR b - - 1 1",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒3进1",
+          "ucci": "c6c5",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN4C1/9/R1BAKABNR w - - 0 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "炮二平四",
+          "ucci": "h2f2",
+          "fen": "rnbakabnr/9/1c5c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR b - - 1 2",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马2进3",
+          "ucci": "b9c7",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2C3/9/R1BAKABNR w - - 2 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马二进三",
+          "ucci": "h0g2",
+          "fen": "r1bakabnr/9/1cn4c1/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R b - - 3 3",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马8进9",
+          "ucci": "h9i7",
+          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKAB1R w - - 4 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车一平二",
+          "ucci": "i0h0",
+          "fen": "r1bakab1r/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 b - - 5 4",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车9平8",
+          "ucci": "i9h9",
+          "fen": "r1bakabr1/9/1cn4cn/p3p1p1p/2p6/9/P1P1P1P1P/1CN2CN2/9/R1BAKABR1 w - - 6 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "兵三进一",
+          "ucci": "g3g4",
+          "fen": "r1bakabr1/9/1cn4cn/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 b - - 0 5",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         },
         {
           "chinese": "炮8平7",
           "ucci": "h7g7",
-          "fen": "r1bakabr1/9/1cn3c1n/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 w - - 0 6",
+          "fen": "r1bakabr1/9/1cn3c1n/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
           "comment": null,
-          "provenance": "transcript_exact"
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "车二进九",
+          "ucci": "h0h9",
+          "fen": "r1bakabR1/9/1cn3c1n/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKAB2 b - - 0 6",
+          "captured": "r",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马9退8",
+          "ucci": "i7h9",
+          "fen": "r1bakabn1/9/1cn3c2/p3p1p1p/2p6/6P2/P1P1P3P/1CN2CN2/9/R1BAKAB2 w - - 0 7",
+          "captured": "R",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "马三进四",
+          "ucci": "g2f4",
+          "fen": "r1bakabn1/9/1cn3c2/p3p1p1p/2p6/5NP2/P1P1P3P/1CN2C3/9/R1BAKAB2 b - - 1 7",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g6g5",
+          "fen": "r1bakabn1/9/1cn3c2/p3p3p/2p3p2/5NP2/P1P1P3P/1CN2C3/9/R1BAKAB2 w - - 0 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "相三进五",
+          "ucci": "g0e2",
+          "fen": "r1bakabn1/9/1cn3c2/p3p3p/2p3p2/5NP2/P1P1P3P/1CN1BC3/9/R1BAKA3 b - - 1 8",
+          "captured": null,
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "卒7进1",
+          "ucci": "g5g4",
+          "fen": "r1bakabn1/9/1cn3c2/p3p3p/2p6/5Np2/P1P1P3P/1CN1BC3/9/R1BAKA3 w - - 0 9",
+          "captured": "P",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
+        },
+        {
+          "chinese": "相五进三",
+          "ucci": "e2g4",
+          "fen": "r1bakabn1/9/1cn3c2/p3p3p/2p6/5NB2/P1P1P3P/1CN2C3/9/R1BAKA3 b - - 0 9",
+          "captured": "p",
+          "check": "",
+          "comment": null,
+          "provenance": "course_video"
         }
       ],
-      "source_quote": "好，那么我们这个屏风马的阵势，就给大家先介绍到这里。",
-      "source_explanation": "黑炮8平7后冲卒、飞象与红车九进一活马为后续分支，不强行合并。",
-      "course_endpoint": "book",
-      "provenance": "transcript",
+      "source_quote": "那黑方这边炮8平7，是有必要给大家说一下的。平炮对车这个地方，表面上来看黑方好像亏损了一步棋，对了个蜗居。可是接下来黑方的这个冲击足非常厉害，红方由于没有飞象下部这个冲击卒，红方必须得跳马，黑方仍然要冲。",
+      "source_explanation": "视频 15:54–17:50 逐帧核验，第 5 回合由「炮8平7」分支，完整延伸至第 17 步（相五进三）。",
+      "course_endpoint": "video_stop",
+      "provenance": "course_video",
       "verification": {
-        "status": "transcript",
-        "video_checked": false,
+        "status": "video",
+        "video_checked": true,
         "legal_moves_checked": true,
         "fen_checked": true
       },

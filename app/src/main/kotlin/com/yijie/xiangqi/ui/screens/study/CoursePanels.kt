@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -97,11 +101,18 @@ internal fun CourseBar(
             TextButton(onClick = { vm.nextLesson(1) }, enabled = idx in 0 until vm.courseLessons.size - 1) { Text("下一讲 ›") }
         }
         if (vm.lessonVars.isNotEmpty()) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            val rowState = rememberLazyListState()
+            val selectedIdx = vm.lessonVars.indexOfFirst { it.id == vm.currentVar?.id }
+            LaunchedEffect(l.id, selectedIdx) {
+                if (selectedIdx >= 0) rowState.animateScrollToItem(selectedIdx)
+            }
+            LazyRow(
+                state = rowState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                vm.lessonVars.forEachIndexed { i, v ->
+                itemsIndexed(vm.lessonVars, key = { _, v -> v.id }) { i, v ->
                     FilterChip(
                         selected = vm.currentVar?.id == v.id,
                         onClick = { vm.selectVariation(v, seek = controller != null) },

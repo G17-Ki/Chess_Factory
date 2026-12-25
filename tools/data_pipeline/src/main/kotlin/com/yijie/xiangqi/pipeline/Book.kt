@@ -94,7 +94,7 @@ fun conventionalOrientation(moves: List<Move>, seedKeys: Set<Long>, prefix: Int 
  * 开局 DAG 构建：大规模对局逐着计数（规范 Zobrist 合并转置与镜像），
  * 种子语料按“跨源取最大”合并频次并补充 ECCO 名称。
  */
-class BookBuilder(private val maxPly: Int, private val minGames: Int, private val seedMaxPly: Int = 40, private val seedMinGames: Int = 5) {
+class BookBuilder(private val maxPly: Int, private val minGames: Int, private val seedMaxPly: Int = 60, private val seedMinGames: Int = 5) {
     val acc = HashMap<Long, HashMap<Int, EdgeAcc>>(1 shl 20)
 
     /** 种子树经过的实际局面（非规范键，保留谱面左右朝向），供 [conventionalOrientation] 使用。 */

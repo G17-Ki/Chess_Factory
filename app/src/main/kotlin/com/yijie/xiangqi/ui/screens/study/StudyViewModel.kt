@@ -233,6 +233,10 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         seekRequest = VideoSeek(s * 1000L, ++seekToken)
     }
 
+    fun clearSeek(token: Int) {
+        if (seekRequest?.token == token) seekRequest = null
+    }
+
     fun nextLesson(delta: Int) {
         val l = lesson ?: return
         val i = courseLessons.indexOfFirst { it.id == l.id }
