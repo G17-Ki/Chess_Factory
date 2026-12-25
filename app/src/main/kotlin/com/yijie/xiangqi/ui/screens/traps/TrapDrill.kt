@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,8 @@ import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -189,7 +192,12 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
                             if (c.onUserMove(mv)) feedback.move(before, mv)
                         },
                     )
-                    HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                    HighlightSealOverlay(
+                        event = sealEvent,
+                        modifier = Modifier.fillMaxSize(),
+                        avoidSquare = lastMove?.to,
+                        orientation = script.userSide,
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -236,7 +244,11 @@ private fun PromptPanel(c: DrillController, remaining: Long, crimson: Color) {
         DrillPhase.AWAIT_USER -> when {
             step?.kind == StepKind.SETUP -> Triple("亲手布下埋伏", "按谱走出设伏着，引对手入彀（还需 $left 步）", scheme.primary)
             c.atKey && c.role == TrapRole.COUNTER -> Triple("对手摆出诱饵${oppNote?.let { " $it" } ?: ""} — 看破它！", "不吃诱饵，走出正着与后续（还需 $left 步）", crimson)
-            c.atKey && script.branch == DrillBranch.BAIT -> Triple("对手贪吃${oppNote?.let { " $it" } ?: ""} — 致命一击！", "痛击并连贯扩大优势（还需 $left 步）", crimson)
+            c.atKey && script.branch == DrillBranch.BAIT -> Triple(
+                "对手${if (c.trap.baitCaptures) "贪吃" else "误走"}${oppNote?.let { " $it" } ?: ""} — 致命一击！",
+                "痛击并连贯扩大优势（还需 $left 步）",
+                crimson,
+            )
             c.atKey -> Triple("对手不上当${oppNote?.let { "（$it）" } ?: ""}", "按“不上当预案”平稳衔接（还需 $left 步）", scheme.tertiary)
             else -> Triple("继续连贯走对", "${oppNote?.let { "对手 $it · " } ?: ""}还需 $left 步${if (c.offScript) " · 已脱谱，引擎验算" else ""}", scheme.primary)
         }
@@ -287,6 +299,8 @@ private fun ResultPanel(vm: TrapLabViewModel, session: DrillSession, c: DrillCon
     val crimson = cinnabar()
     val f = c.failure
     val pos = c.position
+    var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
+    val prefs = LocalAppPreferences.current
     SectionCard(if (f == null) "本题 +${session.lastPoints} 分" else "复盘 · ${f.reason.title}") {
         if (f != null) {
             chinese(pos, f.correct)?.let { InfoLine("正着（金色箭头）", accent = it, accentColor = scheme.primary) }
@@ -311,6 +325,43 @@ private fun ResultPanel(vm: TrapLabViewModel, session: DrillSession, c: DrillCon
         session.outcomeNote?.let { InfoLine(it) }
         Spacer(Modifier.height(6.dp))
         Text(c.trap.explanation, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp, color = scheme.onSurface)
+        if (f == null) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    val lastMove = c.record.lastMoveAt(c.record.size)
+                    val before = if (c.record.size > 0) c.record.positionAt(c.record.size - 1) else null
+                    val seal = when {
+                        c.role == TrapRole.COUNTER -> "排雷成功"
+                        c.script.branch == DrillBranch.BAIT -> "飞刀命中"
+                        else -> "稳妥化解"
+                    }
+                    sharePayload = SharePosterPayload.fromStrike(
+                        title = cleanTrapTitle(c.trap.name),
+                        subtitle = "${c.role.title} · ${c.opponentRank.label}对手 · 连击 ${session.streak}",
+                        sealTitle = seal,
+                        sealSubtitle = "飞刀演练",
+                        position = pos,
+                        orientation = c.script.userSide,
+                        fatalMove = lastMove,
+                        badge = MoveBadge.STRIKE,
+                        tags = listOf(
+                            "杀伤：${CoachNarrator.cpToShortLoss(c.trap.cpDrop, c.trap.cpDrop >= 1200)}",
+                            if (c.hintLevel == 0) "无提示通关" else "提示 ${c.hintLevel} 次",
+                            "本题 +${session.lastPoints} 分",
+                        ),
+                        coachQuote = CoachNarrator.narrateTrapPreview(c.trap.explanation, c.trap.cpDrop, prefs.coachTone, prefs.proMode, c.trap.baitCaptures),
+                        beforePosition = before,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("生成飞刀战报图", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+    sharePayload?.let { payload ->
+        SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
     }
 }
 

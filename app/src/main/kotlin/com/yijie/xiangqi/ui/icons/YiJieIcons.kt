@@ -155,4 +155,22 @@ object YiJieIcons {
 
     /** 返回：左折箭头。 */
     val Back: ImageVector by lazy { icon("back") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) } }
+
+    /** 分享战报图。 */
+    val Share: ImageVector by lazy {
+        icon("share") {
+            moveTo(12f, 3.5f); verticalLineTo(14.5f)
+            moveTo(8f, 7.5f); lineTo(12f, 3.5f); lineTo(16f, 7.5f)
+            moveTo(5f, 13.5f); verticalLineTo(19f); horizontalLineTo(19f); verticalLineTo(13.5f)
+        }
+    }
+
+    /** 导局 / 摆盘。 */
+    val Import: ImageVector by lazy {
+        icon("import") {
+            moveTo(12f, 3.5f); verticalLineTo(14.5f)
+            moveTo(8f, 10.5f); lineTo(12f, 14.5f); lineTo(16f, 10.5f)
+            moveTo(5f, 15.5f); verticalLineTo(19.5f); horizontalLineTo(19f); verticalLineTo(15.5f)
+        }
+    }
 }

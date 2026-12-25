@@ -46,7 +46,11 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.LocalOpenBoardEditor
+import com.yijie.xiangqi.ui.LocalOpenImportHub
 import com.yijie.xiangqi.ui.components.StatusPill
+import com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed
+import com.yijie.xiangqi.ui.screens.editor.EditorMode
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
@@ -197,6 +201,8 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val rankSide = Side.RED
     val crimson = redSideAccent()
     val proMode = LocalAppPreferences.current.proMode
+    val openImportHub = LocalOpenImportHub.current
+    val openBoardEditor = LocalOpenBoardEditor.current
 
     Column(Modifier.fillMaxSize()) {
         PaneHeader(
@@ -287,6 +293,24 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                             color = OpeningColors.Ochre,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(OpeningsPage.Repertoire) },
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CompactUtilityCard(
+                            icon = YiJieIcons.Import,
+                            title = "导局抓漏",
+                            detail = "UBB / 链接 / PGN",
+                            color = OpeningColors.Indigo,
+                            modifier = Modifier.weight(1f),
+                            onClick = { openImportHub() },
+                        )
+                        CompactUtilityCard(
+                            icon = YiJieIcons.Traps,
+                            title = "摆盘查飞刀",
+                            detail = "走3步破野路子",
+                            color = crimson,
+                            modifier = Modifier.weight(1f),
+                            onClick = { openBoardEditor(BoardEditorSeed(startMode = EditorMode.WALK_OPENING)) },
                         )
                     }
                 }

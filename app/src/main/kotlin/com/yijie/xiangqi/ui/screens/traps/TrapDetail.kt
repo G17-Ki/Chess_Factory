@@ -180,6 +180,7 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
             SectionCard("飞刀讲解") {
                 val prefs = LocalAppPreferences.current
                 val setupPos = record.positionAt(b)
+                val baitCaptures = setupPos[trap.bait.to] != 0
                 val baitCn = chinese(setupPos, trap.bait)
                 val safeCn = chinese(setupPos, trap.safeMove)
                 val refCn = record.moves.getOrNull(b + 1)?.let { m -> chinese(record.positionAt(b + 1), m) }
@@ -193,18 +194,19 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                         safeTab = safeTab,
                         tone = prefs.coachTone,
                         proMode = prefs.proMode,
+                        baitCaptures = baitCaptures,
                     )
                 }
                 Text(nar.hook, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp, color = scheme.onSurface)
                 Spacer(Modifier.height(10.dp))
                 if (prefs.proMode) {
-                    InfoLine("诱饵（被设陷方贪吃）", accent = baitCn ?: "—", accentColor = crimson)
+                    InfoLine(if (baitCaptures) "诱饵（被设陷方贪吃）" else "诱着（被设陷方易误走）", accent = baitCn ?: "—", accentColor = crimson)
                     InfoLine("稳妥应法", accent = safeCn ?: "知识库未给出", accentColor = scheme.tertiary)
                     InfoLine("设伏局面评估（设陷方）", accent = cpText(trap.evalSetupCp))
-                    InfoLine("贪吃后评估（设陷方）", accent = cpText(trap.evalAfterCp), accentColor = crimson)
+                    InfoLine(if (baitCaptures) "贪吃后评估（设陷方）" else "误走后评估（设陷方）", accent = cpText(trap.evalAfterCp), accentColor = crimson)
                     InfoLine("局势骤降 · 杀伤评级", accent = "${trap.cpDrop} · ${trap.stars} 星", accentColor = crimson)
                 } else {
-                    InfoLine("贪吃后果", accent = CoachNarrator.cpToShortLoss(trap.cpDrop, trap.cpDrop >= 1200), accentColor = crimson)
+                    InfoLine(if (baitCaptures) "贪吃后果" else "误走后果", accent = CoachNarrator.cpToShortLoss(trap.cpDrop, trap.cpDrop >= 1200), accentColor = crimson)
                     Text(nar.baitWarning, fontSize = 13.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp))
                     Spacer(Modifier.height(4.dp))
                     InfoLine("不上当预案", accent = safeCn ?: "稳步出子", accentColor = scheme.tertiary)
@@ -278,11 +280,12 @@ private fun StepCaption(trap: Trap, lines: TrapLines, safeTab: Boolean, record: 
     val victim = sideName(trap.trapper.opponent)
     val trapper = sideName(trap.trapper)
     val pos = record.positionAt(ply)
+    val baitCaptures = remember(trap.id, lines) { record.positionAt(b)[trap.bait.to] != 0 }
     val (tag, text, color) = when {
         ply == b -> Triple(
             "关键局面",
-            if (safeTab) "$victim 看破诱饵，走 ${chinese(pos, trap.safeMove) ?: "正着"}；切忌 ${chinese(pos, trap.bait) ?: "贪吃"}"
-            else "$victim 若贪走 ${chinese(pos, trap.bait) ?: "诱着"} 即中圈套",
+            if (safeTab) "$victim 看破圈套，走 ${chinese(pos, trap.safeMove) ?: "正着"}；切忌 ${chinese(pos, trap.bait) ?: if (baitCaptures) "贪吃" else "误走"}"
+            else "$victim 若${if (baitCaptures) "贪吃" else "误走"} ${chinese(pos, trap.bait) ?: "诱着"} 即中圈套",
             crimson,
         )
         ply == 0 -> Triple("起始", "共 ${record.size} 手 · 第 ${b} 手后进入关键局面（音量键 / 左右滑动逐步）", scheme.onSurfaceVariant)
@@ -292,7 +295,7 @@ private fun StepCaption(trap: Trap, lines: TrapLines, safeTab: Boolean, record: 
             val desc = when (k) {
                 StepKind.SETUP -> "布局"
                 StepKind.LURE -> "$trapper 摆出诱饵"
-                StepKind.BAIT -> "$victim 贪吃中计"
+                StepKind.BAIT -> if (baitCaptures) "$victim 贪吃中计" else "$victim 误走落套"
                 StepKind.REFUTATION -> if (LocalAppPreferences.current.proMode) {
                     "$trapper 痛击！局势骤降 ${trap.cpDrop}"
                 } else {

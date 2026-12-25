@@ -49,6 +49,7 @@ import com.yijie.xiangqi.ui.board.BoardPainter.drawLegalDot
 import com.yijie.xiangqi.ui.board.BoardPainter.drawPiece
 import com.yijie.xiangqi.ui.board.BoardPainter.drawSelectionGlow
 import com.yijie.xiangqi.ui.board.BoardPainter.drawStatic
+import com.yijie.xiangqi.ui.board.BoardPainter.drawWarningRing
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,6 +83,7 @@ fun XiangqiBoard(
     arrows: List<BoardArrow> = emptyList(),
     badges: List<BoardBadge> = emptyList(),
     hints: Set<Int> = emptySet(),
+    warningSquares: Set<Int> = emptySet(),
     selectableSide: Side? = position.sideToMove,
     interactive: Boolean = true,
     inputLocked: Boolean = false,
@@ -92,6 +94,8 @@ fun XiangqiBoard(
     state: BoardState = rememberBoardState(),
     onSwipe: ((Int) -> Unit)? = null,
     onIllegalMove: (() -> Unit)? = null,
+    onEditTap: ((Int) -> Unit)? = null,
+    onEditDrag: ((from: Int, to: Int?) -> Unit)? = null,
     onMove: (Move) -> Unit = {},
 ) {
     val palette = LocalBoardPalette.current
@@ -171,6 +175,8 @@ fun XiangqiBoard(
     val latestOnMove by rememberUpdatedState(onMove)
     val latestOnSwipe by rememberUpdatedState(onSwipe)
     val latestOnIllegal by rememberUpdatedState(onIllegalMove)
+    val latestOnEditTap by rememberUpdatedState(onEditTap)
+    val latestOnEditDrag by rememberUpdatedState(onEditDrag)
     val latestLegal by rememberUpdatedState(legalTargets)
 
     fun canSelect(sq: Int): Boolean {
@@ -191,6 +197,41 @@ fun XiangqiBoard(
             val down = awaitFirstDown(requireUnconsumed = false)
             val g = latestGeometry ?: return@awaitEachGesture
             val downSq = g.hitTest(down.position)
+            val editTap = latestOnEditTap
+            val editDrag = latestOnEditDrag
+            if (editTap != null) {
+                val hasPiece = downSq != null && latestPosition[downSq] != 0 && editDrag != null
+                var dragging = false
+                var last = down.position
+                val slop = viewConfiguration.touchSlop
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        last = change.position
+                        break
+                    }
+                    last = change.position
+                    val delta = last - down.position
+                    if (!dragging && hasPiece && delta.getDistance() > slop) {
+                        dragging = true
+                        state.startDrag(downSq!!, last)
+                    }
+                    if (dragging) {
+                        state.dragPosition = last
+                        change.consume()
+                    }
+                }
+                if (dragging) {
+                    val from = downSq!!
+                    val target = g.hitTest(last, tolerance = 0.62f)
+                    state.endDrag()
+                    if (target != from) editDrag?.invoke(from, target)
+                } else if (downSq != null) {
+                    editTap(downSq)
+                }
+                return@awaitEachGesture
+            }
             val interactiveNow = canInteract
             val ownPiece = interactiveNow && downSq != null && canSelect(downSq)
             var dragging = false
@@ -273,6 +314,7 @@ fun XiangqiBoard(
                 val animating = diff != null && t < 1f
 
                 lastMove?.let { drawLastMove(g, it, palette.lastMove) }
+                for (sq in warningSquares) drawWarningRing(g.center(sq), c)
                 for (sq in hints) drawHint(g.center(sq), c, palette.hint, pulse)
                 if (selected != null && !blind) drawSelectionGlow(g.center(selected), c, palette.selection, pulse)
 
@@ -329,7 +371,7 @@ fun XiangqiBoard(
                     val p = snapshot[state.dragFrom]
                     sprites[p]?.let { drawPiece(it, state.dragPosition, diameter, palette, lift = 1f) }
                     g.hitTest(state.dragPosition, 0.62f)?.let { target ->
-                        if (legalTargets.any { it.to == target }) drawHint(g.center(target), c, palette.selection, 1f)
+                        if (latestOnEditTap != null || legalTargets.any { it.to == target }) drawHint(g.center(target), c, palette.selection, 1f)
                     }
                 }
             },

@@ -457,6 +457,9 @@ object GameImporter {
 
     fun importText(text: String): Result {
         val t = text.trim()
+        if (DhtmlXq.isDhtmlXq(t)) {
+            return Result(listOf(DhtmlXq.parse(t)), "DHTMLXQ")
+        }
         // 单行 FEN
         Fen.parseOrNull(t)?.let { return Result(listOf(GameTree(Fen.format(it))), "FEN") }
         if (t.lines().size == 1) {

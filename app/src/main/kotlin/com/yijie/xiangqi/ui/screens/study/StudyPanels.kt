@@ -61,6 +61,8 @@ import com.yijie.xiangqi.ui.board.EvalGraph
 import com.yijie.xiangqi.ui.components.SectionCard
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import com.yijie.xiangqi.ui.theme.blackSideAccent
 import com.yijie.xiangqi.ui.theme.redSideAccent
@@ -267,9 +269,11 @@ internal fun ReportPanel(
     val evals = vm.evalCurve()
     val turning = vm.turningPoints()
     val offBook = vm.courseOffBook
-    val diagSide = g?.userSide ?: defaultSide
+    var selectedSide by remember(vm.game?.key, g?.userSide, defaultSide) { mutableStateOf(g?.userSide ?: defaultSide) }
+    var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
+    val diagSide = selectedSide
     SectionCard(if (prefs.proMode) "专业复盘报告" else "私教复盘诊断") {
-        // 顶部 C 位：一句话病根 + 明日处方直达
+        // 顶部 C 位：一句话病根 + 显性红/黑视角切换 + 明日处方直达
         if (report != null) {
             val diag = remember(report, diagSide, offBook?.deviationPly, prefs.coachTone, prefs.proMode) {
                 CoachNarrator.diagnoseGame(
@@ -293,10 +297,11 @@ internal fun ReportPanel(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusPill("私教诊断 · ${prefs.coachTone.shortLabel}", color = accent)
                     Spacer(Modifier.weight(1f))
-                    Text(if (diagSide == Side.RED) "执红视角" else "执黑视角", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    SideSwitchChip("我执红", selected = diagSide == Side.RED, accent = crimson) { selectedSide = Side.RED }
+                    SideSwitchChip("我执黑", selected = diagSide == Side.BLACK, accent = scheme.onSurface) { selectedSide = Side.BLACK }
                 }
                 Text(diag.headline, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface, lineHeight = 21.sp)
                 Text(diag.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, lineHeight = 19.sp)
@@ -314,7 +319,7 @@ internal fun ReportPanel(
                             enabled = !vm.reportMistakeSaving && saved == null,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(if (saved != null) "✓ 已收错题" else "收进错题快反($totalBad)", maxLines = 1)
+                            Text(if (saved != null) "✓ 已收错题" else "收错题($totalBad)", maxLines = 1)
                         }
                     } else if (offBook != null) {
                         OutlinedButton(onClick = { onPracticeCourseVar(offBook) }, modifier = Modifier.weight(1f)) {
@@ -382,7 +387,29 @@ internal fun ReportPanel(
             else -> {
                 ReportSummary(report, g)
                 Spacer(Modifier.height(10.dp))
-                ReportMistakeCapture(vm, report, g?.userSide ?: defaultSide)
+                FilledTonalButton(
+                    onClick = {
+                        sharePayload = SharePosterPayload.fromReviewReport(
+                            report = report,
+                            userSide = diagSide,
+                            title = g?.title ?: "全盘复盘战报",
+                            redPlayer = g?.redName,
+                            blackPlayer = g?.blackName,
+                            result = g?.result ?: "*",
+                            tone = prefs.coachTone,
+                            proMode = prefs.proMode,
+                            offBookPly = offBook?.deviationPly,
+                            offBookName = offBook?.hit?.lessonTitle,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                ) {
+                    Icon(YiJieIcons.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("生成新中式复盘战报图", maxLines = 1)
+                }
+                Spacer(Modifier.height(10.dp))
+                ReportMistakeCapture(vm, report, selectedSide = selectedSide, onSelectSide = { selectedSide = it })
             }
         }
         if (offBook != null) {
@@ -395,12 +422,42 @@ internal fun ReportPanel(
             )
         }
     }
+    sharePayload?.let { payload ->
+        SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
+    }
 }
 
 @Composable
-private fun ReportMistakeCapture(vm: StudyViewModel, report: GameReport, initialSide: Side) {
+private fun SideSwitchChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    var selectedSide by remember(vm.game?.key, initialSide) { mutableStateOf(initialSide) }
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (selected) accent.copy(alpha = 0.16f) else scheme.surface.copy(alpha = 0.72f))
+            .border(1.dp, if (selected) accent else scheme.outlineVariant.copy(alpha = 0.6f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    ) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) accent else scheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+private fun ReportMistakeCapture(
+    vm: StudyViewModel,
+    report: GameReport,
+    selectedSide: Side,
+    onSelectSide: (Side) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
     val badCount = remember(report, selectedSide) {
         report.plies.count { it.mover == selectedSide && (it.badge == MoveBadge.MISTAKE || it.badge == MoveBadge.BLUNDER) }
     }
@@ -418,12 +475,12 @@ private fun ReportMistakeCapture(vm: StudyViewModel, report: GameReport, initial
             Text("复盘收错题", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             FilterChip(
                 selected = selectedSide == Side.RED,
-                onClick = { selectedSide = Side.RED },
+                onClick = { onSelectSide(Side.RED) },
                 label = { Text("我执红") },
             )
             FilterChip(
                 selected = selectedSide == Side.BLACK,
-                onClick = { selectedSide = Side.BLACK },
+                onClick = { onSelectSide(Side.BLACK) },
                 label = { Text("我执黑") },
             )
         }

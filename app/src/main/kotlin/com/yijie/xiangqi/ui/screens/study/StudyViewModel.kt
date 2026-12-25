@@ -341,18 +341,42 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     fun handle(req: NavRequest.Study) {
         when {
             req.lessonId != null -> openLesson(req.lessonId, req.variationId, req.autoSeek)
-            req.masterGameId != null -> openMaster(req.masterGameId, req.startPly)
-            req.userGameId != null -> openUser(req.userGameId, req.startPly)
-            else -> open(StudyGame.fromLine(req.startFen, req.moves, req.title), req.startPly)
+            req.masterGameId != null -> openMaster(req.masterGameId, req.startPly, req.autoAnalyze)
+            req.userGameId != null -> openUser(req.userGameId, req.startPly, req.autoAnalyze)
+            else -> {
+                open(
+                    StudyGame.fromLine(
+                        startFen = req.startFen,
+                        uci = req.moves,
+                        title = req.title,
+                        userSide = req.userSide,
+                        redName = req.redName,
+                        blackName = req.blackName,
+                    ),
+                    req.startPly,
+                )
+                if (req.autoAnalyze && record.size > 0 && report == null) {
+                    analysisWanted = true
+                    startAnalysis(0)
+                }
+            }
         }
     }
 
-    fun openMaster(id: Long, startPly: Int = 0) {
+    fun openMaster(id: Long, startPly: Int = 0, autoAnalyze: Boolean = false) {
         loading = "正在载入名局…"
         viewModelScope.launch {
             try {
                 val g = withContext(Dispatchers.IO) { graph.knowledge().game(id) }
-                if (g == null) message = "名局 #$id 不存在" else open(StudyGame.fromMaster(g), startPly)
+                if (g == null) {
+                    message = "名局 #$id 不存在"
+                } else {
+                    open(StudyGame.fromMaster(g), startPly)
+                    if (autoAnalyze && record.size > 0 && report == null) {
+                        analysisWanted = true
+                        startAnalysis(0)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -363,12 +387,20 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         }
     }
 
-    fun openUser(id: Long, startPly: Int = 0) {
+    fun openUser(id: Long, startPly: Int = 0, autoAnalyze: Boolean = false) {
         loading = "正在载入对局…"
         viewModelScope.launch {
             try {
                 val e = withContext(Dispatchers.IO) { graph.library.game(id) }
-                if (e == null) message = "对局已删除" else open(StudyGame.fromUser(e), startPly)
+                if (e == null) {
+                    message = "对局已删除"
+                } else {
+                    open(StudyGame.fromUser(e), startPly)
+                    if (autoAnalyze && record.size > 0 && report == null) {
+                        analysisWanted = true
+                        startAnalysis(0)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

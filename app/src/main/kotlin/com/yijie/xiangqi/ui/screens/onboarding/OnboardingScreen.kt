@@ -63,6 +63,8 @@ import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.SealEvent
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.redSideAccent
@@ -100,6 +102,7 @@ fun OnboardingOverlay(
     var finishing by remember { mutableStateOf(false) }
     var appliedStarterCount by remember { mutableIntStateOf(0) }
     var waitingOpponent by remember { mutableStateOf(false) }
+    var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
     val boardState = rememberBoardState()
 
     // 预演示：自动走出诱导着与对手贪吃着
@@ -318,7 +321,12 @@ fun OnboardingOverlay(
                             }
                         },
                     )
-                    HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                    HighlightSealOverlay(
+                        event = sealEvent,
+                        modifier = Modifier.fillMaxSize(),
+                        avoidSquare = lastMove?.to,
+                        orientation = orientation,
+                    )
                 }
             }
         }
@@ -426,7 +434,7 @@ fun OnboardingOverlay(
                                         val exp = sc.expectedMoveAt(ply)
                                         if (exp != null && boardPos.isLegal(exp)) {
                                             hintMove = exp
-                                            coachMsg = "提示：试试金色箭头指的「${com.yijie.xiangqi.core.Notation.toChinese(boardPos, exp)}」！"
+                                            coachMsg = "提示：试试绿金箭头指的「${com.yijie.xiangqi.core.Notation.toChinese(boardPos, exp)}」！"
                                         }
                                     },
                                     modifier = Modifier.weight(1f),
@@ -499,6 +507,27 @@ fun OnboardingOverlay(
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val before = if (sc != null && ply > 0) sc.record.positionAt(ply - 1) else null
+                                    sharePayload = SharePosterPayload.fromStrike(
+                                        title = sc?.trap?.name ?: "初战破飞刀",
+                                        subtitle = "弈阶破冰挑战 · ${tier.title}",
+                                        sealTitle = "飞刀命中",
+                                        sealSubtitle = "初战告捷",
+                                        position = boardPos,
+                                        orientation = orientation,
+                                        fatalMove = lastMove,
+                                        badge = MoveBadge.STRIKE,
+                                        tags = listOf(tier.title, "${sc?.userMovesTotal ?: 2} 步破局", "首战告捷"),
+                                        coachQuote = tier.winLine,
+                                        beforePosition = before,
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            ) {
+                                Text("分享首胜战报图", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
                             Button(
                                 onClick = { completeAndEnter() },
                                 enabled = !finishing,
@@ -516,5 +545,8 @@ fun OnboardingOverlay(
                 }
             }
         }
+    }
+    sharePayload?.let { payload ->
+        SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
     }
 }

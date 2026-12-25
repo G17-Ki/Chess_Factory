@@ -134,7 +134,7 @@ internal fun MasteryMistakes(onDrill: (DrillRequest) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InkButton(
-                        if (proMode) "FSRS 错题复习（$dueMistakeCards）" else "错题复习（$dueMistakeCards）",
+                        if (proMode) "FSRS 复习（$dueMistakeCards）" else "错题复习（$dueMistakeCards）",
                         Modifier.weight(1f),
                         enabled = dueMistakeCards > 0,
                     ) {

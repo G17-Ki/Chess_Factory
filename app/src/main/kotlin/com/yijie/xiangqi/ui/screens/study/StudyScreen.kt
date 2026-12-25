@@ -68,6 +68,8 @@ import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.LocalOpenBoardEditor
+import com.yijie.xiangqi.ui.LocalOpenImportHub
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.AutoplayEffect
 import com.yijie.xiangqi.ui.board.BoardArrow
@@ -108,6 +110,8 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     val nav = LocalAppNavigator.current
     val feedback = LocalGameFeedback.current
     val clipboard = LocalClipboardManager.current
+    val openImportHub = LocalOpenImportHub.current
+    val openBoardEditor = LocalOpenBoardEditor.current
     val vm: StudyViewModel = viewModel { StudyViewModel(graph) }
     val settings by graph.settings.settings.collectAsState(initial = Settings())
 
@@ -284,20 +288,33 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 }
             } else {
                 ScreenHeader(
-                    title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "课程研习",
+                    title = vm.game?.title?.let { if (it.length > 16) it.take(16) + "…" else it } ?: "课程研习",
                     subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
                     modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
                 ) {
+                    StatusPill(
+                        "导局",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { openImportHub() },
+                    )
+                    Spacer(Modifier.width(4.dp))
                     ProModePill(
                         proMode = proMode,
                         onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     when {
                         vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
                         vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
-                        report != null -> StatusPill("红${report.red.performance.label} · 黑${report.black.performance.label}")
+                        report != null -> {
+                            val label = if (report.red.performance.reliable || report.black.performance.reliable) {
+                                "红${report.red.performance.label} · 黑${report.black.performance.label}"
+                            } else {
+                                "已复盘"
+                            }
+                            StatusPill(label)
+                        }
                         vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
                         else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
                     }
@@ -360,7 +377,12 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                                     vm.play(mv)
                                 },
                             )
-                            HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                            HighlightSealOverlay(
+                                event = sealEvent,
+                                modifier = Modifier.fillMaxSize(),
+                                avoidSquare = lastMove?.to,
+                                orientation = orientation,
+                            )
                         }
                     }
                 }
@@ -464,7 +486,12 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                             clipboard.setText(AnnotatedString(vm.pgnText()))
                             vm.message = "棋谱已复制到剪贴板"
                         })
-                        DropdownMenuItem(text = { Text("导入棋谱…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
+                        DropdownMenuItem(text = { Text("导局 / 粘贴棋谱…") }, onClick = { menu = false; openImportHub() })
+                        DropdownMenuItem(text = { Text("摆盘 / 查野路子飞刀…") }, onClick = {
+                            menu = false
+                            openBoardEditor(com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed(initialFen = fen, startMode = com.yijie.xiangqi.ui.screens.editor.EditorMode.SETUP_POSITION, sourceLabel = "来自打谱台当前局面"))
+                        })
+                        DropdownMenuItem(text = { Text("导入本地文件…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
                         DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
                         DropdownMenuItem(text = { Text("名局库（进阶）…") }, onClick = { menu = false; showMasters = true })
                         if (vm.branched) {

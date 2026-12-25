@@ -153,4 +153,37 @@ class RealKnowledgeDbTest {
             assertTrue("破冰飞刀 ID=$id 应包含至少 $minUserMoves 步用户反杀（实为 $userMoves）", userMoves >= minUserMoves)
         }
     }
+
+    @Test fun positionLookupHitsTrapAndCourseInNormalAndMirroredOrientations() {
+        val kb = kb!!
+        val trap170 = kb.trap(170L)!!
+        val setupPos = Fen.parse(trap170.setupFen, strict = false)
+        val baitPos = Fen.parse(trap170.baitFen, strict = false)
+
+        // 1. 正常朝向命中 ON_SETUP 与 AFTER_BAIT
+        val setupRes = kb.lookupPosition(setupPos)
+        val setupHit = setupRes.traps.firstOrNull { it.trap.id == 170L && it.stage == TrapHitStage.ON_SETUP }
+        assertNotNull("原始设伏盘面应命中 ID=170", setupHit)
+        assertTrue(setupPos.isLegal(setupHit!!.bait))
+
+        val baitRes = kb.lookupPosition(baitPos)
+        val baitHit = baitRes.traps.firstOrNull { it.trap.id == 170L && it.stage == TrapHitStage.AFTER_BAIT }
+        assertNotNull("原始诱着盘面应命中 ID=170", baitHit)
+        assertTrue(baitPos.isLegal(baitHit!!.refutation))
+
+        // 2. 左右镜像朝向同样 O(1) 命中，且反镜像后的破招合法
+        val mirroredBait = baitPos.mirrored()
+        val mirrorRes = kb.lookupPosition(mirroredBait)
+        val mirrorHit = mirrorRes.traps.firstOrNull { it.trap.id == 170L && it.stage == TrapHitStage.AFTER_BAIT }
+        assertNotNull("左右镜像盘面也必须命中 ID=170", mirrorHit)
+        assertTrue("反镜像后的破招 ${mirrorHit!!.refutation.uci} 必须合法", mirroredBait.isLegal(mirrorHit.refutation))
+
+        // 3. 镜像开局（炮八平五 b2e2，而非炮二平五 h2e2）应同样命中 48 讲课程与开局库
+        val leftCannon = Position.startpos().also { it.makeMove(com.yijie.xiangqi.core.Move.parse("b2e2")) }
+        val courseLookup = kb.lookupPosition(leftCannon)
+        assertTrue("左中炮（镜像朝向）也应命中 48 讲课程", courseLookup.courses.isNotEmpty())
+        courseLookup.courses.take(5).forEach { c ->
+            c.actualNextMove?.let { m -> assertTrue("反镜像课程推荐招 ${m.uci} 必须合法", leftCannon.isLegal(m)) }
+        }
+    }
 }

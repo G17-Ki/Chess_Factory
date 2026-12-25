@@ -10,6 +10,7 @@ import com.yijie.xiangqi.data.engine.EngineBackend
 import com.yijie.xiangqi.data.engine.EngineService
 import com.yijie.xiangqi.data.engine.MoveAdvisor
 import com.yijie.xiangqi.data.importer.Importers
+import com.yijie.xiangqi.data.importer.ShareLinkFetcher
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.KnowledgeInstaller
 import com.yijie.xiangqi.data.settings.SettingsRepository
@@ -93,6 +94,8 @@ class DataGraph private constructor(context: Context) {
     val importers: Importers by lazy {
         Importers(openSqlite = { AndroidSqlDb.openReadOnly(it) }, tempDir = File(app.cacheDir, "import").apply { mkdirs() })
     }
+
+    val shareLinkFetcher: ShareLinkFetcher by lazy { ShareLinkFetcher(http) }
 
     companion object {
         @Volatile private var instance: DataGraph? = null

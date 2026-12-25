@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.PuzzleKinds
+import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
@@ -211,14 +215,51 @@ fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier =
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
                             )
                         }
-                        FilledTonalButton(
-                            onClick = { sameThemePuzzle() },
-                            enabled = kb != null && !pm.verifying,
-                            modifier = Modifier
+                        var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
+                        Row(
+                            Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("同类型再练 1 题", maxLines = 1)
+                            if (pm.status == PuzzleModel.Status.SOLVED) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val lastMv = pm.record.lastMoveAt(pm.record.size)
+                                        val before = if (pm.record.size > 0) pm.record.positionAt(pm.record.size - 1) else null
+                                        sharePayload = SharePosterPayload.fromStrike(
+                                            title = p.title.ifBlank { "${kindLabel(p.kind)}破局" },
+                                            subtitle = "${kindLabel(p.kind)}专题 · 战术等级分 ${pm.rating}",
+                                            sealTitle = if (p.kind == PuzzleKinds.MATE) "绝杀收官" else "妙手破局",
+                                            sealSubtitle = "战术题战报",
+                                            position = pm.position,
+                                            orientation = pm.solverSide,
+                                            fatalMove = lastMv,
+                                            badge = MoveBadge.BRILLIANT,
+                                            tags = listOfNotNull(
+                                                "等级分 ${pm.rating}",
+                                                if (pm.wrong == 0 && !pm.usedHint) "一次通关" else "错 ${pm.wrong} 次",
+                                                p.mate?.let { "${(it + 1) / 2} 步绝杀" },
+                                            ),
+                                            coachQuote = p.explanation.ifBlank { "关键一击精准入局，战术嗅觉越来越敏锐！" },
+                                            beforePosition = before,
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("分享战报图", maxLines = 1)
+                                }
+                            }
+                            FilledTonalButton(
+                                onClick = { sameThemePuzzle() },
+                                enabled = kb != null && !pm.verifying,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("同类型再练 1 题", maxLines = 1)
+                            }
+                        }
+                        sharePayload?.let { payload ->
+                            SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
                         }
                     }
                 }

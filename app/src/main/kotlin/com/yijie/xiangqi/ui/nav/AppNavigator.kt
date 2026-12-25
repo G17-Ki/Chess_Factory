@@ -55,6 +55,11 @@ sealed interface NavRequest {
         val moves: List<String> = emptyList(),
         val title: String = "",
         val startPly: Int = 0,
+        /** true 时打开后立即在后台触发倒序 TT 全盘复盘（剪贴板/导局一键抓漏专用）。 */
+        val autoAnalyze: Boolean = false,
+        val userSide: com.yijie.xiangqi.core.Side? = null,
+        val redName: String? = null,
+        val blackName: String? = null,
     ) : NavRequest { override val tab get() = AppTab.STUDY }
 
     /** 切换到进阶实战下的指定分段（0=实战陪练，1=战术专题，2=残局精练，3=对局记录），不重置进行中的对局。 */

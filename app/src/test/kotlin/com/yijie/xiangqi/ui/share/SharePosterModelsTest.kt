@@ -1,0 +1,113 @@
+package com.yijie.xiangqi.ui.share
+
+import androidx.compose.ui.Alignment
+import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Position
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.core.Square
+import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.analysis.GameReport
+import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.analysis.Performance
+import com.yijie.xiangqi.training.analysis.PlyAnalysis
+import com.yijie.xiangqi.training.analysis.SideStats
+import com.yijie.xiangqi.ui.components.sealPlacementFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SharePosterModelsTest {
+
+    @Test
+    fun highlightSealAvoidsUpperRightQuadrant() {
+        // 红方视角：右上角（file=7, rank=8）应自动避让至左上角 TopStart (+5°)
+        val (alignRed, rotRed) = sealPlacementFor(Square.of(7, 8), Side.RED)
+        assertEquals(Alignment.TopStart, alignRed)
+        assertEquals(5f, rotRed, 1e-4f)
+
+        // 红方视角：左下角（file=1, rank=2）保持默认右上角 TopEnd (-5°)
+        val (alignSafe, rotSafe) = sealPlacementFor(Square.of(1, 2), Side.RED)
+        assertEquals(Alignment.TopEnd, alignSafe)
+        assertEquals(-5f, rotSafe, 1e-4f)
+
+        // 黑方翻转视角：视觉右上角对应棋盘 (file=1, rank=1)
+        val (alignBlack, rotBlack) = sealPlacementFor(Square.of(1, 1), Side.BLACK)
+        assertEquals(Alignment.TopStart, alignBlack)
+        assertEquals(5f, rotBlack, 1e-4f)
+    }
+
+    @Test
+    fun reviewReportPayloadPicksHighlightAndRespectsPrivacySwitch() {
+        val p0 = Position.startpos()
+        val m1 = Move.parse("h2e2")
+        val p1 = p0.copy().also { it.makeMove(m1) }
+        val m2 = Move.parse("h9g7")
+        val p2 = p1.copy().also { it.makeMove(m2) }
+        val m3 = Move.parse("h0g2")
+
+        val plies = listOf(
+            PlyAnalysis(
+                ply = 1, move = m1, mover = Side.RED, chinese = "炮二平五",
+                fenBefore = Fen.format(p0),
+                evalBeforeRed = 20, evalAfterRed = 30, winBefore = 0.52, winAfter = 0.54,
+                cpLoss = 0, badge = MoveBadge.GOOD, bestMove = m1, bestLine = listOf(m1),
+                secondGapCp = 25, accuracy = 100.0, explanation = null,
+            ),
+            PlyAnalysis(
+                ply = 2, move = m2, mover = Side.BLACK, chinese = "马8进7",
+                fenBefore = Fen.format(p1),
+                evalBeforeRed = 30, evalAfterRed = 25, winBefore = 0.46, winAfter = 0.47,
+                cpLoss = 0, badge = MoveBadge.GOOD, bestMove = m2, bestLine = listOf(m2),
+                secondGapCp = 15, accuracy = 100.0, explanation = null,
+            ),
+            PlyAnalysis(
+                ply = 3, move = m3, mover = Side.RED, chinese = "马二进三",
+                fenBefore = Fen.format(p2),
+                evalBeforeRed = 25, evalAfterRed = 180, winBefore = 0.53, winAfter = 0.72,
+                cpLoss = 0, badge = MoveBadge.BRILLIANT, bestMove = m3, bestLine = listOf(m3),
+                secondGapCp = 160, accuracy = 100.0, explanation = null,
+            ),
+        )
+        val report = GameReport(
+            startFen = Position.START_FEN,
+            plies = plies,
+            evalCurve = listOf(20, 30, 25, 180),
+            winCurve = listOf(0.52, 0.54, 0.53, 0.72),
+            red = SideStats(92.0, 12, mapOf(MoveBadge.BRILLIANT to 1, MoveBadge.GOOD to 1), Performance(Rank.L8, false)),
+            black = SideStats(85.0, 22, mapOf(MoveBadge.GOOD to 1), Performance(Rank.L7, false)),
+            turningPoints = listOf(3),
+        )
+
+        assertEquals(3, SharePosterPayload.pickHighlightPly(report, Side.RED))
+
+        val payload = SharePosterPayload.fromReviewReport(
+            report = report,
+            userSide = Side.RED,
+            title = "中炮破屏风",
+            redPlayer = "张三",
+            blackPlayer = "李四",
+            result = "1-0",
+        )
+        assertTrue(payload.subtitle(hidePlayerNames = false).contains("张三"))
+        assertTrue(payload.subtitle(hidePlayerNames = false).contains("李四"))
+        assertFalse(payload.subtitle(hidePlayerNames = true).contains("张三"))
+        assertFalse(payload.subtitle(hidePlayerNames = true).contains("李四"))
+        assertTrue(payload.subtitle(hidePlayerNames = true).contains("红方 对 黑方"))
+
+        val namedTitlePayload = SharePosterPayload.fromReviewReport(
+            report = report.copy(
+                red = report.red.copy(performance = Performance(Rank.L8, false, reliable = false)),
+            ),
+            userSide = Side.RED,
+            title = "张三 对 李四",
+            redPlayer = "张三",
+            blackPlayer = "李四",
+            result = "1-0",
+        )
+        assertEquals("张三 对 李四", namedTitlePayload.displayTitle(hidePlayerNames = false))
+        assertEquals("实战复盘战报", namedTitlePayload.displayTitle(hidePlayerNames = true))
+        assertEquals("全盘稳健", namedTitlePayload.sealTitle)
+    }
+}

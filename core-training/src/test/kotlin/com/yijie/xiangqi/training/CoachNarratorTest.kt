@@ -97,21 +97,27 @@ class CoachNarratorTest {
         val hiddenThreat = CoachNarrator.narrateBlunderGuard(before, played, 850, punish, showThreat = false, CoachTone.DIRECT, proMode = false)
 
         assertTrue(directStd.title.contains("白丢一车"))
+        assertTrue(directStd.title.contains("撞枪口上了"))
         assertTrue(directStd.body.contains("车1进8"))
         assertTrue(calmPro.title.contains("8.5 分"))
         assertNotEquals(directStd.title, calmPro.title)
         assertFalse(hiddenThreat.body.contains("车1进8"))
 
-        val trapDirect = CoachNarrator.narrateTrap("局势骤降 700 cp", "马8进7", "卒7进1", "车二进六", 700, safeTab = false, CoachTone.DIRECT, proMode = false)
-        val trapCalm = CoachNarrator.narrateTrap("局势骤降 700 cp", "马8进7", "卒7进1", "车二进六", 700, safeTab = false, CoachTone.CALM, proMode = false)
+        val trapDirect = CoachNarrator.narrateTrap("局势骤降 700 cp", "马8进7", "卒7进1", "车二进六", 700, safeTab = false, CoachTone.DIRECT, proMode = false, baitCaptures = false)
+        val trapCalm = CoachNarrator.narrateTrap("局势骤降 700 cp", "马8进7", "卒7进1", "车二进六", 700, safeTab = false, CoachTone.CALM, proMode = false, baitCaptures = false)
+        val trapCapture = CoachNarrator.narrateTrap("局势骤降 700 cp", "车8进6", "卒7进1", "车二进六", 700, safeTab = false, CoachTone.DIRECT, proMode = false, baitCaptures = true)
         assertTrue(trapDirect.hook.contains("相当于白丢一车"))
+        assertTrue("非吃子诱着应使用误走而非贪走: ${trapDirect.hook}", trapDirect.hook.contains("误走") && !trapDirect.hook.contains("贪走"))
+        assertTrue("沉稳派非吃子诱着不应称对手失误为诱饵: ${trapCalm.hook}", trapCalm.hook.contains("随手走") && !trapCalm.hook.contains("诱饵"))
+        assertTrue("吃子诱着应使用贪吃: ${trapCapture.hook}", trapCapture.hook.contains("贪吃"))
         assertNotEquals(trapDirect.hook, trapCalm.hook)
 
         // 数据库自动生成的引擎分差模板在标准模式下必须翻译为大白话，Pro 模式保留原文
         val rawDbExp = "红方设伏：对方若走将6进1（看似自然的一步），即遭炮五平四 痛击，局面约损失 1974 分（惩罚着领先次选 1915 分）。引擎评估 +20.00（红方视角）。"
-        val stdPreview = CoachNarrator.narrateTrapPreview(rawDbExp, 1974, CoachTone.DIRECT, proMode = false)
-        val proPreview = CoachNarrator.narrateTrapPreview(rawDbExp, 1974, CoachTone.DIRECT, proMode = true)
-        assertTrue("标准模式应提取诱饵与痛击着法: $stdPreview", stdPreview.contains("将6进1") && stdPreview.contains("炮五平四") && stdPreview.contains("绝杀"))
+        val stdPreview = CoachNarrator.narrateTrapPreview(rawDbExp, 1974, CoachTone.DIRECT, proMode = false, baitCaptures = false)
+        val proPreview = CoachNarrator.narrateTrapPreview(rawDbExp, 1974, CoachTone.DIRECT, proMode = true, baitCaptures = false)
+        assertTrue("标准模式应提取诱着与痛击着法并标注误走: $stdPreview", stdPreview.contains("误走「将6进1」") && stdPreview.contains("炮五平四") && stdPreview.contains("绝杀"))
+        assertFalse("非吃子不应强套贪走: $stdPreview", stdPreview.contains("贪走") || stdPreview.contains("贪吃"))
         assertFalse("标准模式不应保留引擎评估分差: $stdPreview", stdPreview.contains("1974") || stdPreview.contains("引擎评估"))
         assertEquals(rawDbExp, proPreview)
         assertNoForbiddenSlang(directStd.title, directStd.body, calmPro.title, calmPro.body, trapDirect.hook, trapCalm.hook, stdPreview)

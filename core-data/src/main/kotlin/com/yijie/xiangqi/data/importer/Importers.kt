@@ -2,6 +2,7 @@ package com.yijie.xiangqi.data.importer
 
 import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.game.Cbr
+import com.yijie.xiangqi.core.game.DhtmlXq
 import com.yijie.xiangqi.core.game.FormatException
 import com.yijie.xiangqi.core.game.GameImporter
 import com.yijie.xiangqi.core.game.GameNode
@@ -19,6 +20,7 @@ enum class ImportFormat(val label: String) {
     CBR("象棋桥 CBR 棋谱"),
     CBL("象棋桥 CBL 棋库"),
     OBK("OBK 开局库"),
+    DHTMLXQ("东萍/天天象棋 UBB"),
     PGN("PGN 棋谱"),
     FEN("FEN 局面"),
     TEXT("中文文本棋谱"),
@@ -62,6 +64,7 @@ class Importers(
         if (Cbr.isCbl(bytes)) return ImportFormat.CBL
         if (Cbr.isCbr(bytes)) return ImportFormat.CBR
         val text = TextDecoding.decode(bytes).trim()
+        if (DhtmlXq.isDhtmlXq(text)) return ImportFormat.DHTMLXQ
         if (text.lines().size == 1 && runCatching { Fen.parse(text, strict = false) }.isSuccess) return ImportFormat.FEN
         if (lower.endsWith(".pgn") || text.contains(Regex("\\[\\w+\\s+\"")) || text.contains(Regex("(^|\\s)1\\s*\\."))) return ImportFormat.PGN
         return ImportFormat.TEXT

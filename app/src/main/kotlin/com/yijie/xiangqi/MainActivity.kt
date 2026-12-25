@@ -22,10 +22,18 @@ import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 
 class MainActivity : ComponentActivity() {
+    /** 仅在窗口重新获得前台焦点时递增（严格遵守 Android 10+ 剪贴板读取时机限制）。 */
+    private val windowFocusTick = mutableIntStateOf(0)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) windowFocusTick.intValue++
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -51,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     LocalDataGraph provides app.graph,
                     LocalAppNavigator provides nav,
                 ) {
-                    YiJieAppShell()
+                    YiJieAppShell(focusTick = windowFocusTick.intValue)
                 }
             }
         }

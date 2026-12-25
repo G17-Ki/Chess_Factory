@@ -16,11 +16,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +35,10 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.Endgame
+import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.board.MoveListStrip
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
 import com.yijie.xiangqi.ui.components.BoardScrollColumn
@@ -216,6 +223,38 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
             )
+            var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
+            if (status == EndgameStatus.PASSED) {
+                OutlinedButton(
+                    onClick = {
+                        val lastMv = em.record.lastMoveAt(em.record.size)
+                        val before = if (em.record.size > 0) em.record.positionAt(em.record.size - 1) else null
+                        sharePayload = SharePosterPayload.fromStrike(
+                            title = e.title,
+                            subtitle = "${e.category} · 满强度 Pikafish 残局通关",
+                            sealTitle = if (e.isWinGoal) "残局胜势" else "守和通关",
+                            sealSubtitle = starsText(em.earnedStars),
+                            position = em.position,
+                            orientation = em.userSide,
+                            fatalMove = lastMv,
+                            badge = MoveBadge.BRILLIANT,
+                            tags = listOf(
+                                if (e.isWinGoal) "例胜残局" else "例和守成",
+                                "共 ${em.userMoves} 步",
+                                if (em.hints == 0 && em.undos == 0) "无悔棋满星" else "得 ${em.earnedStars} 星",
+                            ),
+                            coachQuote = em.verdict.message.ifBlank { "顶住满强度引擎防守，精准拿下这盘经典残局！" },
+                            beforePosition = before,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Text("分享残局战报图", maxLines = 1)
+                }
+            }
+            sharePayload?.let { payload ->
+                SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
+            }
             Spacer(Modifier.height(8.dp))
         }
         ToolBar(Modifier.padding(bottom = 6.dp)) {

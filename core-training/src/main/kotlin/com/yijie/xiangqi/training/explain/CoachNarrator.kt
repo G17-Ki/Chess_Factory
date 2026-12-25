@@ -298,7 +298,7 @@ object CoachNarrator {
             cpToShortLoss(cpLoss, cpLoss >= 1200)
         }
         val title = when (tone) {
-            CoachTone.DIRECT -> "手慢点！「$playedCn」正往对手枪口上撞（$lossTag）"
+            CoachTone.DIRECT -> "手慢点！「$playedCn」撞枪口上了（$lossTag）"
             CoachTone.CALM -> "请再三思：「$playedCn」留出了破绽（$lossTag）"
         }
         val body = if (showThreat && threatMove != null && before.isLegal(played)) {
@@ -421,32 +421,34 @@ object CoachNarrator {
         )
     }
 
-    /** 飞刀列表卡片的大白话预览（零 FEN 解析，标准模式剥离冷冰冰的引擎分差模板，Pro 模式保留全文）。 */
+    /** 飞刀列表卡片的大白话预览（标准模式剥离冷冰冰的引擎分差模板，按是否吃子区分「贪吃」与「误走」，Pro 模式保留全文）。 */
     fun narrateTrapPreview(
         rawExplanation: String,
         cpDrop: Int,
         tone: CoachTone = CoachTone.DIRECT,
         proMode: Boolean = false,
+        baitCaptures: Boolean = false,
     ): String {
         val clean = rawExplanation.trim()
         if (proMode || !isRawEngineTrapTemplate(clean)) return clean
         val bait = TRAP_BAIT_REGEX.find(clean)?.groupValues?.getOrNull(1)?.trim()
         val ref = TRAP_REF_REGEX.find(clean)?.groupValues?.getOrNull(1)?.trim()
         val damage = cpToBattlefield(cpDrop, cpDrop >= 1200)
+        val verb = if (baitCaptures) "贪吃" else "误走"
         return if (!bait.isNullOrEmpty() && !ref.isNullOrEmpty()) {
             when (tone) {
-                CoachTone.DIRECT -> "诱对手贪走「$bait」，一记「$ref」重锤痛击，$damage！"
-                CoachTone.CALM -> "对手若贪走「$bait」，我方以「$ref」精准反击，对手$damage。"
+                CoachTone.DIRECT -> "对方若$verb「$bait」，一记「$ref」重锤痛击，$damage！"
+                CoachTone.CALM -> "对手若$verb「$bait」，我方以「$ref」精准反击，对手$damage。"
             }
         } else {
             when (tone) {
-                CoachTone.DIRECT -> "一着贪吃即落圈套，反手痛击$damage！"
-                CoachTone.CALM -> "此局暗藏精准反击手段，对手贪吃将$damage。"
+                CoachTone.DIRECT -> "一着${if (baitCaptures) "贪吃" else "误走"}即落圈套，反手痛击$damage！"
+                CoachTone.CALM -> "此局暗藏精准反击手段，对手${if (baitCaptures) "贪吃" else "失手"}将$damage。"
             }
         }
     }
 
-    /** 飞刀详情页大白话讲解（标准模式取代“局势骤降 N cp / 引擎评估”模板）。 */
+    /** 飞刀详情页大白话讲解（标准模式取代“局势骤降 N cp / 引擎评估”模板，并区分吃子与非吃子诱着）。 */
     fun narrateTrap(
         rawExplanation: String,
         baitCn: String?,
@@ -456,9 +458,12 @@ object CoachNarrator {
         safeTab: Boolean,
         tone: CoachTone = CoachTone.DIRECT,
         proMode: Boolean = false,
+        baitCaptures: Boolean = false,
     ): TrapNarration {
         val damage = cpToBattlefield(cpDrop, cpDrop >= 1200)
         val cleanRaw = rawExplanation.trim()
+        val verb = if (baitCaptures) "贪吃" else "误走"
+        val calmVerb = if (baitCaptures) "贪吃" else "随手走"
         val hook = if (proMode || (cleanRaw.length >= 26 && !isRawEngineTrapTemplate(cleanRaw))) {
             cleanRaw
         } else {
@@ -472,18 +477,18 @@ object CoachNarrator {
                 }
                 baitCn != null && refutationCn != null -> {
                     if (tone == CoachTone.DIRECT) {
-                        "核心陷阱：引诱对手贪走「$baitCn」，紧接着一记「$refutationCn」重锤痛击，$damage！"
+                        "核心陷阱：对方一旦$verb「$baitCn」，紧接着一记「$refutationCn」重锤痛击，$damage！"
                     } else {
-                        "此局以「$baitCn」为诱饵，若对手贪子落套，我方顺势走出「$refutationCn」，对手$damage。"
+                        "此局暗藏伏笔，若对手$calmVerb「$baitCn」，我方顺势走出「$refutationCn」，对手$damage。"
                     }
                 }
                 else -> cleanRaw
             }
         }
         val baitWarning = when {
-            baitCn != null && refutationCn != null -> "贪走「$baitCn」即中「$refutationCn」，$damage"
-            baitCn != null -> "切忌贪走「$baitCn」，一吃便落入圈套"
-            else -> "此局面暗藏反击，切忌盲目贪子"
+            baitCn != null && refutationCn != null -> "$verb「$baitCn」即中「$refutationCn」，$damage"
+            baitCn != null -> "切忌$verb「$baitCn」，一走便落入圈套"
+            else -> "此局面暗藏反击，切忌${if (baitCaptures) "盲目贪子" else "随手落套"}"
         }
         val safePlan = if (safeCn != null) {
             "正着应走「$safeCn」化解暗箭，随后按预案平稳过渡中局"

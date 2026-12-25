@@ -241,7 +241,13 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
         Row(verticalAlignment = Alignment.Top) {
             val prefs = LocalAppPreferences.current
             val previewText = remember(t.id, t.explanation, t.cpDrop, prefs.coachTone, proMode) {
-                CoachNarrator.narrateTrapPreview(t.explanation, t.cpDrop, prefs.coachTone, proMode)
+                CoachNarrator.narrateTrapPreview(
+                    t.explanation,
+                    t.cpDrop,
+                    prefs.coachTone,
+                    proMode,
+                    baitCaptures = t.baitCaptures,
+                )
             }
             Text(
                 previewText,

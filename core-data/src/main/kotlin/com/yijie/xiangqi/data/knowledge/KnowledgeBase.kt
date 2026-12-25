@@ -1,5 +1,8 @@
 package com.yijie.xiangqi.data.knowledge
 
+import com.yijie.xiangqi.core.Fen
+import com.yijie.xiangqi.core.Move
+import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.db.SqlDb
 import com.yijie.xiangqi.data.db.SqlRow
@@ -231,6 +234,111 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
     }
 
     fun trap(id: Long): Trap? = db.queryOne("SELECT $TRAP_COLS FROM traps WHERE id = ?", listOf(id), ::trap)
+
+    // ---------------------------------------------------------------- 四层盘面反查（左右镜像自动对齐，零数据库迁移）
+
+    private data class TrapIndexEntry(
+        val trap: Trap,
+        val stage: TrapHitStage,
+        val rawKey: Long,
+        val rawMirrorKey: Long,
+    )
+
+    /** 懒加载 321 把飞刀双阶段 canonicalKey 内存索引（仅建一次，< 5ms）。 */
+    private val trapKeyIndex: Map<Long, List<TrapIndexEntry>> by lazy {
+        val map = HashMap<Long, MutableList<TrapIndexEntry>>(1024)
+        for (t in traps(limit = 2000)) {
+            val setupPos = runCatching { Fen.parse(t.setupFen, strict = false) }.getOrNull() ?: continue
+            map.getOrPut(setupPos.canonicalKey) { ArrayList(2) } += TrapIndexEntry(
+                trap = t,
+                stage = TrapHitStage.ON_SETUP,
+                rawKey = setupPos.key,
+                rawMirrorKey = setupPos.mirrorKey,
+            )
+            if (setupPos.isLegal(t.bait)) {
+                val baitPos = setupPos.copy().also { it.makeMove(t.bait) }
+                map.getOrPut(baitPos.canonicalKey) { ArrayList(2) } += TrapIndexEntry(
+                    trap = t,
+                    stage = TrapHitStage.AFTER_BAIT,
+                    rawKey = baitPos.key,
+                    rawMirrorKey = baitPos.mirrorKey,
+                )
+            }
+        }
+        map
+    }
+
+    /** O(1) 镜像无关飞刀反查（同时覆盖设伏前 ON_SETUP 与贪吃/误走后 AFTER_BAIT）。 */
+    fun lookupTraps(pos: Position, backPlies: Int = 0): List<TrapPositionHit> {
+        val entries = trapKeyIndex[pos.canonicalKey] ?: return emptyList()
+        val out = ArrayList<TrapPositionHit>(entries.size)
+        for (e in entries) {
+            val direct = pos.key == e.rawKey
+            val mirrored = !direct && pos.key == e.rawMirrorKey
+            if (!direct && !mirrored) continue
+            val bait = if (mirrored) e.trap.bait.mirror() else e.trap.bait
+            val ref = if (mirrored) e.trap.refutation.mirror() else e.trap.refutation
+            val safe = e.trap.safeMove?.let { if (mirrored) it.mirror() else it }
+            val legal = when (e.stage) {
+                TrapHitStage.ON_SETUP -> pos.isLegal(bait)
+                TrapHitStage.AFTER_BAIT -> pos.isLegal(ref)
+            }
+            if (!legal) continue
+            out += TrapPositionHit(
+                trap = e.trap,
+                stage = e.stage,
+                mirrored = mirrored,
+                bait = bait,
+                refutation = ref,
+                safeMove = safe?.takeIf { e.stage != TrapHitStage.ON_SETUP || pos.isLegal(it) },
+                backPlies = backPlies,
+            )
+        }
+        return out.sortedWith(
+            compareBy<TrapPositionHit> { if (it.stage == TrapHitStage.AFTER_BAIT) 0 else 1 }
+                .thenByDescending { it.trap.cpDrop }
+                .thenBy { it.trap.id },
+        )
+    }
+
+    /** 三层本地知识库即时反查（飞刀库 → 48 讲课程 → 27,659 节点开局树），全部支持左右镜像对齐。 */
+    fun lookupPosition(pos: Position): PositionLookupResult {
+        val trapHits = lookupTraps(pos, backPlies = 0)
+        val mirrored = !pos.isCanonical
+        val courseHits = courseMatchesAt(pos.canonicalKey).map { hit ->
+            val raw = hit.nextMoveUci?.let(Move::parseOrNull)
+            val actual = raw?.let { m ->
+                val cand = if (mirrored) m.mirror() else m
+                when {
+                    pos.isLegal(cand) -> cand
+                    pos.isLegal(m) -> m
+                    else -> null
+                }
+            }
+            CourseLookupHit(hit = hit, mirrored = mirrored, actualNextMove = actual)
+        }
+        val opening = graph.lookup(pos)
+        return PositionLookupResult(traps = trapHits, courses = courseHits, opening = opening)
+    }
+
+    /**
+     * 走步查谱专用反查：优先查当前局面，若当前无飞刀命中，自动回溯最近 2 步历史检查是否刚刚擦过经典飞刀。
+     * @param history 按时间从早到晚排列的盘面列表（末元素为当前盘面）。
+     */
+    fun lookupWalkHistory(history: List<Position>): PositionLookupResult {
+        require(history.isNotEmpty())
+        val current = lookupPosition(history.last())
+        if (current.traps.isNotEmpty() || history.size < 2) return current
+        val maxBack = minOf(2, history.size - 1)
+        for (back in 1..maxBack) {
+            val pastPos = history[history.size - 1 - back]
+            val pastTraps = lookupTraps(pastPos, backPlies = back)
+            if (pastTraps.isNotEmpty()) {
+                return current.copy(traps = pastTraps)
+            }
+        }
+        return current
+    }
 
     // ---------------------------------------------------------------- 题库
 

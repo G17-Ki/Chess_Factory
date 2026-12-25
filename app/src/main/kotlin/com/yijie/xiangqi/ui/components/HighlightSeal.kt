@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.core.Square
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.delay
@@ -42,6 +44,23 @@ data class SealEvent(
 )
 
 /**
+ * 根据高光落子所在象限自动避让印章位置：
+ * 当最后一手落在棋盘视觉右上象限时，朱砂方印改落左上角（+5° 倾角），避免遮挡绝杀子。
+ */
+internal fun sealPlacementFor(avoidSquare: Int?, orientation: Side): Pair<Alignment, Float> {
+    if (avoidSquare != null && avoidSquare in 0 until Square.COUNT) {
+        val file = Square.file(avoidSquare)
+        val rank = Square.rank(avoidSquare)
+        val visualCol = if (orientation == Side.RED) file else 8 - file
+        val visualRow = if (orientation == Side.RED) 9 - rank else rank
+        if (visualCol >= 4 && visualRow <= 4) {
+            return Alignment.TopStart to 5f
+        }
+    }
+    return Alignment.TopEnd to -5f
+}
+
+/**
  * 新中式克制朱砂落印仪式感（DEC-005）：
  * 妙手 !! / 飞刀命中 ⚡ / 绝杀瞬间在棋盘一隅轻落一枚朱砂方印，随后淡出，不遮挡视野、无廉价粒子爆炸。
  */
@@ -50,6 +69,8 @@ fun HighlightSealOverlay(
     event: SealEvent?,
     modifier: Modifier = Modifier,
     holdMs: Long = 1350L,
+    avoidSquare: Int? = null,
+    orientation: Side = Side.RED,
 ) {
     var visible by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<SealEvent?>(null) }
@@ -71,8 +92,9 @@ fun HighlightSealOverlay(
         label = "sealScale",
     )
     val sealRed = redSideAccent()
+    val (alignment, tiltDeg) = remember(avoidSquare, orientation) { sealPlacementFor(avoidSquare, orientation) }
 
-    Box(modifier = modifier, contentAlignment = Alignment.TopEnd) {
+    Box(modifier = modifier, contentAlignment = alignment) {
         AnimatedVisibility(
             visible = visible && shown != null,
             enter = fadeIn(tween(140)),
@@ -82,9 +104,13 @@ fun HighlightSealOverlay(
             val shape = RoundedCornerShape(8.dp)
             Box(
                 Modifier
-                    .padding(top = 12.dp, end = 12.dp)
+                    .padding(
+                        top = 12.dp,
+                        start = if (alignment == Alignment.TopStart) 12.dp else 0.dp,
+                        end = if (alignment == Alignment.TopEnd) 12.dp else 0.dp,
+                    )
                     .scale(scale)
-                    .rotate(-5f)
+                    .rotate(tiltDeg)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                     .border(2.dp, sealRed, shape)

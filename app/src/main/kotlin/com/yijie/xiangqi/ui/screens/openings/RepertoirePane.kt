@@ -60,6 +60,7 @@ import com.yijie.xiangqi.data.knowledge.LinePreset
 import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.redSideAccent
@@ -463,6 +464,7 @@ private fun CoursePackCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val crimson = redSideAccent()
+    val proMode = LocalAppPreferences.current.proMode
     val (chapterName, vars) = chapters[selectedIdx]
     val maxPly = vars.maxOfOrNull { it.line.moves.size } ?: 0
     Column(
@@ -477,7 +479,11 @@ private fun CoursePackCard(
             Text("课程深谱包 · 布局一点通", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             StatusPill("最深 $maxPly 步", color = OpeningColors.Pine)
         }
-        Text("按章一键将黄丹青视频课程的深水变化加入 FSRS 盲背队列。", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+        Text(
+            if (proMode) "按章一键将黄丹青视频课程的深水变化加入 FSRS 盲背队列。" else "按章一键将黄丹青视频课程的深水变化加入抗遗忘盲背队列。",
+            fontSize = 12.sp,
+            color = scheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(8.dp))
         ChipRow(Modifier.padding(horizontal = 0.dp)) {
             chapters.forEachIndexed { idx, (ch, list) ->

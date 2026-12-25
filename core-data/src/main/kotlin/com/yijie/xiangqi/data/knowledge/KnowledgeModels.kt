@@ -109,6 +109,9 @@ data class Trap(
     /** 诱着走后的局面 FEN（设陷方待走 refutation）。 */
     val baitFen: String get() = Fen.parse(setupFen, strict = false).also { it.makeMove(bait) }.toFen()
 
+    /** 诱着本身是否为吃子着法（区分“贪吃中计”与非吃子“误走落套”）。 */
+    val baitCaptures: Boolean get() = Fen.parse(setupFen, strict = false)[bait.to] != 0
+
     companion object {
         fun starsFor(cpDrop: Int): Int = when {
             cpDrop < 300 -> 1

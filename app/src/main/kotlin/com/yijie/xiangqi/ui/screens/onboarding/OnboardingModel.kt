@@ -103,7 +103,7 @@ data class OnboardingPuzzleScript(
         return OnboardingMoveOutcome.GentleRetry(
             expected = expect,
             expectedCn = expectCn,
-            tip = "差一点！试试看金色箭头指的「$expectCn」，直接掐住对手要害。",
+            tip = "差一点！试试看绿金箭头指的「$expectCn」，直接掐住对手要害。",
         )
     }
 

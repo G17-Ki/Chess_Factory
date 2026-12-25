@@ -78,6 +78,8 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.share.SharePosterPayload
+import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -547,7 +549,12 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
                         badges = listOfNotNull(plyInfo?.let { BoardBadge(it.move.to, it.badge) }),
                         interactive = false,
                     )
-                    HighlightSealOverlay(event = sealEvent, modifier = Modifier.fillMaxSize())
+                    HighlightSealOverlay(
+                        event = sealEvent,
+                        modifier = Modifier.fillMaxSize(),
+                        avoidSquare = m.record.lastMoveAt(reviewPly)?.to,
+                        orientation = m.orientation,
+                    )
                 }
             }
             MoveListStrip(
@@ -589,7 +596,33 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
             Spacer(Modifier.height(8.dp))
         }
         val candidates = remember(m.report, m.deviation, m.fatal, m.savedGameId) { m.keyMistakes() }
+        var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
         ToolBar(Modifier.padding(bottom = 4.dp)) {
+            ToolButton(
+                YiJieIcons.Share,
+                "战报图",
+                onClick = {
+                    val rep = m.report ?: return@ToolButton
+                    sharePayload = SharePosterPayload.fromReviewReport(
+                        report = rep,
+                        userSide = m.userSide,
+                        title = m.setup.title.ifBlank { "${m.setup.rank.label} 实战陪练" },
+                        redPlayer = if (m.userSide == Side.RED) "我（执红）" else "陪练 ${m.setup.rank.label}",
+                        blackPlayer = if (m.userSide == Side.BLACK) "我（执黑）" else "陪练 ${m.setup.rank.label}",
+                        result = when (val r = m.result) {
+                            is GameResult.Win -> if (r.winner == Side.RED) "1-0" else "0-1"
+                            is GameResult.Draw -> "1/2-1/2"
+                            GameResult.Ongoing -> "*"
+                        },
+                        tone = tone,
+                        proMode = proMode,
+                        offBookPly = m.deviation?.ply,
+                        offBookName = m.setup.source.takeIf { it.isNotBlank() },
+                        guardSaves = m.guardSaves,
+                    )
+                },
+                enabled = m.report != null,
+            )
             ToolButton(
                 YiJieIcons.Check,
                 when {
@@ -599,17 +632,20 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
                 onClick = { vm.persist { runCatching { m.collectMistakes(graph) }.onFailure { m.postError = "收入错题失败：${it.message}" } } },
                 enabled = m.mistakeResult == null && m.savedGameId != null && candidates.isNotEmpty(),
             )
-            ToolButton(YiJieIcons.Study, "打谱台复盘", onClick = {
+            ToolButton(YiJieIcons.Study, "打谱复盘", onClick = {
                 m.savedGameId?.let { id -> nav.open(NavRequest.Study(userGameId = id, startPly = m.reviewPly ?: 0)) }
             }, enabled = m.savedGameId != null)
             ToolButton(YiJieIcons.Restart, "再来一局", onClick = {
                 val exam = m.examOutcome
                 m.start(if (exam != null && exam.exam.finishedAt != null) m.setup.copy(examId = null) else m.setup)
             })
-            ToolButton(SparIcons.List, "返回设置", onClick = {
+            ToolButton(SparIcons.List, "返回", onClick = {
                 if (m.setup.isExam && m.examOutcome?.exam?.finishedAt != null) m.setup = m.setup.copy(examId = null)
                 m.backToSetup()
             })
+        }
+        sharePayload?.let { payload ->
+            SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
         }
     }
 }

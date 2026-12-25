@@ -370,6 +370,10 @@ class Position private constructor(
 
         fun fromFen(fen: String): Position = Fen.parse(fen)
 
+        /** 允许摆盘编辑态构造任意盘面（不经严格合法性校验，配合 [Fen.diagnose] 做实时纠错提示）。 */
+        fun fromBoard(board: IntArray, side: Side, halfmove: Int = 0, fullmove: Int = 1): Position =
+            Position(board.copyOf(), side, halfmove, fullmove)
+
         internal fun create(board: IntArray, side: Side, halfmove: Int, fullmove: Int) =
             Position(board, side, halfmove, fullmove)
     }

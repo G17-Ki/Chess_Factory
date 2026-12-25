@@ -42,6 +42,9 @@ data class StudyGame(
     val storedAnalysis: String? = null,
     /** 开局体系 id（名局）。 */
     val systemId: String? = null,
+    /** 双方棋手名（供新中式战报分享图展示，可一键隐藏）。 */
+    val redName: String? = null,
+    val blackName: String? = null,
 ) {
     val startPosition: Position get() = Fen.parse(startFen, strict = false)
     val uciMoves: List<String> get() = moves.map { it.uci }
@@ -62,6 +65,8 @@ data class StudyGame(
                 presetEvals = evals,
                 presetTurningPly = s.turningPly.takeIf { it in 1..g.moves.size } ?: 0,
                 systemId = s.systemId,
+                redName = s.red.ifBlank { null },
+                blackName = s.black.ifBlank { null },
             )
         }
 
@@ -88,6 +93,8 @@ data class StudyGame(
                 comments = comments,
                 variations = variations,
                 storedAnalysis = e.analysisJson,
+                redName = e.red.ifBlank { null },
+                blackName = e.black.ifBlank { null },
             )
         }
 
@@ -114,11 +121,20 @@ data class StudyGame(
                 userGameId = userGameId,
                 comments = comments,
                 variations = variations,
+                redName = red.ifBlank { null },
+                blackName = black.ifBlank { null },
             )
         }
 
         /** 任意着法序列（跨页跳转、单局面导入）。非法着法之后的部分被截断。 */
-        fun fromLine(startFen: String, uci: List<String>, title: String): StudyGame {
+        fun fromLine(
+            startFen: String,
+            uci: List<String>,
+            title: String,
+            userSide: Side? = null,
+            redName: String? = null,
+            blackName: String? = null,
+        ): StudyGame {
             val pos = Fen.parse(startFen, strict = false)
             val legal = ArrayList<Move>(uci.size)
             for (s in uci) {
@@ -128,12 +144,19 @@ data class StudyGame(
                 legal += m
             }
             val fen = Fen.format(Fen.parse(startFen, strict = false))
+            val players = listOfNotNull(redName?.takeIf { it.isNotBlank() }, blackName?.takeIf { it.isNotBlank() })
+                .takeIf { it.size == 2 }
+                ?.let { "${it[0]} vs ${it[1]} · " }
+                .orEmpty()
             return StudyGame(
                 key = "line:$fen:${legal.joinToString("") { it.uci }}",
                 title = title.ifBlank { if (legal.isEmpty()) "自由摆谱" else "着法序列" },
-                subtitle = if (legal.isEmpty()) "从该局面自由走子研究" else "共 ${legal.size} 步",
+                subtitle = if (legal.isEmpty()) "从该局面自由走子研究" else "${players}共 ${legal.size} 步",
                 startFen = fen,
                 moves = legal,
+                userSide = userSide,
+                redName = redName,
+                blackName = blackName,
             )
         }
 

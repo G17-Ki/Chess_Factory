@@ -244,6 +244,13 @@ internal object BoardPainter {
         drawCircle(color, r, center, style = Stroke(cell * 0.05f))
     }
 
+    /** 摆盘违规格 / 2C 低置信度格琥珀警戒环。 */
+    fun DrawScope.drawWarningRing(center: Offset, cell: Float, color: Color = Color(0xFFE08B1F)) {
+        val r = cell * 0.50f
+        drawCircle(color.copy(alpha = 0.20f), r, center)
+        drawCircle(color, r, center, style = Stroke(cell * 0.06f))
+    }
+
     fun DrawScope.drawArrow(g: BoardGeometry, arrow: BoardArrow) {
         val shape = ArrowGeometry.build(g.center(arrow.move.from), g.center(arrow.move.to), g.cell, ArrowStyle.shaftHalfWidth(arrow.kind)) ?: return
         val path = Path().apply {
