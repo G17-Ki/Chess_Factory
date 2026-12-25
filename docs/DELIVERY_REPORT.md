@@ -67,7 +67,7 @@
 | 实用残局 | 列表（深色主题标题清晰）→ 进入关卡 → 提示箭头 | [flow-endgame-list](./screenshots/flow-endgame-list.png) |
 | 段位成长 | 五维雷达（虚线为目标段位）、天梯、考核卡（分数与「差 N 项」一致） | [walnut-5-mastery](./screenshots/walnut-5-mastery.png)、[flow-mastery-exam](./screenshots/flow-mastery-exam.png) |
 | 三主题 | 胡桃木 / 宣纸 / 墨玉，各 5 页 | `screenshots/{walnut,paper,jade}-*.png` |
-| 视频课程 | 选择视频文件夹（SAF）→ 自动匹配 48 讲 → 第22.2讲播放 → 全屏横屏 → 退出后进度保留 → 标记已学；不可播放的文件显示「视频格式不支持」，讲义与变化仍可用；「更多 › 名局库（进阶）」打开名局后课程栏自动收起 | [flow-course-lesson](./screenshots/flow-course-lesson.png)、[flow-course-list](./screenshots/flow-course-list.png)、[flow-course-video](./screenshots/flow-course-video.png)、[flow-course-fullscreen](./screenshots/flow-course-fullscreen.png) |
+| 视频课程 | 选择视频文件夹（SAF）→ 自动匹配 48 讲 → 第22.2讲播放 → 点逐着变化「2. 仕角炮基本形 · 0:52」视频跳到 0:52 并自动播放（用标准 MP4 临时验证）→ 全屏横屏 → 退出后进度保留 → 标记已学；不可播放的文件显示「视频格式不支持」，讲义与变化仍可用；「更多 › 名局库（进阶）」打开名局后课程栏自动收起 | [flow-course-lesson](./screenshots/flow-course-lesson.png)、[flow-course-list](./screenshots/flow-course-list.png)、[flow-course-video](./screenshots/flow-course-video.png)、[flow-course-fullscreen](./screenshots/flow-course-fullscreen.png)、[flow-course-seek](./screenshots/flow-course-seek.png) |
 
 ## 5. 已知限制
 
