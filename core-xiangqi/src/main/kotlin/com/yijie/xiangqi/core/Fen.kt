@@ -97,7 +97,12 @@ object Fen {
         return issues
     }
 
-    fun parse(fen: String, strict: Boolean = true): Position {
+    /**
+     * 仅校验 10×9 棋盘 FEN 语法格式、跳过将帅/子力合法性校验的无校验解析入口：
+     * 专供截屏识盘初稿与自由摆盘编辑器读取暂未合法的残缺盘面（如缺帅/双将/越宫），
+     * 保留其余已识别棋子并交由 [diagnose] 实时标环提示。
+     */
+    fun parseRaw(fen: String): Position {
         val parts = fen.trim().split(Regex("\\s+"))
         if (parts.isEmpty() || parts[0].isEmpty()) throw FenException("空 FEN")
         val rows = parts[0].split('/')
@@ -127,7 +132,11 @@ object Fen {
         }
         val half = parts.getOrNull(4)?.toIntOrNull() ?: 0
         val full = parts.getOrNull(5)?.toIntOrNull() ?: 1
-        val pos = Position.create(board, side, half, full)
+        return Position.create(board, side, half, full)
+    }
+
+    fun parse(fen: String, strict: Boolean = true): Position {
+        val pos = parseRaw(fen)
         val err = if (strict) validate(pos) else basicValidate(pos)
         if (err != null) throw FenException("$err: $fen")
         return pos

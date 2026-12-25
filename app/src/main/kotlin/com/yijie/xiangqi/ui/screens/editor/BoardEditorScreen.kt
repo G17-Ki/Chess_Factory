@@ -189,7 +189,7 @@ fun BoardEditorOverlay(
     ) {
         ScreenHeader(
             title = if (seed.fromOcr) "截屏识盘核对" else "摆盘查飞刀",
-            subtitle = seed.sourceLabel ?: if (model.mode == EditorMode.WALK_OPENING) "连走 3~6 步查飞刀与破招" else "点选棋子摆盘 · 拖动移位",
+            subtitle = model.headerSubtitle,
             onBack = onDismiss,
         ) {
             if (seed.ocrImagePath != null && onRequestReCrop != null) {

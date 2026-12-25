@@ -67,11 +67,12 @@ data class WildTrapCounter(
  * - 脱谱时（或用户点“引擎算破招”）自动调用本地 Pikafish（~1.5s）给出绿金主箭头与大白话破招。
  */
 @Stable
-class BoardEditorModel(
-    private val graph: DataGraph,
+class BoardEditorModel internal constructor(
+    private val graph: DataGraph?,
     private val scope: CoroutineScope,
     seed: BoardEditorSeed,
 ) {
+
     var mode: EditorMode by mutableStateOf(seed.startMode)
         private set
     var orientation: Side by mutableStateOf(Side.RED)
@@ -82,6 +83,8 @@ class BoardEditorModel(
     var uncertainSquares: Set<Int> by mutableStateOf(seed.uncertainSquares)
         private set
     val sourceLabel: String? = seed.sourceLabel
+    val fromOcr: Boolean = seed.fromOcr
+    private val initialUncertainCount: Int = seed.uncertainSquares.size
 
     /** 当前盘面（自由摆盘态允许暂时不合法，由 [issues] 标出）。 */
     var position: Position by mutableStateOf(Position.startpos())
@@ -114,7 +117,7 @@ class BoardEditorModel(
     private var engineJob: Job? = null
 
     init {
-        val initPos = runCatching { Fen.parse(seed.initialFen, strict = false) }.getOrElse { Position.startpos() }
+        val initPos = runCatching { Fen.parseRaw(seed.initialFen) }.getOrElse { Position.startpos() }
         position = initPos
         sideToMove = initPos.sideToMove
         walkBaseFen = Fen.format(initPos)
@@ -122,7 +125,25 @@ class BoardEditorModel(
         walkNotations = emptyList()
         walkHistory = listOf(initPos.copy())
         refreshDiagnosticsAndLookup(autoEngineIfOffBook = seed.startMode == EditorMode.SETUP_POSITION || seed.initialFen != Position.START_FEN)
+        if (issues.isNotEmpty() && mode == EditorMode.WALK_OPENING) {
+            mode = EditorMode.SETUP_POSITION
+        }
     }
+
+    /** 顶栏动态副标题：识盘态实时反映剩余 [uncertainSquares] 数量，清零后自动显示「已核清」。 */
+    val headerSubtitle: String
+        get() {
+            val base = sourceLabel
+            if (fromOcr && base != null) {
+                val remaining = uncertainSquares.size
+                return when {
+                    remaining > 0 -> "$base · ${remaining}格待核"
+                    initialUncertainCount > 0 -> "$base · 已核清"
+                    else -> base
+                }
+            }
+            return base ?: if (mode == EditorMode.WALK_OPENING) "连走 3~6 步查飞刀与破招" else "点选棋子摆盘 · 拖动移位"
+        }
 
     val isValid: Boolean get() = issues.isEmpty()
 
@@ -240,6 +261,7 @@ class BoardEditorModel(
         val board = position.board.copyOf()
         val cur = board[sq]
         val brush = selectedBrush
+        val touched = ArrayList<Int>(2).apply { add(sq) }
         if (brush == Piece.EMPTY) {
             board[sq] = Piece.EMPTY
         } else if (cur == brush) {
@@ -247,11 +269,16 @@ class BoardEditorModel(
         } else {
             // 若摆将/帅且盘上已有该方将帅，自动平移至新格，省去手动擦除
             if (Piece.type(brush) == PieceType.KING) {
-                for (i in board.indices) if (board[i] == brush) board[i] = Piece.EMPTY
+                for (i in board.indices) {
+                    if (board[i] == brush) {
+                        board[i] = Piece.EMPTY
+                        touched += i
+                    }
+                }
             }
             board[sq] = brush
         }
-        applyEditedBoard(board, touchedSquare = sq)
+        applyEditedBoard(board, touchedSquares = touched)
     }
 
     /** 自由摆盘：拖动盘上棋子移位；拖出盘外（to == null）即直接移走。 */
@@ -261,17 +288,22 @@ class BoardEditorModel(
         val piece = board[from]
         if (piece == Piece.EMPTY) return
         board[from] = Piece.EMPTY
+        val touched = ArrayList<Int>(2).apply { add(from) }
         if (to != null && to in 0 until Square.COUNT) {
             board[to] = piece
+            touched += to
         }
-        applyEditedBoard(board, touchedSquare = to ?: from)
+        applyEditedBoard(board, touchedSquares = touched)
     }
 
-    private fun applyEditedBoard(board: IntArray, touchedSquare: Int?) {
+    private fun applyEditedBoard(board: IntArray, touchedSquares: Collection<Int>) {
         val next = Position.fromBoard(board, sideToMove)
         position = next
-        if (touchedSquare != null && touchedSquare in uncertainSquares) {
-            uncertainSquares = uncertainSquares - touchedSquare
+        if (touchedSquares.isNotEmpty() && uncertainSquares.isNotEmpty()) {
+            val remaining = uncertainSquares - touchedSquares.toSet()
+            if (remaining.size != uncertainSquares.size) {
+                uncertainSquares = remaining
+            }
         }
         walkBaseFen = Fen.format(next)
         walkMoves = emptyList()
@@ -282,6 +314,7 @@ class BoardEditorModel(
 
     /** 手动触发（或刷新）本地 Pikafish 1.5s 破招计算。 */
     fun runEngineCounter(budgetMs: Long = 1500L) {
+        val g = graph ?: return
         if (!isValid) return
         val targetPos = position.copy()
         val targetFen = Fen.format(targetPos)
@@ -291,7 +324,7 @@ class BoardEditorModel(
         engineJob = scope.launch {
             try {
                 val res = withContext(Dispatchers.IO) {
-                    graph.engine.search(
+                    g.engine.search(
                         fen = targetFen,
                         moves = emptyList(),
                         limit = SearchLimit(movetimeMs = budgetMs),
@@ -333,7 +366,7 @@ class BoardEditorModel(
     fun close() {
         lookupJob?.cancel()
         engineJob?.cancel()
-        graph.engine.stop()
+        graph?.engine?.stop()
     }
 
     private fun refreshDiagnosticsAndLookup(autoEngineIfOffBook: Boolean) {
@@ -347,7 +380,8 @@ class BoardEditorModel(
 
         lookupJob?.cancel()
         lookup = null
-        if (diag.isNotEmpty()) {
+        val g = graph
+        if (diag.isNotEmpty() || g == null) {
             lookingUp = false
             return
         }
@@ -357,7 +391,7 @@ class BoardEditorModel(
         lookupJob = scope.launch {
             try {
                 val res = withContext(Dispatchers.IO) {
-                    val kb = graph.knowledge()
+                    val kb = g.knowledge()
                     if (inWalkMode && historySnapshot.size >= 2) kb.lookupWalkHistory(historySnapshot)
                     else kb.lookupPosition(pos)
                 }
@@ -386,5 +420,11 @@ class BoardEditorModel(
             p.makeMove(m)
         }
         return out.joinToString(" → ")
+    }
+
+    companion object {
+        /** 仅供 JVM 单元测试直接构造不依赖本地库/引擎的编辑器状态机。 */
+        internal fun forTest(scope: CoroutineScope, seed: BoardEditorSeed): BoardEditorModel =
+            BoardEditorModel(graph = null, scope = scope, seed = seed)
     }
 }

@@ -1,6 +1,7 @@
 package com.yijie.xiangqi.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -82,5 +83,41 @@ class FenDiagnoseTest {
         assertTrue(checkIssues.first().message.contains("将军"))
         // 切换为黑先走则完全合法
         assertTrue(Fen.diagnose(Position.fromBoard(checkBoard, Side.BLACK)).isEmpty())
+    }
+
+    @Test
+    fun parseRawPreservesPartialBoardWhenKingsMissingDuplicatedOrOutsidePalace() {
+        // 1. 缺红帅的 28 子中局 FEN（模拟识盘被弹窗/印章遮住红帅）
+        val missingRedKingFen = "r1bakab1r/9/1cn4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2C1N2/9/R1BA1AB1R w - - 0 1"
+        assertThrows(FenException::class.java) { Fen.parse(missingRedKingFen, strict = false) }
+        val parsedMissing = Fen.parseRaw(missingRedKingFen)
+        assertEquals(missingRedKingFen, Fen.format(parsedMissing))
+        assertEquals(0, parsedMissing.count(Side.RED, PieceType.KING))
+        assertEquals(29, parsedMissing.pieceCount())
+        val missingIssues = Fen.diagnose(parsedMissing)
+        assertTrue(missingIssues.any { it.square == null && it.message.contains("缺少红帅") })
+
+        // 2. 双红帅的中局 FEN（模拟印章噪点把邻格误识为第二颗红帅）
+        val doubleRedKingFen = "r1bakab1r/9/1cn4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2C1N2/9/R1BAKAK1R w - - 0 1"
+        assertThrows(FenException::class.java) { Fen.parse(doubleRedKingFen, strict = false) }
+        val parsedDouble = Fen.parseRaw(doubleRedKingFen)
+        assertEquals(doubleRedKingFen, Fen.format(parsedDouble))
+        assertEquals(2, parsedDouble.count(Side.RED, PieceType.KING))
+        val doubleIssues = Fen.diagnose(parsedDouble)
+        assertEquals(2, doubleIssues.count { it.message.contains("红帅只能有 1 个") })
+
+        // 3. 黑将越出九宫的中局 FEN
+        val outOfPalaceKingFen = "k1ba1ab1r/9/1cn4c1/p1p1p1p1p/9/2P6/P3P1P1P/1C2C1N2/9/R1BAKAB1R w - - 0 1"
+        assertThrows(FenException::class.java) { Fen.parse(outOfPalaceKingFen, strict = false) }
+        val parsedOut = Fen.parseRaw(outOfPalaceKingFen)
+        assertEquals(outOfPalaceKingFen, Fen.format(parsedOut))
+        assertEquals(Piece.B_KING, parsedOut[Square.of(0, 9)])
+        val outIssues = Fen.diagnose(parsedOut)
+        assertTrue(outIssues.any { it.square == Square.of(0, 9) && it.message.contains("九宫") })
+
+        // 4. 语法本身畸形（行数/列数/非法字符）仍必须抛 FenException
+        assertThrows(FenException::class.java) { Fen.parseRaw("") }
+        assertThrows(FenException::class.java) { Fen.parseRaw("9/9/9 w - - 0 1") }
+        assertThrows(FenException::class.java) { Fen.parseRaw("rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAXABNR w - - 0 1") }
     }
 }

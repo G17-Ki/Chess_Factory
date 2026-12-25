@@ -162,11 +162,7 @@ fun YiJieAppShell(
         when (res) {
             is BoardOcrResult.Success -> {
                 val dec = res.decoded
-                val label = buildString {
-                    append(if (res.usedManualCrop) "框选识盘" else "识盘")
-                    append(" · ${res.totalMs}ms")
-                    if (dec.uncertainSquares.isNotEmpty()) append(" · ${dec.uncertainSquares.size}格待核")
-                }
+                val label = "${if (res.usedManualCrop) "框选识盘" else "识盘"} · ${res.totalMs}ms"
                 ocrNotDetected = null
                 ocrDecodeError = null
                 manualCropReq = null

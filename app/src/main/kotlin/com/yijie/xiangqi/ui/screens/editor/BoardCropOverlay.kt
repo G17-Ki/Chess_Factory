@@ -35,15 +35,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.ocr.GridBox
@@ -52,6 +57,7 @@ import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * 2 秒手动 9×10 透明棋盘网格框选兜底页：
@@ -67,7 +73,19 @@ fun BoardCropOverlay(
     onCancel: () -> Unit,
 ) {
     BackHandler(onBack = onCancel)
-    val scheme = MaterialTheme.colorScheme
+    val baseScheme = MaterialTheme.colorScheme
+    val darkRoomScheme = remember(baseScheme) {
+        baseScheme.copy(
+            background = Color(0xFF100E0C),
+            onBackground = Color(0xFFF5EBD8),
+            surface = Color(0xFF181411),
+            onSurface = Color(0xFFF5EBD8),
+            surfaceVariant = Color(0xFF28221D),
+            onSurfaceVariant = Color(0xFFCBBBA4),
+            outline = Color(0xFF8C7D6B),
+            outlineVariant = Color(0xFF473D34),
+        )
+    }
     val crimson = redSideAccent()
 
     val bitmap = remember(cachedImagePath) { BitmapFactory.decodeFile(cachedImagePath) }
@@ -109,6 +127,12 @@ fun BoardCropOverlay(
     // 0=none, 1=TL, 2=TR, 3=BL, 4=BR, 5=MOVE
     var activeHandle by remember { mutableIntStateOf(0) }
 
+    // 暗房容器显式覆盖暗色 ColorScheme，避免宣纸古韵等浅色主题下顶部返回键与标题黑字叠黑底隐身
+    MaterialTheme(
+        colorScheme = darkRoomScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+    ) {
     Column(
         Modifier
             .fillMaxSize()
@@ -118,7 +142,7 @@ fun BoardCropOverlay(
     ) {
         ScreenHeader(
             title = "手动框选棋盘",
-            subtitle = "拖动四角对齐棋盘外框 4 个角交点（楚河与九宫自动对齐）",
+            subtitle = "拖动四角对齐棋盘外框 4 角交点，拖内部可平移",
             onBack = onCancel,
         )
 
@@ -275,6 +299,53 @@ fun BoardCropOverlay(
                         drawCircle(if (isAct) crimson else gridGold, radius = rad, center = c)
                         drawCircle(Color.White, radius = rad * 0.42f, center = c)
                     }
+
+                    // 拖动任意角点时浮现 2.2× 局部十字放大镜（对侧顶角避让手指，便于小棋盘微调）
+                    if (activeHandle in 1..4 && bitmap.width >= 4 && bitmap.height >= 4) {
+                        val cnx = if (activeHandle == 1 || activeHandle == 3) nx0 else nx1
+                        val cny = if (activeHandle == 1 || activeHandle == 2) ny0 else ny1
+                        val cxImg = cnx * imgW
+                        val cyImg = cny * imgH
+                        val loupeRad = 46.dp.toPx()
+                        val marginPx = 12.dp.toPx()
+                        val loupeCx = if (activeHandle == 1 || activeHandle == 3) {
+                            size.width - loupeRad - marginPx
+                        } else {
+                            loupeRad + marginPx
+                        }
+                        val loupeCy = loupeRad + marginPx
+                        val halfSrc = (loupeRad / (scale * 2.2f)).coerceIn(14f, min(imgW, imgH) * 0.16f)
+                        val win = (halfSrc * 2f).roundToInt().coerceIn(2, min(bitmap.width, bitmap.height).coerceAtLeast(2))
+                        val srcL = (cxImg - win / 2f).roundToInt().coerceIn(0, (bitmap.width - win).coerceAtLeast(0))
+                        val srcT = (cyImg - win / 2f).roundToInt().coerceIn(0, (bitmap.height - win).coerceAtLeast(0))
+                        val srcW = win.coerceAtMost(bitmap.width - srcL).coerceAtLeast(1)
+                        val srcH = win.coerceAtMost(bitmap.height - srcT).coerceAtLeast(1)
+                        val dstL = (loupeCx - loupeRad).roundToInt()
+                        val dstT = (loupeCy - loupeRad).roundToInt()
+                        val dstD = (loupeRad * 2f).roundToInt().coerceAtLeast(1)
+
+                        drawCircle(Color.Black.copy(alpha = 0.72f), radius = loupeRad + 4f, center = Offset(loupeCx, loupeCy))
+                        val clip = Path().apply {
+                            addOval(Rect(loupeCx - loupeRad, loupeCy - loupeRad, loupeCx + loupeRad, loupeCy + loupeRad))
+                        }
+                        clipPath(clip) {
+                            drawRect(Color(0xFF100E0C), Offset(dstL.toFloat(), dstT.toFloat()), Size(dstD.toFloat(), dstD.toFloat()))
+                            drawImage(
+                                image = imageBitmap,
+                                srcOffset = IntOffset(srcL, srcT),
+                                srcSize = IntSize(srcW, srcH),
+                                dstOffset = IntOffset(dstL, dstT),
+                                dstSize = IntSize(dstD, dstD),
+                            )
+                            val crossX = dstL + ((cxImg - srcL) / srcW.toFloat()).coerceIn(0f, 1f) * dstD
+                            val crossY = dstT + ((cyImg - srcT) / srcH.toFloat()).coerceIn(0f, 1f) * dstD
+                            drawLine(gridGold, Offset(dstL.toFloat(), crossY), Offset((dstL + dstD).toFloat(), crossY), strokeWidth = 1.8f)
+                            drawLine(gridGold, Offset(crossX, dstT.toFloat()), Offset(crossX, (dstT + dstD).toFloat()), strokeWidth = 1.8f)
+                            drawCircle(crimson, radius = 4.5f, center = Offset(crossX, crossY))
+                            drawCircle(Color.White, radius = 2f, center = Offset(crossX, crossY))
+                        }
+                        drawCircle(gridGold, radius = loupeRad, center = Offset(loupeCx, loupeCy), style = Stroke(width = 2.6f))
+                    }
                 }
             }
         }
@@ -315,5 +386,6 @@ fun BoardCropOverlay(
                 Text("确认对齐并识盘", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             }
         }
+    }
     }
 }
