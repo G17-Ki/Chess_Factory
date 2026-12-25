@@ -11,6 +11,7 @@ import com.yijie.xiangqi.data.user.DailyStatEntity
 import com.yijie.xiangqi.data.user.MistakeEntity
 import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.ui.board.computeFocusWindow
+import com.yijie.xiangqi.ui.screens.study.StudyGame
 import com.yijie.xiangqi.ui.screens.traps.TrapFixtures
 import com.yijie.xiangqi.ui.screens.traps.TrapRole
 import org.junit.Assert.assertEquals
@@ -178,5 +179,44 @@ class DailyDuelLogicTest {
         assertNotNull(blackView)
         assertTrue(blackView.colStart in 0..8 && blackView.colEnd in 0..8)
         assertTrue(blackView.rowStart in 0..9 && blackView.rowEnd in 0..9)
+    }
+
+    @Test
+    fun computeFocusWindowHandlesLongSpanMovesAndNeverClipsBothEnds() {
+        // 3A-P2-1 (A): 跨度 7 格的长步（rank 2 -> rank 8）放宽至 7x7 全包起止双方
+        val from7 = Square.of(2, 2)
+        val to7 = Square.of(2, 8)
+        val w7 = computeFocusWindow(listOf(to7, from7), Side.RED, anchorSquare = to7)
+        assertEquals(7, w7.rows)
+        val to7Row = 9 - Square.rank(to7)
+        val from7Row = 9 - Square.rank(from7)
+        assertTrue("7格长步落点必须在窗内", to7Row in w7.rowStart..w7.rowEnd)
+        assertTrue("7格长步起点必须在窗内", from7Row in w7.rowStart..w7.rowEnd)
+
+        // 3A-P2-1 (B): 跨度 8 格超长炮/车贯穿（rank 2 -> rank 9，如炮3进7），必须锚定核心落点 to，严禁两端双双裁出
+        val from8 = Square.of(7, 2) // row=7
+        val to8 = Square.of(7, 9)   // row=0
+        val w8 = computeFocusWindow(listOf(to8, from8), Side.RED, anchorSquare = to8)
+        assertEquals(6, w8.rows)
+        val to8Col = Square.file(to8)
+        val to8Row = 9 - Square.rank(to8)
+        assertTrue("超长步目标列必须在窗内", to8Col in w8.colStart..w8.colEnd)
+        assertTrue("超长步核心落点必须在窗内（严禁中心空窗裁出两端）", to8Row in w8.rowStart..w8.rowEnd)
+
+        // 3A-P2-1 (C): 另一侧次要格子很远时，优先全包主招起止两格（如炮9进4：i7 -> i3，跨度 5 格）
+        val baitTo = Square.of(8, 3)   // row=6, col=8
+        val baitFrom = Square.of(8, 7) // row=2, col=8
+        val farRef1 = Square.of(0, 0)  // 远端左下角
+        val farRef2 = Square.of(0, 9)  // 远端左上角
+        val wTrap = computeFocusWindow(listOf(baitTo, baitFrom, farRef1, farRef2), Side.RED, anchorSquare = baitTo)
+        assertTrue("主招落点必须在窗内", 8 in wTrap.colStart..wTrap.colEnd && 6 in wTrap.rowStart..wTrap.rowEnd)
+        assertTrue("主招起点必须在窗内", 8 in wTrap.colStart..wTrap.colEnd && 2 in wTrap.rowStart..wTrap.rowEnd)
+    }
+
+    @Test
+    fun pasteSourceLabelUsesChineseName() {
+        assertEquals("粘贴导入", StudyGame.sourceLabel("paste"))
+        assertEquals("剪贴板导入", StudyGame.sourceLabel("clipboard"))
+        assertEquals("主题包", StudyGame.sourceLabel("pack:hu-ronghua"))
     }
 }

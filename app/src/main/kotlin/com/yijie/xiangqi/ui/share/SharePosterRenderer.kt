@@ -316,7 +316,13 @@ object SharePosterRenderer {
             color = t.sealRed
             textSize = if (payload.sealTitle.length <= 3) 44f else 32f
         }
-        canvas.drawText(payload.sealTitle, sealCx, sealCy + 4f, sealMain)
+        // 3A-P2-2: 印章文字超宽时自适应缩字，防止「大漏↓100%」等文案冲破朱砂方框
+        while (sealMain.textSize > 20f && sealMain.measureText(payload.sealTitle) > sealW - 28f) {
+            sealMain.textSize -= 2f
+        }
+        val mainFm = sealMain.fontMetrics
+        val mainBaseline = sealCy - 10f - (mainFm.ascent + mainFm.descent) / 2f
+        canvas.drawText(payload.sealTitle, sealCx, mainBaseline, sealMain)
 
         val sealSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = sansBold
@@ -324,6 +330,9 @@ object SharePosterRenderer {
             color = t.sealRed
             alpha = 220
             textSize = 19f
+        }
+        while (sealSub.textSize > 14f && sealSub.measureText(payload.sealSubtitle) > sealW - 28f) {
+            sealSub.textSize -= 1f
         }
         canvas.drawText(payload.sealSubtitle, sealCx, outer.bottom - 18f, sealSub)
         canvas.restore()
@@ -647,8 +656,21 @@ object SharePosterRenderer {
         // 1. 顶部 3 项核心体检指标卡
         drawReviewMetrics(canvas, payload.metrics, t, kai, sans, top = 246f)
 
+        // 3A-P3-5: 按弱点数动态收紧弱点卡片高度，多余空间优雅回补给趋势折线图
+        val weakCount = payload.topWeaknesses.take(2).size
+        val weakH = when (weakCount) {
+            0 -> 156f
+            1 -> 196f
+            else -> 298f
+        }
+        val extraChartH = when (weakCount) {
+            0 -> 92f
+            1 -> 64f
+            else -> 0f
+        }
+
         // 2. 准确率水墨走势折线卡
-        val chartRect = RectF(left, 366f, right, 692f)
+        val chartRect = RectF(left, 366f, right, 692f + extraChartH)
         canvas.drawRoundRect(chartRect, 18f, 18f, cardFill)
         canvas.drawRoundRect(chartRect, 18f, 18f, cardStroke)
         canvas.drawText("实战准确率走势", chartRect.left + 30f, chartRect.top + 48f, titlePaint)
@@ -747,7 +769,13 @@ object SharePosterRenderer {
                         isLast -> plotRight - 34f
                         else -> x.coerceIn(plotLeft + 34f, plotRight - 34f)
                     }
-                    val ty = if (y < plotTop + 34f) y + 32f else y - 16f
+                    // 3A-P3-5: 首尾点遇陡升/陡降线段时自动落到折线下方，避免百分比与红线重叠
+                    val steepIntoAbove = (i == 0 && pts[1] > v + 5f) || (isLast && pts[i - 1] > v + 5f)
+                    val ty = when {
+                        y < plotTop + 34f -> y + 32f
+                        steepIntoAbove && y < plotBottom - 34f -> y + 30f
+                        else -> y - 16f
+                    }
                     canvas.drawText("${v.roundToInt()}%", tx, ty, valTag)
                 }
             }
@@ -773,7 +801,8 @@ object SharePosterRenderer {
         }
 
         // 3. 三阶段失分分布条
-        val phaseRect = RectF(left, 718f, right, 898f)
+        val phaseTop = chartRect.bottom + 26f
+        val phaseRect = RectF(left, phaseTop, right, phaseTop + 180f)
         canvas.drawRoundRect(phaseRect, 18f, 18f, cardFill)
         canvas.drawRoundRect(phaseRect, 18f, 18f, cardStroke)
         canvas.drawText("三阶段失分分布", phaseRect.left + 30f, phaseRect.top + 48f, titlePaint)
@@ -825,8 +854,9 @@ object SharePosterRenderer {
             canvas.drawText("$name $pct%", lx + 24f, legendY, legPaint)
         }
 
-        // 4. 头号薄弱环节诊断卡
-        val weakRect = RectF(left, 924f, right, 1222f)
+        // 4. 头号薄弱环节诊断卡（按弱点数动态贴合高度，消除单弱点底部多余留白）
+        val weakTop = phaseRect.bottom + 26f
+        val weakRect = RectF(left, weakTop, right, weakTop + weakH)
         canvas.drawRoundRect(weakRect, 18f, 18f, cardFill)
         canvas.drawRoundRect(weakRect, 18f, 18f, cardStroke)
         canvas.drawText("头号弱点与专治处方", weakRect.left + 30f, weakRect.top + 48f, titlePaint)
@@ -882,7 +912,7 @@ object SharePosterRenderer {
         }
 
         // 5. 私教总评
-        drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1248f, bottom = 1446f)
+        drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = weakRect.bottom + 26f, bottom = 1446f)
     }
 
     private fun drawMiniWinCurve(

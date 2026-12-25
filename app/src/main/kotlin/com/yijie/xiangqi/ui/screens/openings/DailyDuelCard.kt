@@ -361,7 +361,7 @@ private fun RevengeHeroBody(
                 focusSquares = focusSquares,
                 orientation = pos.sideToMove,
                 arrows = listOfNotNull(played?.let { BoardArrow(it, ArrowKind.THREAT) }),
-                highlightSquare = played?.from ?: focusSquares.firstOrNull(),
+                highlightSquare = played?.to ?: focusSquares.firstOrNull(),
                 modifier = Modifier
                     .size(106.dp)
                     .clickable(role = Role.Button, onClick = onStart),
@@ -421,7 +421,10 @@ private fun DailyTrapHeroBody(
             if (setupPos.isLegal(trap.bait)) Notation.toChinese(setupPos, trap.bait) else ""
         }.getOrDefault("")
     }
-    val focusSquares = remember(pick.trap.id, pick.role) { DailyDuelLogic.focusSquaresForTrap(pick) }
+    val focusSquares = remember(pick.trap.id, pick.role, solvedToday) {
+        if (solvedToday) listOf(pick.expectedMove.to, pick.expectedMove.from)
+        else DailyDuelLogic.focusSquaresForTrap(pick)
+    }
     val arrows = remember(pick.trap.id, pick.role, solvedToday) {
         when {
             solvedToday -> listOf(BoardArrow(pick.expectedMove, ArrowKind.PRIMARY))
@@ -454,7 +457,11 @@ private fun DailyTrapHeroBody(
                 focusSquares = focusSquares,
                 orientation = pick.userSide,
                 arrows = arrows,
-                highlightSquare = if (pick.role == TrapRole.ACTIVE) trap.bait.to else trap.bait.from,
+                highlightSquare = when {
+                    solvedToday -> pick.expectedMove.to
+                    pick.role == TrapRole.ACTIVE -> trap.bait.to
+                    else -> trap.bait.from
+                },
                 modifier = Modifier
                     .size(106.dp)
                     .clickable(role = Role.Button, onClick = onStart),
@@ -468,10 +475,11 @@ private fun DailyTrapHeroBody(
             Text(
                 cleanTitle,
                 fontFamily = BrandKaiFamily,
-                fontSize = 18.sp,
+                fontSize = 17.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(

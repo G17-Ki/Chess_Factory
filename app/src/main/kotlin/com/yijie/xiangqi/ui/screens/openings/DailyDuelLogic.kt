@@ -197,25 +197,26 @@ object DailyDuelLogic {
         )
     }
 
-    /** 根据当前焦点局面，提取最应放大的关键格子集合（供局部放大棋盘使用）。 */
+    /** 根据当前焦点局面，提取最应放大的关键格子集合（前两格为主招落点与起点，供局部放大棋盘锚定）。 */
     fun focusSquaresForMistake(m: MistakeEntity): List<Int> {
         val played = Move.parseOrNull(m.played)
         val best = m.best?.let(Move::parseOrNull)
         return buildList {
-            if (best != null) { add(best.from); add(best.to) }
-            if (played != null) { add(played.from); add(played.to) }
+            if (played != null) { add(played.to); add(played.from) }
+            if (best != null) { add(best.to); add(best.from) }
         }
     }
 
     fun focusSquaresForTrap(pick: DailyTrapPick): List<Int> = buildList {
         if (pick.role == TrapRole.ACTIVE) {
             add(pick.trap.bait.to)
+            add(pick.trap.bait.from)
             add(pick.trap.refutation.from)
             add(pick.trap.refutation.to)
         } else {
-            add(pick.trap.bait.from)
             add(pick.trap.bait.to)
-            pick.trap.safeMove?.let { add(it.from); add(it.to) }
+            add(pick.trap.bait.from)
+            pick.trap.safeMove?.let { add(it.to); add(it.from) }
         }
     }
 }

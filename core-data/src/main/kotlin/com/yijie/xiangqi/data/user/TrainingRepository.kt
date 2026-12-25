@@ -291,6 +291,7 @@ class TrainingRepository(
     private suspend fun recordMistake(m: MistakeEntity): Long {
         val existing = mistakes.find(m.positionKey, m.played)
         if (existing != null) {
+            val nextBest = m.best?.takeIf { it.isNotBlank() } ?: existing.best
             mistakes.update(
                 existing.copy(
                     count = existing.count + 1,
@@ -298,13 +299,37 @@ class TrainingRepository(
                     resolved = false,
                     cpLoss = maxOf(existing.cpLoss, m.cpLoss),
                     winDrop = maxOf(existing.winDrop, m.winDrop),
-                    best = m.best ?: existing.best,
+                    best = nextBest,
                     explanation = m.explanation.ifBlank { existing.explanation },
                 ),
             )
+            // 3A-P1-1: 重犯刷新 MistakeEntity.best 时同步刷新已关联 MISTAKE 卡的 expectedMove，防止旧卡与新正解脱节
+            syncMistakeCardExpectedMove(existing, nextBest)
             return existing.id
         }
         return mistakes.insert(m)
+    }
+
+    private suspend fun syncMistakeCardExpectedMove(existing: MistakeEntity, bestUci: String?) {
+        val bestMv = bestUci?.takeIf { it.isNotBlank() }?.let(Move::parseOrNull) ?: return
+        val linked = (existing.cardId?.let { cards.get(it) }
+            ?: cards.bySource(CardSources.MISTAKE, existing.id).firstOrNull())
+            ?.takeIf { it.cardKind == CardKind.MISTAKE }
+            ?: return
+        val cardPos = runCatching { Fen.parse(linked.fen, strict = false) }.getOrNull() ?: return
+        val mistakePos = runCatching { Fen.parse(existing.fen, strict = false) }.getOrNull() ?: return
+        val syncedExpected = when {
+            Fen.format(cardPos) == Fen.format(mistakePos) && cardPos.isLegal(bestMv) -> bestMv.uci
+            Fen.format(cardPos.mirrored()) == Fen.format(mistakePos) && cardPos.isLegal(bestMv.mirror()) -> bestMv.mirror().uci
+            else -> null
+        } ?: return
+        if (syncedExpected != linked.expectedMove) {
+            val mergedAlt = (linked.altMoves.split(' ').filter { it.isNotBlank() } + linked.expectedMove)
+                .filter { it != syncedExpected }
+                .distinct()
+                .joinToString(" ")
+            cards.update(linked.copy(expectedMove = syncedExpected, altMoves = mergedAlt))
+        }
     }
 
     // ------------------------------------------------------------ 对局
@@ -507,15 +532,27 @@ class TrainingRepository(
         val target = Fen.parse(m.fen, strict = false)
         m.cardId?.let { cards.get(it) }?.let { card ->
             val cardPos = Fen.parse(card.fen, strict = false)
-            if (Fen.format(cardPos) == Fen.format(target)) return scheduler.item(card, 0.0, false)
-            if (Fen.format(cardPos.mirrored()) == Fen.format(target)) return scheduler.item(card, 0.0, true)
+            if (Fen.format(cardPos) == Fen.format(target)) return withMistakeBest(scheduler.item(card, 0.0, false), m)
+            if (Fen.format(cardPos.mirrored()) == Fen.format(target)) return withMistakeBest(scheduler.item(card, 0.0, true), m)
         }
         val existing = cards.bySource(CardSources.MISTAKE, m.id).firstOrNull()
-        if (existing != null) return scheduler.item(existing, 0.0, false)
+        if (existing != null) {
+            val cardPos = Fen.parse(existing.fen, strict = false)
+            val flipped = Fen.format(cardPos) != Fen.format(target) && Fen.format(cardPos.mirrored()) == Fen.format(target)
+            return withMistakeBest(scheduler.item(existing, 0.0, flipped), m)
+        }
         val card = CardFactory(Rank.L5).fromMistake(m, clock.now()) ?: return null
         val id = cards.insertAll(listOf(card)).firstOrNull()?.takeIf { it > 0 } ?: return null
         mistakes.linkCard(m.id, id)
-        return scheduler.item(card.copy(id = id), 0.0, false)
+        return withMistakeBest(scheduler.item(card.copy(id = id), 0.0, false), m)
+    }
+
+    /** 3A-P1-1: 兼容旧数据中 CardEntity.expectedMove 与 MistakeEntity.best 脱节，将最新合法正解合并进 accepted。 */
+    private fun withMistakeBest(item: ReviewItem, m: MistakeEntity): ReviewItem {
+        val best = m.best?.takeIf { it.isNotBlank() }?.let(Move::parseOrNull) ?: return item
+        val pos = runCatching { Fen.parse(item.fen, strict = false) }.getOrNull() ?: return item
+        if (!pos.isLegal(best) || best.uci in item.accepted) return item
+        return item.copy(accepted = item.accepted + best.uci)
     }
 
     /** 连续打卡天数（今天或昨天起算）。 */

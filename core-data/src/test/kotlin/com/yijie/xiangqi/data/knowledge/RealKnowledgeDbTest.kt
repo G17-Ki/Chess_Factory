@@ -186,4 +186,39 @@ class RealKnowledgeDbTest {
             c.actualNextMove?.let { m -> assertTrue("反镜像课程推荐招 ${m.uci} 必须合法", leftCannon.isLegal(m)) }
         }
     }
+
+    @Test fun guogongAndShijiaoBasicLinesAndSystemBlurbsAreCorrect() {
+        val kb = kb!!
+        val c03Vars = kb.courseVariations("C03")
+        val guogongVar = c03Vars.firstOrNull { it.title == "过宫炮基本形" }
+        val shijiaoVar = c03Vars.firstOrNull { it.title == "仕角炮基本形" }
+        assertNotNull("C03 必须存在过宫炮基本形", guogongVar)
+        assertNotNull("C03 必须存在仕角炮基本形", shijiaoVar)
+
+        // FB-001: 过宫炮 = 炮二平六 (h2d2 / guogong)；仕角炮 = 炮二平四 (h2f2 / shijiao)
+        assertEquals("guogong", guogongVar!!.line.systemId)
+        assertEquals(listOf("h2d2"), guogongVar.line.moves.map { it.uci })
+        assertEquals(listOf("炮二平六"), guogongVar.line.chinese)
+
+        assertEquals("shijiao", shijiaoVar!!.line.systemId)
+        assertEquals(listOf("h2f2"), shijiaoVar.line.moves.map { it.uci })
+        assertEquals(listOf("炮二平四"), shijiaoVar.line.chinese)
+
+        // 局面反查 course_pos 与走法完全对齐
+        val afterGuogong = Position.startpos().also { it.makeMove(com.yijie.xiangqi.core.Move.parse("h2d2")) }
+        val guogongHits = kb.courseMatchesAt(afterGuogong.canonicalKey).map { it.varId }.toSet()
+        assertTrue("炮二平六后必须命中 HDQ-C03-01", "HDQ-C03-01" in guogongHits)
+        assertFalse("炮二平六后不得误命中 HDQ-C03-02", "HDQ-C03-02" in guogongHits)
+
+        val afterShijiao = Position.startpos().also { it.makeMove(com.yijie.xiangqi.core.Move.parse("h2f2")) }
+        val shijiaoHits = kb.courseMatchesAt(afterShijiao.canonicalKey).map { it.varId }.toSet()
+        assertTrue("炮二平四后必须命中 HDQ-C03-02", "HDQ-C03-02" in shijiaoHits)
+        assertFalse("炮二平四后不得误命中 HDQ-C03-01", "HDQ-C03-01" in shijiaoHits)
+
+        // systems.shijiao 简介不得含“炮八进四”笔误
+        val shijiaoSys = kb.systems().firstOrNull { it.id == "shijiao" }
+        assertNotNull("systems.shijiao 必须存在", shijiaoSys)
+        assertFalse("仕角炮简介不得包含错误着法 炮八进四", shijiaoSys!!.blurb.contains("炮八进四"))
+        assertTrue("仕角炮简介应写明炮二平四", shijiaoSys.blurb.contains("炮二平四"))
+    }
 }

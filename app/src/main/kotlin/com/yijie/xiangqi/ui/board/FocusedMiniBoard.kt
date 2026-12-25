@@ -30,6 +30,7 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.Square
 import com.yijie.xiangqi.ui.board.BoardPainter.drawPiece
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /** 局部聚焦子棋盘在屏幕坐标系（col 0..8, row 0..9）下的裁剪窗口（纯计算，可单测）。 */
@@ -44,35 +45,89 @@ data class FocusWindow(
 }
 
 /**
- * 计算包含 [focusSquares] 的紧凑 5×5（必要时扩至 6×6）正方形局部窗口，
- * 确保卡片小图中的每个棋子保持大尺寸、字迹锐利，彻底杜绝“微缩蚁群式 9×10 整盘”。
+ * 计算包含 [focusSquares] 的紧凑正方形局部窗口（默认 5×5，必要时扩至 6×6，长步最多放宽到 7×7）：
+ * - 优先完整包住全部涉事格；若全集跨度 > 7 格，先尝试完整包住主招起止两格（前 2 项）；
+ * - 若单步本身跨度仍超过 7 格（如长炮/长车贯穿全场），使用 [maxSpan]×[maxSpan] 窗口并**锚定核心攻击落点 [anchorSquare]**
+ *   （留出 1 格后方护子视野与来向箭身通道），严禁中点空窗把起子与落子双双裁出画外。
  */
 fun computeFocusWindow(
     focusSquares: Collection<Int>,
     orientation: Side,
     baseSpan: Int = 5,
     maxSpan: Int = 6,
+    anchorSquare: Int? = null,
 ): FocusWindow {
-    val coords = focusSquares.filter { it in 0 until Square.COUNT }.map { sq ->
+    fun toCoord(sq: Int): Pair<Int, Int> {
         val col = if (orientation == Side.RED) Square.file(sq) else 8 - Square.file(sq)
         val row = if (orientation == Side.RED) 9 - Square.rank(sq) else Square.rank(sq)
-        col to row
+        return col to row
     }
+    val coords = focusSquares.filter { it in 0 until Square.COUNT }.map(::toCoord)
     if (coords.isEmpty()) {
         return FocusWindow(colStart = 2, colEnd = 6, rowStart = 0, rowEnd = 4)
     }
-    val minC = coords.minOf { it.first }
-    val maxC = coords.maxOf { it.first }
-    val minR = coords.minOf { it.second }
-    val maxR = coords.maxOf { it.second }
-    val spanNeeded = maxOf(maxC - minC + 1, maxR - minR + 1).coerceIn(baseSpan, maxSpan)
-    val colStart = ((minC + maxC + 1 - spanNeeded) / 2).coerceIn(0, (9 - spanNeeded).coerceAtLeast(0))
-    val rowStart = ((minR + maxR + 1 - spanNeeded) / 2).coerceIn(0, (10 - spanNeeded).coerceAtLeast(0))
+    val extendedSpan = maxOf(maxSpan, 7).coerceAtMost(9)
+
+    fun tryFitAll(subset: List<Pair<Int, Int>>): FocusWindow? {
+        val minC = subset.minOf { it.first }
+        val maxC = subset.maxOf { it.first }
+        val minR = subset.minOf { it.second }
+        val maxR = subset.maxOf { it.second }
+        val needed = maxOf(maxC - minC + 1, maxR - minR + 1)
+        if (needed > extendedSpan) return null
+        val span = needed.coerceIn(baseSpan, extendedSpan)
+        val colStart = ((minC + maxC + 1 - span) / 2).coerceIn(0, (9 - span).coerceAtLeast(0))
+        val rowStart = ((minR + maxR + 1 - span) / 2).coerceIn(0, (10 - span).coerceAtLeast(0))
+        return FocusWindow(
+            colStart = colStart,
+            colEnd = (colStart + span - 1).coerceAtMost(8),
+            rowStart = rowStart,
+            rowEnd = (rowStart + span - 1).coerceAtMost(9),
+        )
+    }
+
+    // 1. 尝试全包（<= 7 格）
+    tryFitAll(coords)?.let { return it }
+
+    // 2. 全集过宽时优先全包主招起止两格（如 bait.to + bait.from），防止另一侧无关招法拖走视口
+    val primary = if (anchorSquare != null && anchorSquare in 0 until Square.COUNT) {
+        val anchorCoord = toCoord(anchorSquare)
+        val partner = coords.firstOrNull { it != anchorCoord }
+        listOfNotNull(anchorCoord, partner)
+    } else {
+        coords.take(2)
+    }
+    if (primary.size >= 2) {
+        tryFitAll(primary)?.let { return it }
+    }
+
+    // 3. 超长单步（跨度 > 7 格，如炮3进7 / 车二进八）：以 maxSpan 窗口锚定核心落点并向起子方向留足箭身通道
+    val anchor = anchorSquare?.takeIf { it in 0 until Square.COUNT }?.let(::toCoord) ?: coords.first()
+    val others = primary.filter { it != anchor }.ifEmpty { coords.filter { it != anchor } }
+    val span = maxSpan.coerceIn(baseSpan, 9)
+
+    fun axisStart(anchorVal: Int, vals: List<Int>, otherVals: List<Int>, boardLen: Int): Int {
+        val lo = vals.minOrNull() ?: anchorVal
+        val hi = vals.maxOrNull() ?: anchorVal
+        if (hi - lo + 1 <= span) {
+            return ((lo + hi + 1 - span) / 2).coerceIn(0, (boardLen - span).coerceAtLeast(0))
+        }
+        val avgOther = if (otherVals.isNotEmpty()) otherVals.average() else anchorVal.toDouble()
+        val desired = when {
+            avgOther < anchorVal - 0.1 -> anchorVal - (span - 2) // 进攻从低坐标来：目标放尾端内缩 1 格
+            avgOther > anchorVal + 0.1 -> anchorVal - 1          // 进攻从高坐标来：目标放首端内缩 1 格
+            else -> anchorVal - span / 2
+        }
+        return desired.coerceIn(0, (boardLen - span).coerceAtLeast(0))
+    }
+
+    val colStart = axisStart(anchor.first, primary.map { it.first }, others.map { it.first }, 9)
+    val rowStart = axisStart(anchor.second, primary.map { it.second }, others.map { it.second }, 10)
     return FocusWindow(
         colStart = colStart,
-        colEnd = (colStart + spanNeeded - 1).coerceAtMost(8),
+        colEnd = (colStart + span - 1).coerceAtMost(8),
         rowStart = rowStart,
-        rowEnd = (rowStart + spanNeeded - 1).coerceAtMost(9),
+        rowEnd = (rowStart + span - 1).coerceAtMost(9),
     )
 }
 
@@ -93,7 +148,12 @@ fun FocusedMiniBoard(
     val glyphStyle = LocalBoardDisplay.current.glyphStyle
     val context = LocalContext.current
     val typeface: Typeface? = remember { runCatching { ResourcesCompat.getFont(context, R.font.yijie_kai) }.getOrNull() }
-    val window = remember(focusSquares, orientation) { computeFocusWindow(focusSquares, orientation) }
+    val anchorSquare = remember(arrows, highlightSquare, focusSquares) {
+        arrows.firstOrNull()?.move?.to ?: highlightSquare ?: focusSquares.firstOrNull()
+    }
+    val window = remember(focusSquares, orientation, anchorSquare) {
+        computeFocusWindow(focusSquares, orientation, anchorSquare = anchorSquare)
+    }
     val boardSnapshot = remember(position.key) { position.board.copyOf() }
     val shape = RoundedCornerShape(12.dp)
 
@@ -174,14 +234,18 @@ fun FocusedMiniBoard(
                 }
             }
 
-            // 焦点格脉冲高亮底环
+            // 焦点格脉冲高亮底环（3A-P2-1: 严禁对窗口外坐标绘制残缺半圈）
             if (highlightSquare != null && highlightSquare in 0 until Square.COUNT) {
-                val hc = centerOf(highlightSquare)
-                drawCircle(palette.lastMove.copy(alpha = 0.28f), radius = cell * 0.50f, center = hc)
-                drawCircle(palette.lastMove.copy(alpha = 0.85f), radius = cell * 0.50f, center = hc, style = Stroke(cell * 0.055f))
+                val hcCol = colOf(highlightSquare)
+                val hcRow = rowOf(highlightSquare)
+                if (hcCol in window.colStart..window.colEnd && hcRow in window.rowStart..window.rowEnd) {
+                    val hc = centerOf(highlightSquare)
+                    drawCircle(palette.lastMove.copy(alpha = 0.28f), radius = cell * 0.50f, center = hc)
+                    drawCircle(palette.lastMove.copy(alpha = 0.85f), radius = cell * 0.50f, center = hc, style = Stroke(cell * 0.055f))
+                }
             }
 
-            // 立体棋子精灵（仅绘窗口内及紧邻半格内的棋子）
+            // 立体棋子精灵（仅绘窗口内棋子）
             val diameter = (cell * 0.88f).roundToInt().coerceAtLeast(16)
             for (sq in 0 until Square.COUNT) {
                 val piece = boardSnapshot[sq]
@@ -193,11 +257,23 @@ fun FocusedMiniBoard(
                 drawPiece(sprite, centerOf(sq), diameter, palette)
             }
 
-            // 焦点箭头（红威胁 / 绿金反击）
+            // 焦点箭头（红威胁 / 绿金反击；3A-P3-1: 短步吃子适度回缩箭尖避免压住目标棋子汉字）
             for (arrow in arrows) {
+                val rawFrom = centerOf(arrow.move.from)
+                val rawTo = centerOf(arrow.move.to)
+                val dx = rawTo.x - rawFrom.x
+                val dy = rawTo.y - rawFrom.y
+                val dist = hypot(dx, dy)
+                val adjustedTo = if (dist > cell * 0.5f && boardSnapshot[arrow.move.to] != 0) {
+                    val pullback = if (dist <= cell * 1.55f) cell * 0.22f else cell * 0.14f
+                    val scale = ((dist - pullback) / dist).coerceAtLeast(0.55f)
+                    Offset(rawFrom.x + dx * scale, rawFrom.y + dy * scale)
+                } else {
+                    rawTo
+                }
                 val shapePoly = ArrowGeometry.build(
-                    from = centerOf(arrow.move.from),
-                    to = centerOf(arrow.move.to),
+                    from = rawFrom,
+                    to = adjustedTo,
                     cell = cell,
                     shaftHalfWidth = ArrowStyle.shaftHalfWidth(arrow.kind),
                 ) ?: continue

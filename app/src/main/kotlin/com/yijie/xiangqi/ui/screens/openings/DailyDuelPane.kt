@@ -171,7 +171,16 @@ internal fun RevengeDuelPane(
                 withContext(Dispatchers.IO) {
                     val item = reviewItem ?: runCatching { model.graph.training.mistakeReviewItem(mistake) }.getOrNull()
                     if (item != null) {
-                        runCatching { model.graph.training.submit(item, move.uci, latency, retries = retries, usedHint = usedHint) }
+                        runCatching {
+                            model.graph.training.submit(
+                                item,
+                                move.uci,
+                                latency,
+                                retries = retries,
+                                usedHint = usedHint,
+                                engineAccepted = true,
+                            )
+                        }
                     }
                     runCatching { model.graph.training.setMistakeResolved(mistake.id, true) }
                 }
@@ -526,7 +535,14 @@ internal fun DailyTrapDuelPane(
                             ?: cards.firstOrNull { !it.mirrored }
                         if (card != null) {
                             val item = model.graph.training.reviewItemOf(card)
-                            model.graph.training.submit(item, move.uci, latency, retries = retries, usedHint = usedHint)
+                            model.graph.training.submit(
+                                item,
+                                move.uci,
+                                latency,
+                                retries = retries,
+                                usedHint = usedHint,
+                                engineAccepted = true,
+                            )
                         }
                     }
                 }

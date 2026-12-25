@@ -235,12 +235,13 @@ data class StudyGame(
             "sparring" -> "陪练"
             "exam" -> "考核"
             "import" -> "导入"
+            "paste" -> "粘贴导入"
             "clipboard" -> "剪贴板导入"
             "share_link" -> "分享链接"
             "file" -> "文件导入"
             "master" -> "名局"
             "study" -> "打谱"
-            else -> s
+            else -> if (s.startsWith("pack:")) "主题包" else s
         }
 
         private fun sameStart(a: String, b: String): Boolean =

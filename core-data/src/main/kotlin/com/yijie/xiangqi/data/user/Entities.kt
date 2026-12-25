@@ -21,7 +21,7 @@ object CardSources {
  * 允许计入个人涨棋体检、走势曲线与实战错题的对局来源（严禁混入名局库、课程与打谱研究）。
  */
 object PersonalGameSources {
-    val ALL: Set<String> = setOf("sparring", "exam", "import", "clipboard", "share_link", "file")
+    val ALL: Set<String> = setOf("sparring", "exam", "import", "paste", "clipboard", "share_link", "file")
     val LIST: List<String> = ALL.toList()
     fun isPersonal(source: String): Boolean = source in ALL
 }
