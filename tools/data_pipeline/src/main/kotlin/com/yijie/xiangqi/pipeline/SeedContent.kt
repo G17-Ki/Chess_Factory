@@ -45,6 +45,9 @@ class SeedContent(private val dir: File, private val stats: Stats) {
 
     val systems = ArrayList<SystemSeed>()
 
+    /** 黄丹青课程变化（时间段、原话），seedIndex 指向 [lines] 返回列表中的位置。 */
+    val courseVars = ArrayList<CourseVarRow>()
+
     /** 遍历一棵种子频率树，向 [book] 灌入着法频次与名称。 */
     private fun walkTree(node: JsonObject, pos: Position, book: BookBuilder, label: String) {
         val children = node["children"] as? JsonArray ?: return
@@ -128,6 +131,16 @@ class SeedContent(private val dir: File, private val stats: Stats) {
                     }
                     if (!fenOk) { stats.inc("seed", "huangdanqing FEN 不连续(丢弃)"); continue }
                     stats.inc("seed", "huangdanqing 线路")
+                    val lessonId = vo["course_id"].str() ?: course["course_id"].str() ?: co["course_id"].str()
+                    val varId = vo["variation_id"].str()
+                    if (lessonId != null && varId != null) {
+                        courseVars += CourseVarRow(
+                            id = varId, lessonId = lessonId, seedIndex = out.size, parentId = vo["parent_variation_id"].str(),
+                            title = vo["title"].str().orEmpty(), startSec = Courses.parseTime(vo["source_start"].str()),
+                            endSec = Courses.parseTime(vo["source_end"].str()), quote = vo["source_quote"].str(),
+                            explanation = vo["source_explanation"].str(), sort = courseVars.count { it.lessonId == lessonId },
+                        )
+                    }
                     out += SeedLine(
                         kind = "course",
                         name = "$courseTitle · ${vo["title"].str().orEmpty()}",

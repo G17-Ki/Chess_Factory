@@ -1,23 +1,24 @@
 # 弈阶知识库数据报告（xiangqi_knowledge.db）
 
-> 由 `./gradlew :tools:data_pipeline:buildKnowledgeDb` 自动生成。生成时间 2026-12-24 21:58，耗时 0.3 分钟。
+> 由 `./gradlew :tools:data_pipeline:buildKnowledgeDb` 自动生成。生成时间 2026-12-25 09:14，耗时 0.4 分钟。
 
 ## 终检结论
 
 | 项目 | 值 |
 |---|---|
-| 复核项（局面/边/逐步着法/线路/陷阱/习题/残局/对局） | 332868 |
+| 复核项（局面/边/逐步着法/线路/陷阱/习题/残局/对局） | 333096 |
 | **非法着法** | **0** |
 | 引擎 | Pikafish dev-20261224-nogit（宿主机由仓库内置源码构建，单线程进程池 × 18） |
 | 评估深度 / 复核深度 | 12 / 16 |
 | 新增引擎搜索 / 缓存命中 | 0 / 293804 |
-| 数据库大小 | 9280 KB |
+| 数据库大小 | 9480 KB |
 
 - `positions` 复核 25177 项，非法 0
 - `positions.best` 复核 25177 项，非法 0
 - `edges` 复核 26722 项，非法 0
 - `lines.moves` 复核 20237 项，非法 0
 - `lines` 复核 1168 项，非法 0
+- `course_vars` 复核 228 项，非法 0
 - `traps.moves` 复核 12061 项，非法 0
 - `traps` 复核 322 项，非法 0
 - `puzzles.moves` 复核 2335 项，非法 0
@@ -61,6 +62,7 @@ XQF 分组：1956全国赛 129，games:近代国手名局 95，games:大师专�
 | endgames | 400 | 胜 361 / 和 39 |
 | games | 2400 | 附评估曲线与转折点 |
 | lines | 1168 | mainline 1，section 30，course 228，skeleton 43，preset 866 |
+| course_lessons / course_vars | — | 黄丹青《布局一点通》视频课：48 讲（有讲义 48 讲，有逐着变化 15 讲），变化 228 条（带视频时间段 228）；变化均指向已校验的 lines，视频文件不入库 |
 
 ### 陷阱判定标准
 

@@ -1,0 +1,348 @@
+{
+ "course": "布局一点通",
+ "lecturer": "黄丹青",
+ "notes": [
+  "课程目录按本地视频文件整理（48 讲，C01 未提供）；视频文件不入库，App 通过文件名前缀编号（如 02、22.2）匹配本地视频。",
+  "讲义摘自 huangdanqing-opening-analysis.md 中带〔Cxx〕标注的章节；逐着变化来自 huangdanqing-moves/。"
+ ],
+ "lessons": [
+  {
+   "lesson_id": "C02",
+   "seq": 1,
+   "video_key": "02",
+   "title": "布局三大原则课程简介",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C03",
+   "seq": 2,
+   "video_key": "03",
+   "title": "布局的四大体系",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C04",
+   "seq": 3,
+   "video_key": "04",
+   "title": "中卒的重要性？",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C05",
+   "seq": 4,
+   "video_key": "05",
+   "title": "屏风马的布阵特点",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C06",
+   "seq": 5,
+   "video_key": "06",
+   "title": "巡河车与卒林车的区别有哪些？",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C07",
+   "seq": 6,
+   "video_key": "07",
+   "title": "学习布局经验浅谈",
+   "chapter": "布局原理"
+  },
+  {
+   "lesson_id": "C08",
+   "seq": 7,
+   "video_key": "08",
+   "title": "急进中兵定势剖析",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C09",
+   "seq": 8,
+   "video_key": "09",
+   "title": "五九炮大套路阵势分解",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C10",
+   "seq": 9,
+   "video_key": "10",
+   "title": "红盘河马阵势特点",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C11",
+   "seq": 10,
+   "video_key": "11",
+   "title": "五六炮进攻思路",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C12",
+   "seq": 11,
+   "video_key": "12",
+   "title": "五七炮进攻两种形式",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C13",
+   "seq": 12,
+   "video_key": "13",
+   "title": "黑左马盘河如何应对？",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C14",
+   "seq": 13,
+   "video_key": "14",
+   "title": "中炮进三兵阵势转换",
+   "chapter": "中炮对屏风马"
+  },
+  {
+   "lesson_id": "C15",
+   "seq": 14,
+   "video_key": "15",
+   "title": "顺炮直车对横车的演变过程",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C16",
+   "seq": 15,
+   "video_key": "16",
+   "title": "顺炮横车与古谱的关联",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C17",
+   "seq": 16,
+   "video_key": "17",
+   "title": "布局大忌一子多动",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C18",
+   "seq": 17,
+   "video_key": "18",
+   "title": "骑河车的威力",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C19",
+   "seq": 18,
+   "video_key": "19",
+   "title": "巡河车的运用",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C20",
+   "seq": 19,
+   "video_key": "20",
+   "title": "黑边马的弱点",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C21",
+   "seq": 20,
+   "video_key": "21",
+   "title": "红两头蛇的进攻方法",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C22",
+   "seq": 21,
+   "video_key": "22",
+   "title": "顺炮缓开车该如何布局？",
+   "chapter": "中炮对顺炮"
+  },
+  {
+   "lesson_id": "C22.2",
+   "seq": 22,
+   "video_key": "22.2",
+   "title": "推荐一招进攻反宫马",
+   "chapter": "中炮对反宫马",
+   "subtitle": "续一：黑平边炮与弃空头"
+  },
+  {
+   "lesson_id": "C22.3",
+   "seq": 23,
+   "video_key": "22.3",
+   "title": "推荐一招进攻反宫马",
+   "chapter": "中炮对反宫马",
+   "subtitle": "续二：黑起横车与两种攻法"
+  },
+  {
+   "lesson_id": "C23",
+   "seq": 24,
+   "video_key": "23",
+   "title": "推荐一招进攻反宫马",
+   "chapter": "中炮对反宫马"
+  },
+  {
+   "lesson_id": "C24",
+   "seq": 25,
+   "video_key": "24",
+   "title": "如何进攻大小列炮？",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C25",
+   "seq": 26,
+   "video_key": "25",
+   "title": "对称图形怎么进攻？",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C26",
+   "seq": 27,
+   "video_key": "26",
+   "title": "列手炮的另一种布阵形式",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C27",
+   "seq": 28,
+   "video_key": "27",
+   "title": "单提马怕不怕中炮？",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C28",
+   "seq": 29,
+   "video_key": "28",
+   "title": "进攻拐角马的要点",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C29",
+   "seq": 30,
+   "video_key": "29",
+   "title": "冷僻布局鸳鸯炮",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C30",
+   "seq": 31,
+   "video_key": "30",
+   "title": "巡河炮进攻龟背炮",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C31",
+   "seq": 32,
+   "video_key": "31",
+   "title": "打击黑叠炮的妙招",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C32",
+   "seq": 33,
+   "video_key": "32",
+   "title": "河头堡垒的利与弊",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C33",
+   "seq": 34,
+   "video_key": "33",
+   "title": "黑第一步弃空头？？",
+   "chapter": "列炮、单提马与冷僻布局"
+  },
+  {
+   "lesson_id": "C34",
+   "seq": 35,
+   "video_key": "34",
+   "title": "黑进7卒对抗过宫炮构思",
+   "chapter": "过宫炮、仕角炮与金钩炮"
+  },
+  {
+   "lesson_id": "C35",
+   "seq": 36,
+   "video_key": "35",
+   "title": "黑中炮对抗过宫炮要领",
+   "chapter": "过宫炮、仕角炮与金钩炮"
+  },
+  {
+   "lesson_id": "C36",
+   "seq": 37,
+   "video_key": "36",
+   "title": "如何对付士角炮开局？",
+   "chapter": "过宫炮、仕角炮与金钩炮"
+  },
+  {
+   "lesson_id": "C37",
+   "seq": 38,
+   "video_key": "37",
+   "title": "金钩炮先手微弱",
+   "chapter": "过宫炮、仕角炮与金钩炮"
+  },
+  {
+   "lesson_id": "C38",
+   "seq": 39,
+   "video_key": "38",
+   "title": "卒底炮的威力",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C39",
+   "seq": 40,
+   "video_key": "39",
+   "title": "仙人指路对卒底炮演变历程（一）",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C40",
+   "seq": 41,
+   "video_key": "40",
+   "title": "仙人指路对卒底炮演变历程（二）",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C41",
+   "seq": 42,
+   "video_key": "41",
+   "title": "仙人指路对卒底炮演变历程（三）",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C42",
+   "seq": 43,
+   "video_key": "42",
+   "title": "仙人指路对卒底炮演变历程（四）",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C43",
+   "seq": 44,
+   "video_key": "43",
+   "title": "仙人指路对卒底炮演变历程（五）",
+   "chapter": "仙人指路"
+  },
+  {
+   "lesson_id": "C44",
+   "seq": 45,
+   "video_key": "44",
+   "title": "飞相对过宫炮阵地战理论",
+   "chapter": "飞相局与起马局"
+  },
+  {
+   "lesson_id": "C45",
+   "seq": 46,
+   "video_key": "45",
+   "title": "飞相局对士角炮基本原理",
+   "chapter": "飞相局与起马局"
+  },
+  {
+   "lesson_id": "C46",
+   "seq": 47,
+   "video_key": "46",
+   "title": "飞相局对左中炮布阵详解",
+   "chapter": "飞相局与起马局"
+  },
+  {
+   "lesson_id": "C47",
+   "seq": 48,
+   "video_key": "47",
+   "title": "进马局（完结篇）",
+   "chapter": "飞相局与起马局"
+  }
+ ]
+}

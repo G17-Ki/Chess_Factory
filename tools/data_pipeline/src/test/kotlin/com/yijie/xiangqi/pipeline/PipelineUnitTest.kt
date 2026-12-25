@@ -131,4 +131,32 @@ class PipelineUnitTest {
         }
         assertTrue(KnowledgeGate.verify(bad).totalIllegal > 0)
     }
+    @Test
+    fun courseTagsAndNotes() {
+        assertEquals(setOf("C05", "C07"), Courses.parseTags("4.1 ZP-PFM-ORDER：三种布阵次序〔C05、C07〕"))
+        assertEquals(setOf("C08", "C09", "C10", "C11", "C12"), Courses.parseTags("4.3 平炮兑车〔C08–C12〕"))
+        assertEquals(setOf("C22.2", "C22.3"), Courses.parseTags("5.2 x〔C22.2、C22.3〕"))
+        assertEquals("进七兵过河车的结构逻辑", Courses.cleanHeader("4.2 ZP-PFM-JQB：进七兵过河车的结构逻辑〔C05、C06〕"))
+        assertEquals(330, Courses.parseTime("05:30"))
+        val md = """
+            ## 4. ZP-PFM：中炮对屏风马
+            ### 4.1 ZP-PFM-ORDER：三种布阵次序〔C05、C07〕
+            正文一
+            #### 子节
+            子节正文
+            ### 4.2 ZP-PFM-JQB：结构〔C05〕
+            | 甲 | 乙 |
+            | --- | --- |
+            | 1 | 2 |
+            ## 5. 其他
+            无关
+        """.trimIndent()
+        val notes = Courses.extractNotes(md)
+        assertEquals(setOf("C05", "C07"), notes.keys)
+        val c05 = notes["C05"]!!
+        assertTrue(c05.startsWith("## 三种布阵次序"))
+        assertTrue("### 子节" in c05 && "子节正文" in c05 && "## 结构" in c05 && "- 1｜2" in c05)
+        assertTrue("无关" !in c05 && "---" !in c05)
+        assertTrue("## 结构" !in notes["C07"]!!)
+    }
 }

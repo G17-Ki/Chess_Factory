@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.engine.android.EngineConfig
@@ -74,6 +75,12 @@ data class Settings(
     val reflexTimeLimitSec: Int = 8,
     /** 首次运行引导已完成。 */
     val onboarded: Boolean = false,
+    /** 视频课程所在文件夹（SAF 树 URI，已取得持久读权限）；null 表示未选择。 */
+    val courseFolderUri: String? = null,
+    /** 已学完的课程讲次 id（如 "C05"）。 */
+    val watchedLessons: Set<String> = emptySet(),
+    /** 最近打开的课程讲次 id。 */
+    val lastLessonId: String? = null,
 )
 
 /**
@@ -122,6 +129,9 @@ class SettingsRepository(
             mirrorRandom = p[K.MIRROR] ?: d.mirrorRandom,
             reflexTimeLimitSec = p[K.REFLEX] ?: d.reflexTimeLimitSec,
             onboarded = p[K.ONBOARDED] ?: d.onboarded,
+            courseFolderUri = p[K.COURSE_DIR]?.takeIf { it.isNotBlank() },
+            watchedLessons = p[K.WATCHED] ?: d.watchedLessons,
+            lastLessonId = p[K.LAST_LESSON]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -169,6 +179,9 @@ class SettingsRepository(
         p[K.MIRROR] = s.mirrorRandom
         p[K.REFLEX] = s.reflexTimeLimitSec.coerceIn(2, 120)
         p[K.ONBOARDED] = s.onboarded
+        if (s.courseFolderUri.isNullOrBlank()) p.remove(K.COURSE_DIR) else p[K.COURSE_DIR] = s.courseFolderUri
+        p[K.WATCHED] = s.watchedLessons
+        if (s.lastLessonId.isNullOrBlank()) p.remove(K.LAST_LESSON) else p[K.LAST_LESSON] = s.lastLessonId
     }
 
     // 便捷方法
@@ -208,6 +221,9 @@ class SettingsRepository(
         val MIRROR = booleanPreferencesKey("mirror_random")
         val REFLEX = intPreferencesKey("reflex_time_limit_sec")
         val ONBOARDED = booleanPreferencesKey("onboarded")
+        val COURSE_DIR = stringPreferencesKey("course_folder_uri")
+        val WATCHED = stringSetPreferencesKey("course_watched")
+        val LAST_LESSON = stringPreferencesKey("course_last_lesson")
     }
 
     companion object {

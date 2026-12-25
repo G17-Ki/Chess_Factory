@@ -51,10 +51,14 @@ class SettingsRepositoryTest {
                 cloudEnabled = false, theme = BoardTheme.JADE_NIGHT, soundOn = false, soundVolume = 0.3f, haptics = false,
                 volumeKeyStepping = false, showCoordinates = false, animateMoves = false, sparringRank = Rank.L8,
                 sparringStyle = Style.TRAPPY, trainingRank = Rank.L7, dailyGoal = 55, mirrorRandom = true, reflexTimeLimitSec = 5,
-                onboarded = true,
+                onboarded = true, courseFolderUri = "content://tree/primary%3AMovies", watchedLessons = setOf("C05", "C22.2"),
+                lastLessonId = "C07",
             )
         }
         val s = r.current()
+        assertEquals("content://tree/primary%3AMovies", s.courseFolderUri)
+        assertEquals(setOf("C05", "C22.2"), s.watchedLessons)
+        assertEquals("C07", s.lastLessonId)
         assertEquals(EngineSettings(3, 256, 22, 5_000, 4, "/x/y.nnue"), s.engine)
         assertEquals(3, s.engine.toEngineConfig().threads)
         assertEquals("/x/y.nnue", s.engine.toEngineConfig().customNnue)

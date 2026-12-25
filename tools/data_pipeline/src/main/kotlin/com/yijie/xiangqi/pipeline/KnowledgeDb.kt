@@ -44,6 +44,11 @@ object KnowledgeSchema {
            black TEXT NOT NULL, result TEXT NOT NULL, start_fen TEXT NOT NULL, moves TEXT NOT NULL, system_id TEXT, source TEXT NOT NULL,
            turning_ply INTEGER NOT NULL, evals TEXT NOT NULL)""",
         "CREATE INDEX idx_games_system ON games(system_id)",
+        """CREATE TABLE course_lessons(id TEXT PRIMARY KEY NOT NULL, course TEXT NOT NULL, seq INTEGER NOT NULL, chapter TEXT NOT NULL,
+           title TEXT NOT NULL, subtitle TEXT, video_key TEXT NOT NULL, notes TEXT NOT NULL)""",
+        """CREATE TABLE course_vars(id TEXT PRIMARY KEY NOT NULL, lesson_id TEXT NOT NULL, line_id INTEGER NOT NULL, parent_id TEXT,
+           title TEXT NOT NULL, start_sec INTEGER, end_sec INTEGER, quote TEXT, explanation TEXT, sort INTEGER NOT NULL)""",
+        "CREATE INDEX idx_course_vars_lesson ON course_vars(lesson_id, sort)",
     )
 }
 
@@ -96,6 +101,27 @@ class KnowledgeDbWriter(private val file: File) : AutoCloseable {
                 if (e.cpLoss != null) ps.setInt(8, e.cpLoss!!) else ps.setNull(8, java.sql.Types.INTEGER)
                 ps.setString(9, e.systemId); ps.setInt(10, e.acc.redWins); ps.setInt(11, e.acc.draws); ps.setInt(12, e.acc.blackWins)
                 ps.setString(13, listOfNotNull(if (e.acc.fromGames) "games" else null, if (e.acc.fromSeed) "seed" else null).joinToString("+"))
+                ps.addBatch()
+            }
+            ps.executeBatch()
+        }
+    }
+
+    fun courses(lessons: List<CourseLessonRow>, vars: List<CourseVarRow>) {
+        conn.prepareStatement("INSERT INTO course_lessons VALUES(?,?,?,?,?,?,?,?)").use { ps ->
+            for (l in lessons) {
+                ps.setString(1, l.id); ps.setString(2, l.course); ps.setInt(3, l.seq); ps.setString(4, l.chapter); ps.setString(5, l.title)
+                ps.setString(6, l.subtitle); ps.setString(7, l.videoKey); ps.setString(8, l.notes)
+                ps.addBatch()
+            }
+            ps.executeBatch()
+        }
+        conn.prepareStatement("INSERT INTO course_vars VALUES(?,?,?,?,?,?,?,?,?,?)").use { ps ->
+            for (v in vars) {
+                ps.setString(1, v.id); ps.setString(2, v.lessonId); ps.setInt(3, v.seedIndex + 1); ps.setString(4, v.parentId); ps.setString(5, v.title)
+                if (v.startSec != null) ps.setInt(6, v.startSec) else ps.setNull(6, java.sql.Types.INTEGER)
+                if (v.endSec != null) ps.setInt(7, v.endSec) else ps.setNull(7, java.sql.Types.INTEGER)
+                ps.setString(8, v.quote); ps.setString(9, v.explanation); ps.setInt(10, v.sort)
                 ps.addBatch()
             }
             ps.executeBatch()

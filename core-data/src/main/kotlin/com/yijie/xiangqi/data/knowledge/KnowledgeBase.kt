@@ -118,6 +118,39 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
     /** 业 r 先/后手推荐套餐。 */
     fun presetLines(rank: Rank, side: Side): List<BookLine> = lines(preset = LinePreset(rank, side))
 
+    // ---------------------------------------------------------------- 视频课程
+
+    /** 知识库是否带课程表（旧版知识库没有）。 */
+    val hasCourses: Boolean by lazy { "course_lessons" in db.tables() && "course_vars" in db.tables() }
+
+    fun courseLessons(course: String? = null): List<CourseLesson> {
+        if (!hasCourses) return emptyList()
+        val where = if (course != null) "WHERE c.course = ?" else ""
+        val args: List<Any?> = if (course != null) listOf(course) else emptyList()
+        return db.query("SELECT $LESSON_COLS FROM course_lessons c $where ORDER BY c.seq", args, ::lesson)
+    }
+
+    fun courseLesson(id: String): CourseLesson? =
+        if (!hasCourses) null else db.queryOne("SELECT $LESSON_COLS FROM course_lessons c WHERE c.id = ?", listOf(id), ::lesson)
+
+    /** 某讲的逐着变化（按讲解顺序）。 */
+    fun courseVariations(lessonId: String): List<CourseVariation> {
+        if (!hasCourses) return emptyList()
+        // SqlRow 只在回调内有效：先取出标量
+        return db.query(
+            "SELECT id, lesson_id, line_id, parent_id, title, start_sec, end_sec, quote, explanation, sort FROM course_vars WHERE lesson_id = ? ORDER BY sort",
+            listOf(lessonId),
+        ) { r ->
+            arrayOf<Any?>(r.string(0), r.string(1), r.long(2), r.string(3), r.string(4), r.intOrNull(5), r.intOrNull(6), r.string(7), r.string(8), r.int(9))
+        }.mapNotNull { a ->
+            val line = line(a[2] as Long) ?: return@mapNotNull null
+            CourseVariation(
+                id = a[0] as String, lessonId = a[1] as String, line = line, parentId = a[3] as String?, title = a[4] as String,
+                startSec = a[5] as Int?, endSec = a[6] as Int?, quote = a[7] as String?, explanation = a[8] as String?, sort = a[9] as Int,
+            )
+        }
+    }
+
     // ---------------------------------------------------------------- 飞刀
 
     /**
@@ -297,6 +330,11 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
         )
     }
 
+    private fun lesson(r: SqlRow): CourseLesson = CourseLesson(
+        id = r.string(0)!!, course = r.string(1)!!, seq = r.int(2), chapter = r.string(3).orEmpty(), title = r.string(4)!!,
+        subtitle = r.string(5), videoKey = r.string(6)!!, notes = r.string(7).orEmpty(), variationCount = r.int(8),
+    )
+
     private fun trap(r: SqlRow): Trap = Trap(
         id = r.long(0),
         systemId = r.string(1),
@@ -397,6 +435,8 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
             if (v != SUPPORTED_SCHEMA) throw KnowledgeSchemaException("知识库版本 $v 与读取端 $SUPPORTED_SCHEMA 不一致")
         }
 
+        private const val LESSON_COLS = "c.id, c.course, c.seq, c.chapter, c.title, c.subtitle, c.video_key, c.notes, " +
+            "(SELECT COUNT(*) FROM course_vars v WHERE v.lesson_id = c.id)"
         private const val LINE_COLS = "id, system_id, name, start_fen, moves, chinese, kind, source, games, parent_id, comments, preset, explanation"
         private const val TRAP_COLS = "id, system_id, name, setup, setup_fen, bait, refutation, followup, safe_move, safe_plan, trapper, " +
             "cp_drop, gap_cp, bait_pct, eval_setup, eval_after, freq_l5, freq_l6, freq_l7, freq_l8, freq_l9, explanation, source"

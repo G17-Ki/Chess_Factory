@@ -229,7 +229,11 @@ puzzles(id, fen, solution, kind /*tactic|mate|punish*/, themes /*CSV*/, rating, 
 endgames(id, fen, title, category, goal /*win|draw*/, difficulty, eval_cp, mate, pv, source)
 games(id, title, event, date, red, black, result, start_fen, moves, system_id, source,
       turning_ply, evals /*CSV，红方视角 cp，长度 = 着数 + 1*/)
+course_lessons(id /*C05、C22.2*/, course, seq, chapter, title, subtitle, video_key /*视频文件名编号*/, notes /*讲义 Markdown*/)
+course_vars(id, lesson_id, line_id /*→ lines.id，kind=course*/, parent_id, title, start_sec, end_sec /*视频时间段*/, quote, explanation, sort)
 ```
+
+`course_*` 两表是可选的：旧库没有它们时，`KnowledgeBase.hasCourses = false`，课程入口显示为空，其余功能不受影响。视频文件不入库，App 通过 SAF 选择的文件夹按 `video_key` 匹配本地文件（`CourseVideoMatcher`）。
 
 ## 9. 用户库（Room）
 
@@ -248,7 +252,7 @@ flowchart LR
     act -->|"CompositionLocal"| locals["LocalDataGraph · LocalAppNavigator · LocalGameFeedback"]
     shell --> o["openings/ 开局背谱"]
     shell --> t["traps/ 飞刀实验室"]
-    shell --> s["study/ 高速打谱"]
+    shell --> s["study/ 高速打谱（视频课程 + 打谱复盘）"]
     shell --> p["spar/ 进阶实战"]
     shell --> m["mastery/ 段位成长"]
     o & t & s & p & m -->|"NavRequest"| nav["AppNavigator"]

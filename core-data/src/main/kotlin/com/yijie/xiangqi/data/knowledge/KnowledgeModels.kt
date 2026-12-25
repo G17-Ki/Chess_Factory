@@ -211,3 +211,34 @@ data class KnowledgeEdge(
     val blackWins: Int,
     val source: String,
 )
+
+/** 视频课程的一讲（如黄丹青《布局一点通》第 05 讲）。视频文件不入库，按 [videoKey]（文件名前缀编号，如 "05"、"22.2"）匹配本地文件。 */
+data class CourseLesson(
+    val id: String,
+    val course: String,
+    val seq: Int,
+    val chapter: String,
+    val title: String,
+    val subtitle: String?,
+    val videoKey: String,
+    /** 讲义（轻量 Markdown：## / ### 标题、- 列表、**加粗**）。 */
+    val notes: String,
+    val variationCount: Int,
+) {
+    /** 显示用编号：05、22.2。 */
+    val number: String get() = id.removePrefix("C")
+}
+
+/** 课程中的一条逐着变化，带视频时间段（秒）与讲解原话；线路本身已经过规则内核与数据管线校验。 */
+data class CourseVariation(
+    val id: String,
+    val lessonId: String,
+    val line: BookLine,
+    val parentId: String?,
+    val title: String,
+    val startSec: Int?,
+    val endSec: Int?,
+    val quote: String?,
+    val explanation: String?,
+    val sort: Int,
+)

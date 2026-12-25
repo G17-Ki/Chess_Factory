@@ -76,25 +76,61 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 棋库面板：名局（2400 局，检索 + 体系筛选 + 分页）/ 我的棋谱 / 全能导入。 */
+/**
+ * 棋库面板：视频课程（默认）/ 我的棋谱 / 全能导入。
+ * 2,400 局名局库属于进阶内容，不在这里占主位：从课程目录末尾或“更多 › 名局库（进阶）”进入 [MasterLibrarySheet]。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudyLibrarySheet(vm: StudyViewModel, onDismiss: () -> Unit, initialTab: Int = 0) {
+fun StudyLibrarySheet(
+    vm: StudyViewModel,
+    onDismiss: () -> Unit,
+    initialTab: Int = 0,
+    watched: Set<String> = emptySet(),
+    folderChosen: Boolean = false,
+    onPickFolder: () -> Unit = {},
+    onRescan: () -> Unit = {},
+    onOpenMasters: () -> Unit = {},
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     val height = LocalConfiguration.current.screenHeightDp.dp * 0.86f
+    LaunchedEffect(Unit) { vm.loadCourses() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(Modifier.fillMaxWidth().height(height)) {
             PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                listOf("名局 2400", "我的棋谱", "全能导入").forEachIndexed { i, t ->
+                listOf("视频课程", "我的棋谱", "全能导入").forEachIndexed { i, t ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) })
                 }
             }
             when (tab) {
-                0 -> MasterGamesPane(vm, onOpen = { vm.openMaster(it); onDismiss() })
+                0 -> CourseLibraryPane(
+                    vm, watched, folderChosen, onPickFolder, onRescan,
+                    onOpen = { vm.openLesson(it.id); onDismiss() },
+                    onOpenMasters = { onDismiss(); onOpenMasters() },
+                )
                 1 -> UserGamesPane(vm, onOpen = { vm.openUser(it); onDismiss() })
                 else -> ImportPane(vm, onOpened = onDismiss)
             }
+        }
+    }
+}
+
+/** 进阶入口：2,400 局名局库（检索 + 体系筛选 + 分页）。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MasterLibrarySheet(vm: StudyViewModel, onDismiss: () -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val height = LocalConfiguration.current.screenHeightDp.dp * 0.86f
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        Column(Modifier.fillMaxWidth().height(height)) {
+            Text("名局库 · 进阶", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 18.dp, top = 2.dp))
+            Text(
+                "历代大师实战谱，适合布局学扎实之后研究中残局与大局观。",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 18.dp),
+            )
+            MasterGamesPane(vm, onOpen = { vm.openMaster(it); onDismiss() })
         }
     }
 }
@@ -178,7 +214,7 @@ private fun ResultSeal(result: String) {
     val palette = LocalBoardPalette.current
     val (text, color) = when (result) {
         "1-0" -> "红胜" to palette.redInk
-        "0-1" -> "黑胜" to Color(0xFF2B2622)
+        "0-1" -> "黑胜" to MaterialTheme.colorScheme.onSurface
         "1/2-1/2" -> "和" to Color(0xFF7D7262)
         else -> "未完" to Color(0xFF9A8F80)
     }

@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -75,8 +77,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
- * 高速打谱与名局拆解台：
- * 名局库 / 我的棋谱 / 全能导入 → 极速流式打谱（横滑、音量键、时间轴、0.5×–4× 自动播放）→
+ * 课程研习与高速打谱台：
+ * 视频课程（黄丹青《布局一点通》：本地视频 + 讲义 + 逐着变化上棋盘）/ 我的棋谱 / 全能导入（名局库作为进阶入口）→ 极速流式打谱（横滑、音量键、时间轴、0.5×–4× 自动播放）→
  * 一键全盘复盘（胜率曲线、胜负手、准确率与段位表现、逐步徽章、多 PV 箭头、棋理解说、AI 教练）与猜招打谱。
  */
 @Composable
@@ -90,6 +92,21 @@ fun StudyScreen(modifier: Modifier = Modifier) {
 
     ConsumeNavRequests(AppTab.STUDY) { req -> if (req is NavRequest.Study) vm.handle(req) }
     LaunchedEffect(Unit) { vm.ensureInitialGame() }
+    val context = LocalContext.current
+    LaunchedEffect(settings.courseFolderUri) { vm.scanVideos(context, settings.courseFolderUri) }
+    val pickFolder = rememberCourseFolderPicker { vm.setCourseFolder(it) }
+    var showVideo by rememberSaveable { mutableStateOf(true) }
+    var showMasters by rememberSaveable { mutableStateOf(false) }
+    val lesson = vm.lesson
+    val controller = vm.controllerFor(vm.videoFor(lesson))
+    if (controller != null && lesson != null) controller.onCompleted = { vm.setWatched(lesson.id, true) }
+    LaunchedEffect(vm.seekRequest) {
+        val r = vm.seekRequest ?: return@LaunchedEffect
+        val c = controller ?: return@LaunchedEffect
+        showVideo = true
+        c.seekTo(r.ms)
+        c.play()
+    }
     DisposableEffect(vm) {
         vm.onShown()
         onDispose { vm.onHidden() }
@@ -180,8 +197,8 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
-                title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "高速打谱",
-                subtitle = vm.loading ?: vm.game?.subtitle ?: "名局拆解台",
+                title = vm.game?.title?.let { if (it.length > 18) it.take(18) + "…" else it } ?: "课程研习",
+                subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
                 modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
             ) {
                 when {
@@ -192,6 +209,14 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
                     else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
                 }
+            }
+            if (lesson != null) {
+                CourseBar(
+                    vm, controller, showVideo, onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
+                    folderChosen = settings.courseFolderUri != null, watched = lesson.id in settings.watchedLessons,
+                    onPickFolder = pickFolder,
+                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.21f).dp,
+                )
             }
             // 视口高度：棋盘让出至少一截分析面板，长屏上也能一眼看到当前着评注
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -254,6 +279,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 if (guessOn) {
                     GuessPanel(vm)
                 } else {
+                    if (lesson != null) CourseNotesPanel(vm, hasVideo = controller != null)
                     CurrentMovePanel(vm, liveLines, arrowsOn, onToggleArrows = { arrowsOn = !arrowsOn })
                     ReportPanel(vm, onSelectPly = { playing = false; vm.goTo(it) })
                     CoachPanel(vm)
@@ -276,7 +302,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 )
             }
             ToolBar(Modifier.padding(bottom = 6.dp)) {
-                ToolButton(StudyIcons.Library, "棋库", onClick = { libraryTab = 0; showLibrary = true })
+                ToolButton(StudyIcons.Library, "课程", onClick = { libraryTab = 0; showLibrary = true })
                 ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
                 ToolButton(
                     YiJieIcons.Decisive, "胜负手",
@@ -317,6 +343,8 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                             vm.message = "棋谱已复制到剪贴板"
                         })
                         DropdownMenuItem(text = { Text("导入棋谱…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
+                        DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
+                        DropdownMenuItem(text = { Text("名局库（进阶）…") }, onClick = { menu = false; showMasters = true })
                         if (vm.branched) {
                             DropdownMenuItem(text = { Text("回到原谱主线") }, onClick = { menu = false; vm.backToMainline() })
                         }
@@ -330,7 +358,13 @@ fun StudyScreen(modifier: Modifier = Modifier) {
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp))
     }
 
-    if (showLibrary) StudyLibrarySheet(vm, onDismiss = { showLibrary = false }, initialTab = libraryTab)
+    if (showLibrary) StudyLibrarySheet(
+        vm, onDismiss = { showLibrary = false }, initialTab = libraryTab,
+        watched = settings.watchedLessons, folderChosen = settings.courseFolderUri != null,
+        onPickFolder = pickFolder, onRescan = { vm.scanVideos(context, settings.courseFolderUri, force = true) },
+        onOpenMasters = { showMasters = true },
+    )
+    if (showMasters) MasterLibrarySheet(vm, onDismiss = { showMasters = false })
     if (pickGuess) GuessSidePicker(
         onPick = { s ->
             pickGuess = false

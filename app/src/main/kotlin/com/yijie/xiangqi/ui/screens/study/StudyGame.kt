@@ -8,6 +8,8 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.game.GameNode
 import com.yijie.xiangqi.core.game.GameTree
 import com.yijie.xiangqi.core.game.Pgn
+import com.yijie.xiangqi.data.knowledge.CourseLesson
+import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.MasterGame
 import com.yijie.xiangqi.data.user.UserGameEntity
 
@@ -132,6 +134,35 @@ data class StudyGame(
                 subtitle = if (legal.isEmpty()) "从该局面自由走子研究" else "共 ${legal.size} 步",
                 startFen = fen,
                 moves = legal,
+            )
+        }
+
+        /** 视频课程的一条逐着变化（[v] 为 null 时为该讲的空白棋盘，便于边看视频边摆）。 */
+        fun fromCourse(lesson: CourseLesson, v: CourseVariation?): StudyGame {
+            if (v == null) {
+                val start = Fen.format(Position.startpos())
+                return StudyGame(
+                    key = "course:${lesson.id}",
+                    title = "第${lesson.number}讲 ${lesson.title}",
+                    subtitle = "${lesson.course} · ${lesson.chapter}",
+                    startFen = start,
+                    moves = emptyList(),
+                )
+            }
+            val line = v.line
+            val pos = Fen.parse(line.startFen, strict = false)
+            val legal = ArrayList<Move>(line.moves.size)
+            for (m in line.moves) { if (!pos.isLegal(m)) break; pos.makeMove(m); legal += m }
+            val comments = HashMap<Int, String>()
+            line.comments.forEachIndexed { i, c -> if (!c.isNullOrBlank() && i < legal.size) comments[i + 1] = c.trim() }
+            return StudyGame(
+                key = "course:${lesson.id}:${v.id}",
+                title = "第${lesson.number}讲 ${v.title}",
+                subtitle = "${lesson.course} · ${lesson.title}",
+                startFen = Fen.format(Fen.parse(line.startFen, strict = false)),
+                moves = legal,
+                comments = comments,
+                systemId = line.systemId,
             )
         }
 

@@ -105,4 +105,24 @@ class RealKnowledgeDbTest {
             for (m in full.moves) { assertTrue("game ${g.id}", pos.isLegal(m)); pos.makeMove(m) }
         }
     }
+
+    @Test fun videoCourseLessons() {
+        val kb = kb!!
+        assertTrue(kb.hasCourses)
+        val lessons = kb.courseLessons()
+        assertEquals(48, lessons.size)
+        assertEquals(lessons.sortedBy { it.seq }.map { it.id }, lessons.map { it.id })
+        assertTrue(lessons.all { it.notes.isNotBlank() && it.chapter.isNotBlank() })
+        assertEquals(setOf("22", "22.2", "22.3"), lessons.filter { it.videoKey.startsWith("22") }.map { it.videoKey }.toSet())
+        val c05 = kb.courseLesson("C05")!!
+        val vars = kb.courseVariations("C05")
+        assertEquals(c05.variationCount, vars.size)
+        assertTrue(vars.isNotEmpty() && vars.all { it.startSec != null && it.line.moves.isNotEmpty() })
+        for (v in vars) {
+            val pos = Fen.parse(v.line.startFen, strict = false)
+            for (m in v.line.moves) { assertTrue(v.id, pos.isLegal(m)); pos.makeMove(m) }
+        }
+        assertEquals(228, lessons.sumOf { it.variationCount })
+        assertEquals(null, kb.courseLesson("C99"))
+    }
 }

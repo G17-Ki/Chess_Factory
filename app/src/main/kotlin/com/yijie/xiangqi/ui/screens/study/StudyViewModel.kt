@@ -1,5 +1,7 @@
 package com.yijie.xiangqi.ui.screens.study
 
+import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +20,8 @@ import com.yijie.xiangqi.data.coach.CoachRequest
 import com.yijie.xiangqi.data.importer.ImportResult
 import com.yijie.xiangqi.data.importer.Importers
 import com.yijie.xiangqi.data.importer.ObkBook
+import com.yijie.xiangqi.data.knowledge.CourseLesson
+import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.GameSummary
 import com.yijie.xiangqi.data.knowledge.OpeningSystem
 import com.yijie.xiangqi.data.user.GameAnalysisJson
@@ -53,6 +57,9 @@ sealed interface GuessPhase {
     data class Evaluating(val move: Move) : GuessPhase
     data class Result(val outcome: GuessOutcome) : GuessPhase
 }
+
+/** 视频跳转请求。 */
+data class VideoSeek(val ms: Long, val token: Int)
 
 /** 一次导入（一个文件或一段粘贴文本）的结果。 */
 data class ImportEntry(
@@ -125,28 +132,174 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     var importing by mutableStateOf(false); private set
     private var importSeq = 0
 
+    // ------------------------------------------------------------------ 视频课程
+    var courseLessons by mutableStateOf<List<CourseLesson>>(emptyList()); private set
+    /** 当前打开的讲次；打开名局 / 自己的棋谱时清空。 */
+    var lesson by mutableStateOf<CourseLesson?>(null); private set
+    var lessonVars by mutableStateOf<List<CourseVariation>>(emptyList()); private set
+    var currentVar by mutableStateOf<CourseVariation?>(null); private set
+    /** 归一编号 → 本地视频。 */
+    var videos by mutableStateOf<Map<String, Uri>>(emptyMap()); private set
+    /** 编号匹配上、但不是标准视频格式的文件（归一编号）。 */
+    var unsupportedVideos by mutableStateOf<Set<String>>(emptySet()); private set
+    var videoScanning by mutableStateOf(false); private set
+    var videoFolderError by mutableStateOf<String?>(null); private set
+    /** 视频跳转请求（token 递增，保证重复点同一变化也触发）。 */
+    var seekRequest by mutableStateOf<VideoSeek?>(null); private set
+    private var seekToken = 0
+    private var scannedFolder: String? = null
+
     // ================================================================== 打开棋局
 
+    /** 首次进入：打开上次学到的一讲（没有则为第一讲带逐着变化的课）；课程缺失时给空白棋盘。名局库不再自动打开。 */
     fun ensureInitialGame() {
         if (game != null || loading != null) return
-        loading = "正在打开名局库…"
+        loading = "正在打开课程…"
         viewModelScope.launch {
             try {
-                val g = withContext(Dispatchers.IO) {
-                    val kb = graph.knowledge()
-                    val pick = kb.findGames("胡荣华", limit = 1).firstOrNull() ?: kb.games(limit = 1).firstOrNull()
-                    pick?.let { kb.game(it.id) }
+                val lessons = loadCourseList()
+                val last = graph.settings.settings.first().lastLessonId
+                val pick = lessons.firstOrNull { it.id == last } ?: lessons.firstOrNull { it.variationCount > 0 } ?: lessons.firstOrNull()
+                if (game == null) {
+                    if (pick != null) openLessonNow(pick, null, remember = false)
+                    else open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由摆谱"))
                 }
-                if (g != null && game == null) open(StudyGame.fromMaster(g), 0)
-                else if (g == null) message = "名局库为空"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = "名局库打开失败：${e.message}"
+                message = "课程打开失败：${e.message}"
+                if (game == null) open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由摆谱"))
             } finally {
                 loading = null
             }
         }
+    }
+
+    // ================================================================== 视频课程
+
+    private suspend fun loadCourseList(): List<CourseLesson> {
+        if (courseLessons.isEmpty()) courseLessons = withContext(Dispatchers.IO) { graph.knowledge().courseLessons() }
+        return courseLessons
+    }
+
+    fun loadCourses() {
+        if (courseLessons.isNotEmpty()) return
+        viewModelScope.launch { runCatching { loadCourseList() }.onFailure { message = "课程目录读取失败：${it.message}" } }
+    }
+
+    /** 打开某一讲：有逐着变化则把（指定的 / 第一条）变化摆上棋盘。 */
+    fun openLesson(id: String, variationId: String? = null) {
+        loading = "正在打开课程…"
+        viewModelScope.launch {
+            try {
+                val l = loadCourseList().firstOrNull { it.id == id } ?: withContext(Dispatchers.IO) { graph.knowledge().courseLesson(id) }
+                if (l == null) message = "未找到第 ${id.removePrefix("C")} 讲" else openLessonNow(l, variationId, remember = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "课程打开失败：${e.message}"
+            } finally {
+                loading = null
+            }
+        }
+    }
+
+    private suspend fun openLessonNow(l: CourseLesson, variationId: String?, remember: Boolean) {
+        val vars = withContext(Dispatchers.IO) { graph.knowledge().courseVariations(l.id) }
+        val v = vars.firstOrNull { it.id == variationId } ?: vars.firstOrNull()
+        open(StudyGame.fromCourse(l, v), 0, keepLesson = true)
+        lesson = l
+        lessonVars = vars
+        currentVar = v
+        seekRequest = null
+        if (remember) runCatching { graph.settings.update { it.copy(lastLessonId = l.id) } }
+    }
+
+    /** 切换到本讲的另一条变化；[seek] 为 true 时视频跳到该变化的讲解处。 */
+    fun selectVariation(v: CourseVariation, seek: Boolean = true) {
+        val l = lesson ?: return
+        open(StudyGame.fromCourse(l, v), 0, keepLesson = true)
+        currentVar = v
+        if (seek) seekToVariation(v)
+    }
+
+    fun seekToVariation(v: CourseVariation? = currentVar) {
+        val s = v?.startSec ?: return
+        seekRequest = VideoSeek(s * 1000L, ++seekToken)
+    }
+
+    fun nextLesson(delta: Int) {
+        val l = lesson ?: return
+        val i = courseLessons.indexOfFirst { it.id == l.id }
+        courseLessons.getOrNull(i + delta)?.let { openLesson(it.id) }
+    }
+
+    fun setWatched(id: String, watched: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                graph.settings.update { s -> s.copy(watchedLessons = if (watched) s.watchedLessons + id else s.watchedLessons - id) }
+            }.onFailure { message = "保存失败：${it.message}" }
+        }
+    }
+
+    fun setCourseFolder(uri: Uri) {
+        scannedFolder = null
+        viewModelScope.launch {
+            runCatching { graph.settings.update { it.copy(courseFolderUri = uri.toString()) } }
+                .onFailure { message = "保存失败：${it.message}" }
+        }
+    }
+
+    /** 扫描课程文件夹（同一文件夹只扫一次，[force] 强制重扫）。 */
+    fun scanVideos(context: Context, folder: String?, force: Boolean = false) {
+        if (folder == null) { videos = emptyMap(); unsupportedVideos = emptySet(); videoFolderError = null; scannedFolder = null; return }
+        if (!force && folder == scannedFolder) return
+        scannedFolder = folder
+        val app = context.applicationContext
+        videoScanning = true
+        viewModelScope.launch {
+            try {
+                val tree = Uri.parse(folder)
+                val found = withContext(Dispatchers.IO) {
+                    if (!CourseVideoLocator.hasPermission(app, tree)) null else CourseVideoLocator.scan(app, tree)
+                }
+                if (found == null) {
+                    videos = emptyMap()
+                    unsupportedVideos = emptySet()
+                    videoFolderError = "文件夹访问权限已失效，请重新选择"
+                } else {
+                    videos = found.playable
+                    unsupportedVideos = found.unsupported
+                    videoFolderError = when {
+                        found.playable.isEmpty() && found.unsupported.isEmpty() -> "所选文件夹里没有找到以编号开头的视频（如“05、….mp4”）"
+                        found.unsupported.isNotEmpty() -> "${found.unsupported.size} 个视频文件不是标准视频格式（文件头被改写，疑似课程平台的加密/专用格式），系统播放器无法播放；请换成平台导出的标准 MP4"
+                        else -> null
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                videos = emptyMap()
+                unsupportedVideos = emptySet()
+                videoFolderError = "扫描失败：${e.message}"
+            } finally {
+                videoScanning = false
+            }
+        }
+    }
+
+    fun videoFor(l: CourseLesson?): Uri? = l?.let { CourseVideoMatcher.find(videos, it.videoKey) }
+
+    fun videoUnsupported(l: CourseLesson?): Boolean =
+        l != null && CourseVideoMatcher.normalize(l.videoKey)?.let { it in unsupportedVideos } == true
+
+    private var videoController: CourseVideoController? = null
+
+    /** 当前讲的播放器状态（挂在 ViewModel 上：切 Tab、收起再展开都能续播）。 */
+    fun controllerFor(uri: Uri?): CourseVideoController? {
+        if (uri == null) return null
+        videoController?.takeIf { it.uri == uri }?.let { return it }
+        return CourseVideoController(uri).also { videoController = it }
     }
 
     fun handle(req: NavRequest.Study) {
@@ -189,7 +342,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         }
     }
 
-    fun open(g: StudyGame, startPly: Int = 0) {
+    fun open(g: StudyGame, startPly: Int = 0, keepLesson: Boolean = false) {
+        if (!keepLesson) { lesson = null; lessonVars = emptyList(); currentVar = null; seekRequest = null }
         stopAnalysis()
         exitGuessInternal()
         coachJob?.cancel(); coachBusy = false; coachThread = emptyList()
