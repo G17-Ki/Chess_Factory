@@ -15,6 +15,7 @@ import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
+import com.yijie.xiangqi.training.analysis.Performance
 import com.yijie.xiangqi.training.fsrs.CardKind
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -290,7 +291,17 @@ class TrainingRepository(
     private suspend fun recordMistake(m: MistakeEntity): Long {
         val existing = mistakes.find(m.positionKey, m.played)
         if (existing != null) {
-            mistakes.update(existing.copy(count = existing.count + 1, lastAt = m.lastAt, resolved = false, cpLoss = maxOf(existing.cpLoss, m.cpLoss)))
+            mistakes.update(
+                existing.copy(
+                    count = existing.count + 1,
+                    lastAt = m.lastAt,
+                    resolved = false,
+                    cpLoss = maxOf(existing.cpLoss, m.cpLoss),
+                    winDrop = maxOf(existing.winDrop, m.winDrop),
+                    best = m.best ?: existing.best,
+                    explanation = m.explanation.ifBlank { existing.explanation },
+                ),
+            )
             return existing.id
         }
         return mistakes.insert(m)
@@ -304,24 +315,100 @@ class TrainingRepository(
      */
     suspend fun recordGame(game: UserGameEntity, report: GameReport? = null): Long {
         val now = clock.now()
-        val userSide = sideOf(game.userSide)
+        val isPersonal = PersonalGameSources.isPersonal(game.source)
+        val userSide = if (isPersonal) sideOf(game.userSide) else null
         val withAnalysis = if (report != null) applyReport(game, report, userSide) else game
         return tx.run {
             val id = games.insert(withAnalysis)
             val day = clock.epochDay(game.playedAt)
             val s = daily.get(day) ?: DailyStatEntity(day)
             daily.upsert(s.copy(games = s.games + 1))
-            if (report != null && userSide != null) mistakesFromReport(id, report, userSide, now)
+            if (isPersonal && report != null && userSide != null) mistakesFromReport(id, report, userSide, now)
             id
         }
     }
 
-    /** 为已保存的对局补充复盘结果。 */
+    /** 为已保存的对局补充复盘结果（仅个人/导入且明确归属方的对局写入准确率与实战错题，防污染）。 */
     suspend fun attachAnalysis(gameId: Long, report: GameReport) = tx.run {
         val g = games.get(gameId) ?: return@run
-        val side = sideOf(g.userSide)
+        val isPersonal = PersonalGameSources.isPersonal(g.source)
+        val side = if (isPersonal) sideOf(g.userSide) else null
         games.update(applyReport(g, report, side))
-        if (side != null) mistakesFromReport(gameId, report, side, clock.now())
+        if (isPersonal && side != null) mistakesFromReport(gameId, report, side, clock.now())
+    }
+
+    /**
+     * 显性将导入/个人对局认领为“我的对局（执红/执黑）”：
+     * - 持久化 `user_side`，按该方重算并写入 `accuracy / acpl / performance`；
+     * - 自动将该方 `?`/`??` 漏着写入错题本与 FSRS，直通首页「昨日大漏复仇战」；
+     * - 严禁认领非个人来源（如 `"study"` / `"master"` / `"pack:*"`），返回 false 彻底防污染。
+     */
+    suspend fun claimGameSide(gameId: Long, userSide: Side, report: GameReport? = null): Boolean = tx.run {
+        val g = games.get(gameId) ?: return@run false
+        if (!PersonalGameSources.isPersonal(g.source)) return@run false
+        val sideStr = if (userSide == Side.RED) "red" else "black"
+        val base = g.copy(userSide = sideStr)
+        if (report != null) {
+            games.update(applyReport(base, report, userSide))
+            mistakesFromReport(gameId, report, userSide, clock.now())
+            return@run true
+        }
+        val stored = g.analysisJson?.let { GameAnalysisJson.decode(it) }
+        if (stored != null) {
+            val sideStats = if (userSide == Side.RED) stored.red else stored.black
+            val sidePlies = stored.plies.count { it.mover == sideStr }
+            val reliable = sideStats.performance != Performance.UNRELIABLE_LABEL && sidePlies >= Performance.MIN_MOVES
+            games.update(
+                base.copy(
+                    accuracy = if (reliable) sideStats.accuracy else null,
+                    acpl = sideStats.acpl,
+                    performance = sideStats.performance,
+                ),
+            )
+            mistakesFromStored(gameId, stored, userSide, clock.now())
+        } else {
+            games.update(base)
+        }
+        true
+    }
+
+    /**
+     * 识盘 / 摆盘 1 键收入复仇错题：写入 `mistakes` 并建 FSRS 错题卡，直接冒泡到首页「昨日大漏复仇战」。
+     * @return 写入/更新后的错题 id；局面或着法不合法时返回 null。
+     */
+    suspend fun recordRevengeMistake(
+        fen: String,
+        bestMove: Move,
+        playedMove: Move? = null,
+        cpLoss: Int = 450,
+        winDrop: Double = 0.22,
+        origin: String = MistakeOrigins.OCR,
+        explanation: String = "",
+    ): Long? = tx.run {
+        val pos = runCatching { Fen.parse(fen, strict = false) }.getOrNull() ?: return@run null
+        if (!pos.isLegal(bestMove)) return@run null
+        val playedUci = playedMove?.takeIf { pos.isLegal(it) }?.uci.orEmpty()
+        val now = clock.now()
+        val normalizedFen = Fen.format(pos)
+        val m = MistakeEntity(
+            fen = normalizedFen,
+            positionKey = pos.canonicalKey,
+            played = playedUci,
+            best = bestMove.uci,
+            cpLoss = cpLoss.coerceAtLeast(250),
+            winDrop = winDrop.coerceIn(0.0, 1.0),
+            origin = origin,
+            explanation = explanation,
+            createdAt = now,
+            lastAt = now,
+        )
+        val id = recordMistake(m)
+        val card = CardFactory(Rank.L5).fromMistake(m.copy(id = id), now)
+        if (card != null) {
+            val cardId = cards.insertAll(listOf(card)).firstOrNull() ?: -1L
+            if (cardId > 0) mistakes.linkCard(id, cardId)
+        }
+        id
     }
 
     private fun applyReport(g: UserGameEntity, r: GameReport, side: Side?): UserGameEntity {
@@ -355,6 +442,46 @@ class TrainingRepository(
         val s = daily.get(day) ?: DailyStatEntity(day)
         val n = r.plies.count { it.mover == side && (it.badge == MoveBadge.MISTAKE || it.badge == MoveBadge.BLUNDER) }
         if (n > 0) daily.upsert(s.copy(mistakes = s.mistakes + n))
+    }
+
+    private suspend fun mistakesFromStored(gameId: Long, stored: StoredAnalysis, side: Side, now: Long) {
+        val pos = runCatching { Fen.parse(stored.startFen, strict = false) }.getOrNull() ?: return
+        val sideStr = sideValue(side)
+        val f = CardFactory(Rank.L5)
+        var added = 0
+        for (p in stored.plies) {
+            val fenBefore = Fen.format(pos)
+            val move = runCatching { Move.parse(p.move) }.getOrNull()
+            if (p.mover == sideStr && (p.badge == MoveBadge.MISTAKE.name || p.badge == MoveBadge.BLUNDER.name)) {
+                val m = MistakeEntity(
+                    fen = fenBefore,
+                    positionKey = pos.canonicalKey,
+                    played = p.move,
+                    best = p.best,
+                    cpLoss = p.cpLoss,
+                    winDrop = (p.winBefore - p.winAfter).coerceIn(0.0, 1.0),
+                    origin = MistakeOrigins.GAME,
+                    gameId = gameId,
+                    ply = p.ply,
+                    explanation = p.explanation.orEmpty(),
+                    createdAt = now,
+                    lastAt = now,
+                )
+                val id = recordMistake(m)
+                val card = f.fromMistake(m.copy(id = id), now)
+                if (card != null) {
+                    val cardId = cards.insertAll(listOf(card)).firstOrNull() ?: -1L
+                    if (cardId > 0) mistakes.linkCard(id, cardId)
+                }
+                added++
+            }
+            if (move != null && pos.isLegal(move)) pos.makeMove(move) else break
+        }
+        if (added > 0) {
+            val day = clock.epochDay(now)
+            val s = daily.get(day) ?: DailyStatEntity(day)
+            daily.upsert(s.copy(mistakes = s.mistakes + added))
+        }
     }
 
     // ------------------------------------------------------------ 观察

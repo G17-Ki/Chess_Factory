@@ -5,6 +5,7 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.CoachNarrator
@@ -12,6 +13,8 @@ import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
+import com.yijie.xiangqi.ui.screens.mastery.GrowthInsights
+import com.yijie.xiangqi.ui.screens.mastery.GrowthStage
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -36,12 +39,6 @@ sealed interface SharePosterPayload {
     val title: String
     val sealTitle: String
     val sealSubtitle: String
-    val boardFen: String
-    val orientation: Side
-    val lastMove: Move?
-    val arrows: List<BoardArrow>
-    val badges: List<BoardBadge>
-    val boardCaption: String
     val coachQuote: String
     val filePrefix: String
 
@@ -54,12 +51,12 @@ sealed interface SharePosterPayload {
         val resultLabel: String,
         override val sealTitle: String,
         override val sealSubtitle: String,
-        override val boardFen: String,
-        override val orientation: Side,
-        override val lastMove: Move?,
-        override val arrows: List<BoardArrow>,
-        override val badges: List<BoardBadge>,
-        override val boardCaption: String,
+        val boardFen: String,
+        val orientation: Side,
+        val lastMove: Move?,
+        val arrows: List<BoardArrow>,
+        val badges: List<BoardBadge>,
+        val boardCaption: String,
         val metrics: List<PosterMetric>,
         /** 红方胜率曲线（0f..1f）。 */
         val winCurve: List<Float>,
@@ -99,17 +96,38 @@ sealed interface SharePosterPayload {
         val subtitle: String,
         override val sealTitle: String,
         override val sealSubtitle: String,
-        override val boardFen: String,
-        override val orientation: Side,
-        override val lastMove: Move?,
-        override val arrows: List<BoardArrow>,
-        override val badges: List<BoardBadge>,
-        override val boardCaption: String,
+        val boardFen: String,
+        val orientation: Side,
+        val lastMove: Move?,
+        val arrows: List<BoardArrow>,
+        val badges: List<BoardBadge>,
+        val boardCaption: String,
         val tags: List<String>,
         override val coachQuote: String,
     ) : SharePosterPayload {
         override val kicker: String get() = "弈阶 · 高光时刻"
         override val filePrefix: String get() = "strike"
+    }
+
+    /** 跨盘实战「阶段涨棋体检战报图」（大漏下降对比 + 准确率走势图 + 三阶段失分分布 + 弱点诊断）。 */
+    data class GrowthCheckup(
+        override val title: String,
+        val subtitle: String,
+        override val sealTitle: String,
+        override val sealSubtitle: String,
+        val metrics: List<PosterMetric>,
+        /** 近期准确率序列（0..100，按时间升序）。 */
+        val accuracySeries: List<Float>,
+        val phaseOpeningPct: Int,
+        val phaseMiddlePct: Int,
+        val phaseEndgamePct: Int,
+        val phaseTotalErrors: Int,
+        val topWeaknesses: List<Pair<String, Int>>,
+        val proFootnote: String?,
+        override val coachQuote: String,
+    ) : SharePosterPayload {
+        override val kicker: String get() = "弈阶 · 阶段涨棋体检"
+        override val filePrefix: String get() = "growth"
     }
 
     companion object {
@@ -270,6 +288,77 @@ sealed interface SharePosterPayload {
                 boardCaption = caption,
                 tags = tags.take(3),
                 coachQuote = coachQuote,
+            )
+        }
+
+        fun fromGrowthInsights(
+            insights: GrowthInsights,
+            currentRank: Rank,
+            tone: CoachTone = CoachTone.DIRECT,
+            proMode: Boolean = false,
+        ): GrowthCheckup {
+            val dateStr = LocalDate.now().format(DATE_FMT)
+            val delta = insights.blunderDeltaPct
+            val sealTitle = when {
+                insights.stage == GrowthStage.EARLY -> "首次体检"
+                delta != null && delta <= -15 -> "大漏↓${-delta}%"
+                insights.blundersRecent < 0.05 -> "零大漏"
+                insights.accuracyRecent >= 85.0 -> "棋风稳健"
+                else -> "稳步进阶"
+            }
+            val blunderValue = if (insights.blundersEarlier != null) {
+                "${GrowthInsights.format1(insights.blundersEarlier)}→${GrowthInsights.format1(insights.blundersRecent)}"
+            } else {
+                "${GrowthInsights.format1(insights.blundersRecent)} 次/局"
+            }
+            val openingValue = when {
+                insights.openingRoundsEarlier != null && insights.openingRoundsRecent != null -> {
+                    "第${insights.openingRoundsEarlier.roundToInt()}→${insights.openingRoundsRecent.roundToInt()}回"
+                }
+                insights.openingRoundsRecent != null -> "第${insights.openingRoundsRecent.roundToInt()}回合"
+                else -> "待积累"
+            }
+            val metrics = listOf(
+                PosterMetric(
+                    label = if (delta != null && delta < 0) "场均大漏（↓${-delta}%）" else "场均大漏",
+                    value = blunderValue,
+                    emphasize = (delta != null && delta <= -15) || insights.blundersRecent < 0.5,
+                ),
+                PosterMetric(
+                    label = "近期精准度",
+                    value = "${insights.accuracyRecent.roundToInt()}%",
+                    emphasize = insights.accuracyRecent >= 82.0,
+                ),
+                PosterMetric(
+                    label = "开局存活深度",
+                    value = openingValue,
+                    emphasize = (insights.openingRoundsRecent ?: 0.0) >= 9.0,
+                ),
+            )
+            val phase = insights.phaseDistribution
+            val proNote = if (proMode) {
+                buildString {
+                    append("样本 n=${insights.totalGames}")
+                    if (insights.acplEarlier != null) append(" · ACPL ${insights.acplEarlier}→${insights.acplRecent}")
+                    else append(" · ACPL ${insights.acplRecent}")
+                    insights.topOffBookSystemName?.let { append(" · 常脱谱 $it") }
+                }
+            } else null
+
+            return GrowthCheckup(
+                title = "近 ${insights.totalGames} 盘实战涨棋体检",
+                subtitle = "认证${currentRank.label} · 仅统计个人实战与认领导入 · $dateStr",
+                sealTitle = sealTitle,
+                sealSubtitle = "认证${currentRank.label}",
+                metrics = metrics,
+                accuracySeries = insights.accuracySeries.map { it.accuracy.toFloat().coerceIn(0f, 100f) },
+                phaseOpeningPct = phase.openingPct,
+                phaseMiddlePct = phase.middlegamePct,
+                phaseEndgamePct = phase.endgamePct,
+                phaseTotalErrors = phase.total,
+                topWeaknesses = insights.topWeaknesses.map { it.bucket.title to it.sharePct },
+                proFootnote = proNote,
+                coachQuote = insights.coachSummary(tone, proMode),
             )
         }
     }

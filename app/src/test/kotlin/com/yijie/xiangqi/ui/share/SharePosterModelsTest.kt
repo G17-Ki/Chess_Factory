@@ -6,6 +6,8 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.Square
+import com.yijie.xiangqi.data.user.MistakeEntity
+import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
@@ -15,6 +17,14 @@ import com.yijie.xiangqi.training.analysis.SideStats
 import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.ui.components.sealPlacementFor
 import com.yijie.xiangqi.ui.screens.editor.WildTrapCounter
+import com.yijie.xiangqi.ui.screens.mastery.AccuracyPoint
+import com.yijie.xiangqi.ui.screens.mastery.GrowthInsights
+import com.yijie.xiangqi.ui.screens.mastery.GrowthStage
+import com.yijie.xiangqi.ui.screens.mastery.PhaseDistribution
+import com.yijie.xiangqi.ui.screens.mastery.WeaknessBucket
+import com.yijie.xiangqi.ui.screens.mastery.WeaknessSummary
+import com.yijie.xiangqi.ui.screens.mastery.buildMistakeView
+import com.yijie.xiangqi.ui.screens.mastery.mistakeOriginLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -185,5 +195,65 @@ class SharePosterModelsTest {
         val summary = c.plainSummary(Side.RED, CoachTone.DIRECT, proMode = false)
         assertFalse("大优不应误用丢子措辞: $summary", summary.contains("白丢"))
         assertTrue("应使用正收益大白话: $summary", summary.contains("净赚一车"))
+    }
+
+    @Test
+    fun growthCheckupPosterPayloadFormatsMetricsAndSeal() {
+        val insights = GrowthInsights(
+            stage = GrowthStage.READY,
+            totalGames = 10,
+            recentWindowSize = 5,
+            earlierWindowSize = 5,
+            blundersEarlier = 3.2,
+            blundersRecent = 1.0,
+            blunderDeltaPct = -69,
+            errorsEarlier = 4.5,
+            errorsRecent = 1.8,
+            openingRoundsEarlier = 5.0,
+            openingRoundsRecent = 9.0,
+            topOffBookSystemName = "中炮对屏风马",
+            accuracyEarlier = 71.0,
+            accuracyRecent = 86.0,
+            acplEarlier = 82,
+            acplRecent = 36,
+            accuracySeries = listOf(
+                AccuracyPoint(1, "局1", 1000L, 70.0, 85, 3, 2),
+                AccuracyPoint(2, "局2", 2000L, 80.0, 50, 1, 1),
+                AccuracyPoint(3, "局3", 3000L, 88.0, 32, 0, 1),
+            ),
+            phaseDistribution = PhaseDistribution(openingErrors = 2, middlegameErrors = 5, endgameErrors = 3),
+            topWeaknesses = listOf(
+                WeaknessSummary(WeaknessBucket.TACTICAL_FORK_PIN, count = 6, sharePct = 60, openMistakeIds = emptyList()),
+                WeaknessSummary(WeaknessBucket.GUARD_COLLAPSE, count = 4, sharePct = 40, openMistakeIds = emptyList()),
+            ),
+            openMistakesByBucket = emptyMap(),
+        )
+        val payload = SharePosterPayload.fromGrowthInsights(insights, Rank.L6, CoachTone.DIRECT, proMode = false)
+        assertEquals("大漏↓69%", payload.sealTitle)
+        assertEquals(3, payload.metrics.size)
+        assertTrue(payload.metrics[0].value.contains("3.2→1.0"))
+        assertEquals(2, payload.topWeaknesses.size)
+        assertEquals(3, payload.accuracySeries.size)
+    }
+
+    @Test
+    fun ocrRevengeMistakeViewHasNoRawBlankPlaceholder() {
+        val ocrMistake = MistakeEntity(
+            id = 88,
+            fen = Position.START_FEN,
+            positionKey = Position.startpos().canonicalKey,
+            played = "",
+            best = "h2e2",
+            cpLoss = 520,
+            origin = MistakeOrigins.OCR,
+            explanation = "截屏识盘反击",
+            createdAt = 1_000L,
+            lastAt = 1_000L,
+        )
+        val view = buildMistakeView(ocrMistake)
+        assertEquals("截屏识盘 · 复仇", mistakeOriginLabel(ocrMistake))
+        assertEquals("截屏识盘复仇局面", view.playedCn)
+        assertEquals("炮二平五", view.bestCn)
+        assertTrue(view.playedCn.isNotBlank())
     }
 }

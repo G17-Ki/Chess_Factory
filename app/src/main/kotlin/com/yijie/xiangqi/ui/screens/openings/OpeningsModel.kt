@@ -17,8 +17,11 @@ import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.knowledge.OpeningSystem
+import com.yijie.xiangqi.data.knowledge.Trap
+import com.yijie.xiangqi.data.settings.DailyTrapTier
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.data.user.DailyStatEntity
+import com.yijie.xiangqi.data.user.MistakeEntity
 import com.yijie.xiangqi.data.user.RepertoireEntity
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.fsrs.CardKind
@@ -59,6 +62,10 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
         private set
     var courseVars by mutableStateOf<List<CourseVariation>>(emptyList())
         private set
+    var highDamageTraps by mutableStateOf<List<Trap>>(emptyList())
+        private set
+    var openMistakes by mutableStateOf<List<MistakeEntity>>(emptyList())
+        internal set
     var cards by mutableStateOf(CardIndex.EMPTY)
         internal set
     var repertoire by mutableStateOf<List<RepertoireEntity>>(emptyList())
@@ -140,18 +147,30 @@ class OpeningsModel(val graph: DataGraph, private val scope: CoroutineScope) {
         }
     }
 
+    fun setDailyTrapTier(tier: DailyTrapTier) {
+        launch {
+            graph.settings.update { it.copy(dailyTrapTier = tier) }
+        }
+    }
+
     internal suspend fun load() {
         try {
             val base = graph.knowledge()
             val loaded = withContext(Dispatchers.IO) {
                 val lessons = base.courseLessons()
                 val vars = base.allCourseVariations()
-                Triple(lessons, vars, buildSummaries(base, vars))
+                val traps = base.traps(minStars = 3, limit = 500)
+                listOf(lessons, vars, buildSummaries(base, vars), traps)
             }
             kb = base
-            courseLessons = loaded.first
-            courseVars = loaded.second
-            systems = loaded.third
+            @Suppress("UNCHECKED_CAST")
+            courseLessons = loaded[0] as List<CourseLesson>
+            @Suppress("UNCHECKED_CAST")
+            courseVars = loaded[1] as List<CourseVariation>
+            @Suppress("UNCHECKED_CAST")
+            systems = loaded[2] as List<SystemSummary>
+            @Suppress("UNCHECKED_CAST")
+            highDamageTraps = loaded[3] as List<Trap>
             loadError = null
         } catch (e: CancellationException) {
             throw e
@@ -197,6 +216,7 @@ fun rememberOpeningsModel(): OpeningsModel {
     }
     LaunchedEffect(model) { graph.library.observeRepertoire().collect { model.repertoire = it } }
     LaunchedEffect(model) { graph.library.observeWeapons().collect { model.weapons = it } }
+    LaunchedEffect(model) { graph.training.observeOpenMistakes().collect { model.openMistakes = it } }
     LaunchedEffect(model) { graph.settings.settings.collect { model.settings = it } }
     LaunchedEffect(model) { graph.training.observeDueCount().collect { model.allDue = it } }
     LaunchedEffect(model) {

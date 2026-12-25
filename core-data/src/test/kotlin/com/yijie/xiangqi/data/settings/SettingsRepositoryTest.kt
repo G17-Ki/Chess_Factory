@@ -61,13 +61,20 @@ class SettingsRepositoryTest {
                 sparringHideWdl = true, proMode = true, coachTone = CoachTone.CALM,
                 trainingRank = Rank.L7, dailyGoal = 55, dailyNewCardLimit = 20, mirrorRandom = true, reflexTimeLimitSec = 5,
                 onboarded = true, courseFolderUri = "content://tree/primary%3AMovies", watchedLessons = setOf("C05", "C22.2"),
-                lastLessonId = "C07",
+                lastLessonId = "C07", dailyTrapTier = DailyTrapTier.L7_PLUS, dailyTrapSolvedDay = 20_500L,
+                dailyTrapSolvedId = 42L, dailyTrapStreak = 7, recentDailyTraps = setOf("20500:42", "20499:18"),
             )
         }
         val s = r.current()
         assertEquals("content://tree/primary%3AMovies", s.courseFolderUri)
         assertEquals(setOf("C05", "C22.2"), s.watchedLessons)
         assertEquals("C07", s.lastLessonId)
+        assertEquals(DailyTrapTier.L7_PLUS, s.dailyTrapTier)
+        assertEquals(DailyTrapTier.L7_PLUS, s.effectiveDailyTrapTier)
+        assertEquals(20_500L, s.dailyTrapSolvedDay)
+        assertEquals(42L, s.dailyTrapSolvedId)
+        assertEquals(7, s.dailyTrapStreak)
+        assertEquals(setOf("20500:42", "20499:18"), s.recentDailyTraps)
         assertEquals(EngineSettings(3, 256, 22, 5_000, 4, "/x/y.nnue"), s.engine)
         assertEquals(3, s.engine.toEngineConfig().threads)
         assertEquals("/x/y.nnue", s.engine.toEngineConfig().customNnue)

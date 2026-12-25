@@ -11,6 +11,7 @@ import com.yijie.xiangqi.core.game.Pgn
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.MasterGame
+import com.yijie.xiangqi.data.user.PersonalGameSources
 import com.yijie.xiangqi.data.user.UserGameEntity
 
 /**
@@ -45,9 +46,15 @@ data class StudyGame(
     /** 双方棋手名（供新中式战报分享图展示，可一键隐藏）。 */
     val redName: String? = null,
     val blackName: String? = null,
+    /** 对局来源标记（用于防污染隔离：仅个人实战与外部导入对局允许“记为我的对局”）。 */
+    val source: String? = null,
 ) {
     val startPosition: Position get() = Fen.parse(startFen, strict = false)
     val uciMoves: List<String> get() = moves.map { it.uci }
+
+    /** 是否为可显性认领为「我的对局」的个人/导入棋谱（严禁名局库、课程与打谱研究混入）。 */
+    val canClaimAsMine: Boolean
+        get() = userGameId != null && masterId == null && source != null && PersonalGameSources.isPersonal(source)
 
     companion object {
         fun fromMaster(g: MasterGame): StudyGame {
@@ -67,6 +74,7 @@ data class StudyGame(
                 systemId = s.systemId,
                 redName = s.red.ifBlank { null },
                 blackName = s.black.ifBlank { null },
+                source = "master",
             )
         }
 
@@ -95,6 +103,7 @@ data class StudyGame(
                 storedAnalysis = e.analysisJson,
                 redName = e.red.ifBlank { null },
                 blackName = e.black.ifBlank { null },
+                source = e.source,
             )
         }
 
@@ -123,6 +132,7 @@ data class StudyGame(
                 variations = variations,
                 redName = red.ifBlank { null },
                 blackName = black.ifBlank { null },
+                source = if (userGameId != null) "import" else null,
             )
         }
 
@@ -170,6 +180,7 @@ data class StudyGame(
                     subtitle = "${lesson.course} · ${lesson.chapter}",
                     startFen = start,
                     moves = emptyList(),
+                    source = "course",
                 )
             }
             val line = v.line
@@ -186,6 +197,7 @@ data class StudyGame(
                 moves = legal,
                 comments = comments,
                 systemId = line.systemId,
+                source = "course",
             )
         }
 
@@ -223,6 +235,9 @@ data class StudyGame(
             "sparring" -> "陪练"
             "exam" -> "考核"
             "import" -> "导入"
+            "clipboard" -> "剪贴板导入"
+            "share_link" -> "分享链接"
+            "file" -> "文件导入"
             "master" -> "名局"
             "study" -> "打谱"
             else -> s

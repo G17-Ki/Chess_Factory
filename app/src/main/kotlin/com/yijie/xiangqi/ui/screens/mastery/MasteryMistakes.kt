@@ -43,6 +43,7 @@ import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.data.user.MistakeEntity
+import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
@@ -80,11 +81,24 @@ internal class MistakeView(
     val bestText: String,
 )
 
+internal fun mistakeOriginLabel(m: MistakeEntity): String = when (m.origin) {
+    MistakeOrigins.GAME -> if (m.ply > 0) "实战 · 第 ${m.ply} 手" else "实战漏招"
+    MistakeOrigins.OCR -> "截屏识盘 · 复仇"
+    MistakeOrigins.EDITOR -> "摆盘录入 · 复仇"
+    else -> "练习错题"
+}
+
 internal fun buildMistakeView(m: MistakeEntity): MistakeView {
     val pos = runCatching { Fen.parse(m.fen, strict = false) }.getOrNull()
     val played = Move.parseOrNull(m.played)?.takeIf { pos != null && pos.isLegal(it) }
     val best = m.best?.let(Move::parseOrNull)?.takeIf { pos != null && pos.isLegal(it) }
-    val playedCn = if (pos != null && played != null) Notation.toChinese(pos, played) else m.played
+    val playedCn = when {
+        pos != null && played != null -> Notation.toChinese(pos, played)
+        m.origin == MistakeOrigins.OCR -> "截屏识盘复仇局面"
+        m.origin == MistakeOrigins.EDITOR -> "摆盘录入复仇局面"
+        m.played.isNotBlank() -> m.played
+        else -> "待练复仇局面"
+    }
     val bestCn = if (pos != null && best != null) Notation.toChinese(pos, best) else null
     val pe = if (pos != null && played != null) runCatching { MotifExplainer.explain(pos, played) }.getOrNull() else null
     val be = if (pos != null && best != null) runCatching { MotifExplainer.explain(pos, best) }.getOrNull() else null
@@ -125,8 +139,8 @@ internal fun MasteryMistakes(onDrill: (DrillRequest) -> Unit) {
             SectionCard("错题复习本") {
                 Row {
                     StatBlock("${all?.size ?: "…"}", "未解错题", Modifier.weight(1f))
-                    StatBlock("${all?.count { it.m.origin == "game" } ?: 0}", "实战漏招", Modifier.weight(1f))
-                    StatBlock("${all?.count { it.m.origin != "game" } ?: 0}", "练习错题", Modifier.weight(1f))
+                    StatBlock("${all?.count { MistakeOrigins.isCombatRevenge(it.m.origin) } ?: 0}", "实战/复仇", Modifier.weight(1f))
+                    StatBlock("${all?.count { !MistakeOrigins.isCombatRevenge(it.m.origin) } ?: 0}", "练习错题", Modifier.weight(1f))
                     StatBlock("$dueMistakeCards", "错题卡到期", Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
@@ -229,11 +243,15 @@ private fun MistakeRow(v: MistakeView, onClick: () -> Unit) {
                     fontSize = 15.sp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(if (v.m.origin == "game") "实战 · 第 ${v.m.ply} 手" else "练习错题", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(mistakeOriginLabel(v.m), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 if (v.m.count > 1) { Spacer(Modifier.width(6.dp)); StatusPill("重犯×${v.m.count}", color = scheme.tertiary) }
             }
             Spacer(Modifier.height(4.dp))
-            Text("你走 ${v.playedCn}", style = MaterialTheme.typography.bodyMedium, color = ink)
+            Text(
+                if (v.played != null) "你走 ${v.playedCn}" else v.playedCn,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (v.played != null) ink else scheme.onSurface,
+            )
             Text(if (v.bestCn != null) "正解 ${v.bestCn}" else "正解待引擎复盘", style = MaterialTheme.typography.bodyMedium, color = scheme.primary)
             if (v.motifs.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
@@ -289,7 +307,7 @@ private fun MistakeDetail(v: MistakeView, onBack: () -> Unit, onDrill: (DrillReq
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (v.m.origin == "game") "实战漏招 · 第 ${v.m.ply} 手" else "练习错题", style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
+                    Text(mistakeOriginLabel(v.m), style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
                     Caption("失分 ${MasteryLogic.formatLoss(v.m.cpLoss)} · 胜率 -${(v.m.winDrop * 100).toInt()}% · 首次 ${formatTime(v.m.createdAt)}${if (v.m.count > 1) " · 重犯 ${v.m.count} 次" else ""}")
                 }
             }
@@ -315,11 +333,16 @@ private fun MistakeDetail(v: MistakeView, onBack: () -> Unit, onDrill: (DrillReq
                     .padding(14.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill("你的着法", showPlayed) { showPlayed = !showPlayed }
+                    if (v.played != null) Pill("你的着法", showPlayed) { showPlayed = !showPlayed }
                     if (v.best != null) Pill("正解箭头", showBest) { showBest = !showBest }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("你走：${v.playedCn}${if (v.headline.isNotBlank()) " · ${v.headline}" else ""}", style = MaterialTheme.typography.bodyLarge, color = ink)
+                Text(
+                    if (v.played != null) "你走：${v.playedCn}${if (v.headline.isNotBlank()) " · ${v.headline}" else ""}"
+                    else "来源：${v.playedCn}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (v.played != null) ink else scheme.onSurface,
+                )
                 Text(if (v.bestCn != null) "正解：${v.bestCn}" else "正解：该局对局尚未完成引擎复盘", style = MaterialTheme.typography.bodyLarge, color = scheme.primary)
                 val text = v.m.explanation.ifBlank { v.bestText }
                 if (text.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface) }

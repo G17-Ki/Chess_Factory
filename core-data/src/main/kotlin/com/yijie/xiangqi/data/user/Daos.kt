@@ -193,6 +193,26 @@ interface UserGameDao {
     @Query("SELECT * FROM user_games WHERE accuracy IS NOT NULL AND user_side IS NOT NULL ORDER BY played_at DESC LIMIT :limit")
     suspend fun recentAnalyzed(limit: Int): List<UserGameEntity>
 
+    /** 仅限个人实战/认领导入且有可靠准确率的对局（隔离名局/打谱/扩展包）。 */
+    @Query(
+        "SELECT * FROM user_games WHERE source IN (:sources) AND accuracy IS NOT NULL AND user_side IS NOT NULL " +
+            "ORDER BY played_at DESC LIMIT :limit",
+    )
+    suspend fun recentPersonalWithAccuracy(sources: List<String>, limit: Int): List<UserGameEntity>
+
+    /** 仅限个人实战/认领导入且含完整复盘 JSON 的对局（供跨盘涨棋体检）。 */
+    @Query(
+        "SELECT * FROM user_games WHERE source IN (:sources) AND user_side IS NOT NULL AND analysis_json IS NOT NULL " +
+            "ORDER BY played_at DESC LIMIT :limit",
+    )
+    suspend fun recentPersonalAnalyzed(sources: List<String>, limit: Int): List<UserGameEntity>
+
+    @Query(
+        "SELECT * FROM user_games WHERE source IN (:sources) AND user_side IS NOT NULL AND analysis_json IS NOT NULL " +
+            "ORDER BY played_at DESC LIMIT :limit",
+    )
+    fun observePersonalAnalyzed(sources: List<String>, limit: Int = 20): Flow<List<UserGameEntity>>
+
     @Query("SELECT COUNT(*) FROM user_games")
     fun observeCount(): Flow<Int>
 

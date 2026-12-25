@@ -16,9 +16,12 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.core.Square
 import com.yijie.xiangqi.data.DataGraph
 import com.yijie.xiangqi.data.knowledge.PositionLookupResult
+import com.yijie.xiangqi.data.knowledge.TrapHitStage
+import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.engine.SearchLimit
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.CoachTone
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +61,15 @@ data class WildTrapCounter(
         }
     }
 }
+
+/** 从识盘/摆盘当前局面的查谱或引擎结果中提取的「收入复仇错题」候选。 */
+data class RevengeCandidate(
+    val bestMove: Move,
+    val bestCn: String,
+    val playedMove: Move?,
+    val cpLoss: Int,
+    val explanation: String,
+)
 
 /**
  * 极简摆盘与 3~6 步查野路子飞刀的状态控制器：
@@ -112,6 +124,10 @@ class BoardEditorModel internal constructor(
         private set
     var engineError: String? by mutableStateOf(null)
         private set
+    var savingRevenge: Boolean by mutableStateOf(false)
+        private set
+    var revengeSavedFen: String? by mutableStateOf(null)
+        private set
 
     private var lookupJob: Job? = null
     private var engineJob: Job? = null
@@ -154,6 +170,108 @@ class BoardEditorModel internal constructor(
         }
 
     val currentFen: String get() = Fen.format(position)
+
+    val isCurrentRevengeSaved: Boolean get() = revengeSavedFen == currentFen
+
+    /**
+     * 提取当前合法局面的最佳复仇正解（优先级：本地引擎破招 > 飞刀反杀/安全着 > 48 讲课程推荐着 > 开局高频着）。
+     * 有推荐着即支持 1 键「收入复仇错题」，直通首页「昨日大漏复仇战」。
+     */
+    fun recommendedRevengeCandidate(tone: CoachTone, proMode: Boolean): RevengeCandidate? {
+        if (!isValid) return null
+        val pos = position
+        val counter = engineCounter
+        if (counter != null && pos.isLegal(counter.bestMove)) {
+            return RevengeCandidate(
+                bestMove = counter.bestMove,
+                bestCn = counter.bestCn,
+                playedMove = null,
+                cpLoss = maxOf(450, abs(counter.scoreCpForMover).coerceIn(300, 1200)),
+                explanation = counter.plainSummary(pos.sideToMove, tone, proMode),
+            )
+        }
+        val topTrap = lookup?.traps?.firstOrNull()?.takeIf { it.backPlies == 0 }
+        if (topTrap != null) {
+            when (topTrap.stage) {
+                TrapHitStage.AFTER_BAIT -> if (pos.isLegal(topTrap.refutation)) {
+                    val cn = Notation.toChinese(pos, topTrap.refutation)
+                    return RevengeCandidate(
+                        bestMove = topTrap.refutation,
+                        bestCn = cn,
+                        playedMove = null,
+                        cpLoss = topTrap.trap.cpDrop.coerceAtLeast(350),
+                        explanation = "飞刀「${topTrap.trap.name}」反杀正着：$cn",
+                    )
+                }
+                TrapHitStage.ON_SETUP -> {
+                    val safe = topTrap.safeMove?.takeIf { pos.isLegal(it) }
+                    if (safe != null) {
+                        val cn = Notation.toChinese(pos, safe)
+                        val bait = topTrap.bait.takeIf { pos.isLegal(it) }
+                        return RevengeCandidate(
+                            bestMove = safe,
+                            bestCn = cn,
+                            playedMove = bait,
+                            cpLoss = topTrap.trap.cpDrop.coerceAtLeast(350),
+                            explanation = "避开飞刀「${topTrap.trap.name}」圈套的正招：$cn",
+                        )
+                    }
+                }
+            }
+        }
+        val topCourse = lookup?.courses?.firstOrNull()
+        val courseMove = topCourse?.actualNextMove?.takeIf { pos.isLegal(it) }
+        if (topCourse != null && courseMove != null) {
+            val cn = Notation.toChinese(pos, courseMove)
+            return RevengeCandidate(
+                bestMove = courseMove,
+                bestCn = cn,
+                playedMove = null,
+                cpLoss = 350,
+                explanation = "《布局一点通》第${topCourse.hit.lessonNumber}讲「${topCourse.hit.lessonTitle}」推荐续着：$cn",
+            )
+        }
+        val openingMove = lookup?.opening?.moves?.firstOrNull()?.move?.takeIf { pos.isLegal(it) }
+        if (openingMove != null) {
+            val cn = Notation.toChinese(pos, openingMove)
+            return RevengeCandidate(
+                bestMove = openingMove,
+                bestCn = cn,
+                playedMove = null,
+                cpLoss = 300,
+                explanation = "开局谱高频正着：$cn",
+            )
+        }
+        return null
+    }
+
+    /** 将当前识盘/摆盘局面及推荐破招写入错题本 + FSRS，立刻冒泡到首页「昨日大漏复仇战」。 */
+    suspend fun saveCurrentAsRevengeMistake(tone: CoachTone, proMode: Boolean): Boolean {
+        val g = graph ?: return false
+        val cand = recommendedRevengeCandidate(tone, proMode) ?: return false
+        if (savingRevenge) return false
+        val fen = currentFen
+        val origin = if (fromOcr) MistakeOrigins.OCR else MistakeOrigins.EDITOR
+        savingRevenge = true
+        return try {
+            val id = withContext(Dispatchers.IO) {
+                g.training.recordRevengeMistake(
+                    fen = fen,
+                    bestMove = cand.bestMove,
+                    playedMove = cand.playedMove,
+                    cpLoss = cand.cpLoss,
+                    origin = origin,
+                    explanation = cand.explanation,
+                )
+            }
+            if (id != null && id > 0L) {
+                revengeSavedFen = fen
+                true
+            } else false
+        } finally {
+            savingRevenge = false
+        }
+    }
 
     val lastWalkMove: Move? get() = if (mode == EditorMode.WALK_OPENING) walkMoves.lastOrNull() else null
 

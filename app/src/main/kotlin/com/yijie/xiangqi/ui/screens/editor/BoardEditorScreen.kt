@@ -73,6 +73,7 @@ import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalAppTheme
 import com.yijie.xiangqi.ui.theme.redSideAccent
+import kotlinx.coroutines.launch
 
 /**
  * 极简摆盘 & 3~6 步查野路子飞刀复仇全屏工作台：
@@ -109,6 +110,18 @@ fun BoardEditorOverlay(
     val topTrap = lookup?.traps?.firstOrNull()
     val topCourse = lookup?.courses?.firstOrNull()
     val counter = model.engineCounter
+    val revengeCand = model.recommendedRevengeCandidate(prefs.coachTone, prefs.proMode)
+
+    fun saveRevengeMistake() {
+        scope.launch {
+            val ok = model.saveCurrentAsRevengeMistake(prefs.coachTone, prefs.proMode)
+            Toast.makeText(
+                context,
+                if (ok) "已收入首页「昨日大漏复仇战」" else "当前局面暂无可收录的推荐着法",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     val arrows = remember(pos.key, topTrap, topCourse, counter, model.mode) {
         buildList {
@@ -357,6 +370,59 @@ fun BoardEditorOverlay(
                         if (model.playWalkMove(mv)) feedback.move(before, mv)
                     },
                 )
+                if (revengeCand != null) {
+                    val savedNow = model.isCurrentRevengeSaved
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background((if (savedNow) Color(0xFF2E7D56) else crimson).copy(alpha = 0.09f))
+                            .border(
+                                1.dp,
+                                (if (savedNow) Color(0xFF2E7D56) else crimson).copy(alpha = 0.36f),
+                                RoundedCornerShape(14.dp),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (savedNow) "已入首页复仇队列" else "收入复仇错题（正解：${revengeCand.bestCn}）",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (savedNow) Color(0xFF2E7D56) else scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                if (savedNow) "回到首页即可 10 秒报仇，刻进肌肉记忆" else "写进错题本并自动挂到首页「昨日大漏复仇战」",
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = ::saveRevengeMistake,
+                            enabled = !model.savingRevenge && !savedNow,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                when {
+                                    model.savingRevenge -> "收录中…"
+                                    savedNow -> "✓ 已收入"
+                                    else -> "收入复仇错题"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (savedNow) Color(0xFF2E7D56) else crimson,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
         }

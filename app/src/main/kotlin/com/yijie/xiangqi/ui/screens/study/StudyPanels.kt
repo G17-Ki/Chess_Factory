@@ -327,6 +327,55 @@ internal fun ReportPanel(
                         }
                     }
                 }
+                // 显性「记为我的对局」持久认领栏（仅对个人/外部导入对局显示，名局/课程/打谱严禁展示）
+                if (g != null && g.canClaimAsMine && !vm.branched) {
+                    val alreadyClaimedSame = g.userSide == diagSide
+                    val sideName = if (diagSide == Side.RED) "执红" else "执黑"
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (alreadyClaimedSame) Color(0xFF3E8A68).copy(alpha = 0.12f)
+                                else scheme.surface.copy(alpha = 0.72f),
+                            )
+                            .border(
+                                1.dp,
+                                if (alreadyClaimedSame) Color(0xFF3E8A68).copy(alpha = 0.45f)
+                                else scheme.outlineVariant.copy(alpha = 0.55f),
+                                RoundedCornerShape(10.dp),
+                            )
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (alreadyClaimedSame) "✓ 已记为我的对局（$sideName）"
+                                else "记为我的对局（$sideName）",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (alreadyClaimedSame) Color(0xFF3E8A68) else scheme.onSurface,
+                            )
+                            Text(
+                                if (alreadyClaimedSame) "已计入「段位成长 · 跨盘涨棋体检」与复仇队列"
+                                else "持久化执方，同步纳入涨棋趋势曲线与首页复仇战",
+                                fontSize = 10.sp,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!alreadyClaimedSame) {
+                            FilledTonalButton(
+                                onClick = { vm.claimGameAsMine(diagSide) },
+                                enabled = !vm.claimingGameSide,
+                            ) {
+                                Text(if (vm.claimingGameSide) "保存中…" else "确认记入", fontSize = 11.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(10.dp))
         }

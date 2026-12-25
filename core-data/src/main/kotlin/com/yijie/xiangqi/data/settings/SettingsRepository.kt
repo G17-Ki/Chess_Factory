@@ -39,6 +39,20 @@ enum class ClockPreset(val label: String, val initialMs: Long, val incrementMs: 
     BYOYOMI_30("30秒/步", 30_000L, 0L, true),
 }
 
+/** 首页「今日一刀」独立 3 段位档（不动用现有业5~业9认证段位枚举）。 */
+enum class DailyTrapTier(val label: String, val subtitle: String) {
+    L3_4("业3~4", "常见贪吃飞刀"),
+    L5_6("业5~6", "高频中局陷阱"),
+    L7_PLUS("业7+", "深水精准反杀");
+
+    companion object {
+        fun defaultFor(rank: Rank): DailyTrapTier = when (rank) {
+            Rank.L5, Rank.L6 -> L5_6
+            Rank.L7, Rank.L8, Rank.L9 -> L7_PLUS
+        }
+    }
+}
+
 /** 引擎设置（来自设置页）。depth / movetime 为“分析”默认上限，二者都给时先到先停。 */
 data class EngineSettings(
     val threads: Int = EngineConfig.defaultThreads(),
@@ -104,7 +118,19 @@ data class Settings(
     val lastLessonId: String? = null,
     /** 最近一次标记“已学完”课程的本地自然日（LocalDate.toEpochDay()，0 表示未记录）。 */
     val lastLessonWatchedDay: Long = 0L,
-)
+    /** 首页「今日一刀」手动选择的 3 档段位（null 时跟随 trainingRank 映射）。 */
+    val dailyTrapTier: DailyTrapTier? = null,
+    /** 最近一次攻破「今日一刀」的本地自然日（epochDay，0 表示未攻破）。 */
+    val dailyTrapSolvedDay: Long = 0L,
+    /** 最近一次攻破「今日一刀」的飞刀 id。 */
+    val dailyTrapSolvedId: Long = 0L,
+    /** 「今日一刀」连续攻破天数。 */
+    val dailyTrapStreak: Int = 0,
+    /** 近 30 天已练过的「今日一刀」记录，每项格式为 `"epochDay:trapId"`。 */
+    val recentDailyTraps: Set<String> = emptySet(),
+) {
+    val effectiveDailyTrapTier: DailyTrapTier get() = dailyTrapTier ?: DailyTrapTier.defaultFor(trainingRank)
+}
 
 /**
  * DataStore 设置仓库。BYOK 的 API Key 以 [SecretCipher] 加密后存储，读取时解密。
@@ -162,6 +188,11 @@ class SettingsRepository(
             watchedLessons = p[K.WATCHED] ?: d.watchedLessons,
             lastLessonId = p[K.LAST_LESSON]?.takeIf { it.isNotBlank() },
             lastLessonWatchedDay = p[K.LAST_LESSON_WATCHED_DAY] ?: d.lastLessonWatchedDay,
+            dailyTrapTier = p[K.DAILY_TRAP_TIER]?.let { n -> DailyTrapTier.entries.firstOrNull { it.name == n } },
+            dailyTrapSolvedDay = p[K.DAILY_TRAP_SOLVED_DAY] ?: d.dailyTrapSolvedDay,
+            dailyTrapSolvedId = p[K.DAILY_TRAP_SOLVED_ID] ?: d.dailyTrapSolvedId,
+            dailyTrapStreak = p[K.DAILY_TRAP_STREAK] ?: d.dailyTrapStreak,
+            recentDailyTraps = p[K.RECENT_DAILY_TRAPS] ?: d.recentDailyTraps,
         )
     }
 
@@ -219,6 +250,11 @@ class SettingsRepository(
         p[K.WATCHED] = s.watchedLessons
         if (s.lastLessonId.isNullOrBlank()) p.remove(K.LAST_LESSON) else p[K.LAST_LESSON] = s.lastLessonId
         if (s.lastLessonWatchedDay <= 0L) p.remove(K.LAST_LESSON_WATCHED_DAY) else p[K.LAST_LESSON_WATCHED_DAY] = s.lastLessonWatchedDay
+        if (s.dailyTrapTier == null) p.remove(K.DAILY_TRAP_TIER) else p[K.DAILY_TRAP_TIER] = s.dailyTrapTier.name
+        if (s.dailyTrapSolvedDay <= 0L) p.remove(K.DAILY_TRAP_SOLVED_DAY) else p[K.DAILY_TRAP_SOLVED_DAY] = s.dailyTrapSolvedDay
+        if (s.dailyTrapSolvedId <= 0L) p.remove(K.DAILY_TRAP_SOLVED_ID) else p[K.DAILY_TRAP_SOLVED_ID] = s.dailyTrapSolvedId
+        if (s.dailyTrapStreak <= 0) p.remove(K.DAILY_TRAP_STREAK) else p[K.DAILY_TRAP_STREAK] = s.dailyTrapStreak
+        if (s.recentDailyTraps.isEmpty()) p.remove(K.RECENT_DAILY_TRAPS) else p[K.RECENT_DAILY_TRAPS] = s.recentDailyTraps
     }
 
     // 便捷方法
@@ -268,6 +304,11 @@ class SettingsRepository(
         val WATCHED = stringSetPreferencesKey("course_watched")
         val LAST_LESSON = stringPreferencesKey("course_last_lesson")
         val LAST_LESSON_WATCHED_DAY = longPreferencesKey("course_last_lesson_watched_day")
+        val DAILY_TRAP_TIER = stringPreferencesKey("daily_trap_tier")
+        val DAILY_TRAP_SOLVED_DAY = longPreferencesKey("daily_trap_solved_day")
+        val DAILY_TRAP_SOLVED_ID = longPreferencesKey("daily_trap_solved_id")
+        val DAILY_TRAP_STREAK = intPreferencesKey("daily_trap_streak")
+        val RECENT_DAILY_TRAPS = stringSetPreferencesKey("recent_daily_traps")
     }
 
     companion object {

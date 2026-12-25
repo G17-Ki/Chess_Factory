@@ -132,35 +132,43 @@ object SharePosterRenderer {
         drawBackdropAndFrame(canvas, t)
         drawHeaderAndSeal(canvas, payload, t, kai, sans, sansBold, hidePlayerNames)
 
-        val isReview = payload is SharePosterPayload.ReviewReport
-        val boardTop = 236f
-        val boardMaxW = if (isReview) 660f else 748f
-        val boardMaxH = if (isReview) 780f else 884f
-        val boardBottom = drawPosterBoard(canvas, payload, t.boardPalette, kai, glyphStyle, boardTop, boardMaxW, boardMaxH)
+        when (payload) {
+            is SharePosterPayload.ReviewReport -> {
+                val boardBottom = drawPosterBoard(
+                    canvas, payload.boardFen, payload.orientation, payload.lastMove, payload.arrows, payload.badges,
+                    t.boardPalette, kai, glyphStyle, top = 236f, maxW = 660f, maxH = 780f,
+                )
+                drawBoardCaption(canvas, payload.boardCaption, boardBottom + 36f, t, sansBold)
+                drawReviewMetrics(canvas, payload.metrics, t, kai, sans, top = 1074f)
+                drawMiniWinCurve(canvas, payload.winCurve, payload.highlightPly, t, top = 1184f, height = 74f)
+                drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1278f, bottom = 1446f)
+            }
+            is SharePosterPayload.StrikeMoment -> {
+                val boardBottom = drawPosterBoard(
+                    canvas, payload.boardFen, payload.orientation, payload.lastMove, payload.arrows, payload.badges,
+                    t.boardPalette, kai, glyphStyle, top = 236f, maxW = 748f, maxH = 884f,
+                )
+                drawBoardCaption(canvas, payload.boardCaption, boardBottom + 36f, t, sansBold)
+                drawStrikeTags(canvas, payload.tags, t, sansBold, centerY = 1186f)
+                drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1236f, bottom = 1446f)
+            }
+            is SharePosterPayload.GrowthCheckup -> {
+                drawGrowthCheckupBody(canvas, payload, t, kai, sans, sansBold)
+            }
+        }
 
-        // 棋盘下方定格说明
+        drawColophon(canvas, t, kai, sans)
+        bmp
+    }
+
+    private fun drawBoardCaption(canvas: Canvas, caption: String, baselineY: Float, t: PosterTheme, sansBold: Typeface) {
         val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = sansBold
             textSize = 24f
             textAlign = Paint.Align.CENTER
             color = t.inkSecondary
         }
-        canvas.drawText(payload.boardCaption, WIDTH / 2f, boardBottom + 36f, captionPaint)
-
-        when (payload) {
-            is SharePosterPayload.ReviewReport -> {
-                drawReviewMetrics(canvas, payload.metrics, t, kai, sans, top = 1074f)
-                drawMiniWinCurve(canvas, payload.winCurve, payload.highlightPly, t, top = 1184f, height = 74f)
-                drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1278f, bottom = 1446f)
-            }
-            is SharePosterPayload.StrikeMoment -> {
-                drawStrikeTags(canvas, payload.tags, t, sansBold, centerY = 1186f)
-                drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1236f, bottom = 1446f)
-            }
-        }
-
-        drawColophon(canvas, t, kai, sans)
-        bmp
+        canvas.drawText(caption, WIDTH / 2f, baselineY, captionPaint)
     }
 
     private fun drawBackdropAndFrame(canvas: Canvas, t: PosterTheme) {
@@ -231,6 +239,7 @@ object SharePosterRenderer {
         val displayTitle = when (payload) {
             is SharePosterPayload.ReviewReport -> payload.displayTitle(hidePlayerNames)
             is SharePosterPayload.StrikeMoment -> payload.title
+            is SharePosterPayload.GrowthCheckup -> payload.title
         }
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = kai
@@ -264,6 +273,7 @@ object SharePosterRenderer {
         val subText = when (payload) {
             is SharePosterPayload.ReviewReport -> payload.subtitle(hidePlayerNames)
             is SharePosterPayload.StrikeMoment -> payload.subtitle
+            is SharePosterPayload.GrowthCheckup -> payload.subtitle
         }
         val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = sans
@@ -321,7 +331,11 @@ object SharePosterRenderer {
 
     private fun drawPosterBoard(
         canvas: Canvas,
-        payload: SharePosterPayload,
+        boardFen: String,
+        orientation: com.yijie.xiangqi.core.Side,
+        lastMove: com.yijie.xiangqi.core.Move?,
+        arrows: List<BoardArrow>,
+        badges: List<BoardBadge>,
         palette: BoardPalette,
         kai: Typeface,
         glyphStyle: PieceGlyphStyle,
@@ -329,7 +343,7 @@ object SharePosterRenderer {
         maxW: Float,
         maxH: Float,
     ): Float {
-        val g = BoardGeometry(maxW, maxH, payload.orientation, showCoordinates = true)
+        val g = BoardGeometry(maxW, maxH, orientation, showCoordinates = true)
         val ox = (WIDTH - maxW) / 2f
         val oy = top
 
@@ -451,7 +465,7 @@ object SharePosterRenderer {
         }
 
         // 上一手角框
-        payload.lastMove?.let { mv ->
+        lastMove?.let { mv ->
             val lmPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = (c * 0.045f).coerceAtLeast(2.2f)
@@ -473,7 +487,7 @@ object SharePosterRenderer {
         }
 
         // 立体棋子精灵
-        val pos = runCatching { Fen.parse(payload.boardFen, strict = false) }.getOrElse { com.yijie.xiangqi.core.Position.startpos() }
+        val pos = runCatching { Fen.parse(boardFen, strict = false) }.getOrElse { com.yijie.xiangqi.core.Position.startpos() }
         val diameter = g.pieceDiameter.roundToInt().coerceAtLeast(16)
         val r = diameter / 2f
         val pieceShadow = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -496,13 +510,13 @@ object SharePosterRenderer {
         }
 
         // 箭头与招法徽章
-        for (arrow in payload.arrows) drawPosterArrow(canvas, g, arrow)
+        for (arrow in arrows) drawPosterArrow(canvas, g, arrow)
         val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        for (badge in payload.badges) drawPosterBadge(canvas, g, badge, badgeTextPaint)
+        for (badge in badges) drawPosterBadge(canvas, g, badge, badgeTextPaint)
 
         canvas.restore()
         return oy + boardRect.bottom
@@ -593,9 +607,282 @@ object SharePosterRenderer {
             canvas.drawRoundRect(rect, 14f, 14f, fill)
             canvas.drawRoundRect(rect, 14f, 14f, stroke)
             valPaint.color = if (m.emphasize) t.sealRed else t.inkPrimary
+            valPaint.textSize = 36f
+            while (valPaint.textSize > 24f && valPaint.measureText(m.value) > cardW - 22f) {
+                valPaint.textSize -= 2f
+            }
             canvas.drawText(m.value, rect.centerX(), top + 48f, valPaint)
             canvas.drawText(m.label, rect.centerX(), top + 78f, lblPaint)
         }
+    }
+
+    /** 阶段涨棋体检战报图主体（1080×1560 新中式宣纸/胡桃木数据可视化版式）。 */
+    private fun drawGrowthCheckupBody(
+        canvas: Canvas,
+        payload: SharePosterPayload.GrowthCheckup,
+        t: PosterTheme,
+        kai: Typeface,
+        sans: Typeface,
+        sansBold: Typeface,
+    ) {
+        val left = 72f
+        val right = WIDTH - 72f
+        val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.cardFill }
+        val cardStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f
+            color = t.cardStroke
+        }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = kai
+            textSize = 30f
+            color = t.inkPrimary
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = sans
+            textSize = 21f
+            color = t.inkSecondary
+        }
+
+        // 1. 顶部 3 项核心体检指标卡
+        drawReviewMetrics(canvas, payload.metrics, t, kai, sans, top = 246f)
+
+        // 2. 准确率水墨走势折线卡
+        val chartRect = RectF(left, 366f, right, 692f)
+        canvas.drawRoundRect(chartRect, 18f, 18f, cardFill)
+        canvas.drawRoundRect(chartRect, 18f, 18f, cardStroke)
+        canvas.drawText("实战准确率走势", chartRect.left + 30f, chartRect.top + 48f, titlePaint)
+        val rightMeta = payload.proFootnote ?: "最近 ${payload.accuracySeries.size} 盘个人复盘"
+        subPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(rightMeta, chartRect.right - 30f, chartRect.top + 46f, subPaint)
+        subPaint.textAlign = Paint.Align.LEFT
+
+        val plotLeft = chartRect.left + 74f
+        val plotRight = chartRect.right - 38f
+        val plotTop = chartRect.top + 84f
+        val plotBottom = chartRect.bottom - 44f
+        val plotW = plotRight - plotLeft
+        val plotH = plotBottom - plotTop
+
+        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f
+            color = t.cardStroke
+            alpha = 175
+        }
+        val yLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = sans
+            textSize = 18f
+            textAlign = Paint.Align.RIGHT
+            color = t.inkSecondary
+        }
+        val minVal = 35f
+        val maxVal = 100f
+        fun yFor(acc: Float): Float {
+            val norm = ((acc.coerceIn(minVal, maxVal) - minVal) / (maxVal - minVal))
+            return plotBottom - norm * plotH
+        }
+        for (tick in listOf(40, 60, 80, 100)) {
+            val ty = yFor(tick.toFloat())
+            canvas.drawLine(plotLeft, ty, plotRight, ty, gridPaint)
+            canvas.drawText("$tick%", plotLeft - 12f, ty + 6f, yLabelPaint)
+        }
+
+        val pts = payload.accuracySeries
+        if (pts.size >= 2) {
+            fun xFor(i: Int): Float = plotLeft + (i.toFloat() / (pts.size - 1)) * plotW
+            val linePath = Path()
+            val areaPath = Path()
+            pts.forEachIndexed { i, v ->
+                val x = xFor(i)
+                val y = yFor(v)
+                if (i == 0) {
+                    linePath.moveTo(x, y)
+                    areaPath.moveTo(x, plotBottom)
+                    areaPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    areaPath.lineTo(x, y)
+                }
+            }
+            areaPath.lineTo(xFor(pts.lastIndex), plotBottom)
+            areaPath.close()
+
+            val areaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, plotTop, 0f, plotBottom,
+                    t.curveRedFill, Color.TRANSPARENT,
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawPath(areaPath, areaPaint)
+
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 4.6f
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+                color = t.sealRed
+            }
+            canvas.drawPath(linePath, strokePaint)
+
+            val dotBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.cardFill }
+            val dotFg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.sealRed }
+            val valTag = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansBold
+                textSize = 20f
+                textAlign = Paint.Align.CENTER
+                color = t.inkPrimary
+            }
+            val peakIdx = pts.indices.maxByOrNull { pts[it] } ?: 0
+            pts.forEachIndexed { i, v ->
+                val x = xFor(i)
+                val y = yFor(v)
+                val isLast = i == pts.lastIndex
+                canvas.drawCircle(x, y, if (isLast) 9.5f else 6.5f, dotBg)
+                canvas.drawCircle(x, y, if (isLast) 6.5f else 4.2f, dotFg)
+                if (i == 0 || isLast || (i == peakIdx && pts.size >= 4)) {
+                    val tx = when {
+                        i == 0 -> plotLeft + 34f
+                        isLast -> plotRight - 34f
+                        else -> x.coerceIn(plotLeft + 34f, plotRight - 34f)
+                    }
+                    val ty = if (y < plotTop + 34f) y + 32f else y - 16f
+                    canvas.drawText("${v.roundToInt()}%", tx, ty, valTag)
+                }
+            }
+            // X 轴首尾说明
+            val xFoot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sans
+                textSize = 18f
+                color = t.inkSecondary
+            }
+            canvas.drawText("较早对局", plotLeft, chartRect.bottom - 14f, xFoot)
+            xFoot.textAlign = Paint.Align.RIGHT
+            canvas.drawText("最近一盘", plotRight, chartRect.bottom - 14f, xFoot)
+        } else {
+            val singleMsg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = sansBold
+                textSize = 24f
+                textAlign = Paint.Align.CENTER
+                color = t.inkSecondary
+            }
+            val tip = if (pts.size == 1) "首盘精准度 ${pts[0].roundToInt()}% · 再复盘 2 盘解锁完整走势折线"
+            else "再复盘 3 盘解锁完整实战走势折线"
+            canvas.drawText(tip, chartRect.centerX(), (plotTop + plotBottom) / 2f + 8f, singleMsg)
+        }
+
+        // 3. 三阶段失分分布条
+        val phaseRect = RectF(left, 718f, right, 898f)
+        canvas.drawRoundRect(phaseRect, 18f, 18f, cardFill)
+        canvas.drawRoundRect(phaseRect, 18f, 18f, cardStroke)
+        canvas.drawText("三阶段失分分布", phaseRect.left + 30f, phaseRect.top + 48f, titlePaint)
+        subPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(
+            if (payload.phaseTotalErrors > 0) "累计 ${payload.phaseTotalErrors} 处漏着/大漏" else "全盘零明显漏着",
+            phaseRect.right - 30f,
+            phaseRect.top + 46f,
+            subPaint,
+        )
+        subPaint.textAlign = Paint.Align.LEFT
+
+        val barL = phaseRect.left + 30f
+        val barR = phaseRect.right - 30f
+        val barT = phaseRect.top + 74f
+        val barB = barT + 30f
+        val barW = barR - barL
+        val phaseColors = listOf(t.sealRed, t.curveLine, Color.parseColor("#4B6B8A"))
+        val phaseLabels = listOf(
+            "开局 1~10回" to payload.phaseOpeningPct,
+            "中局 11~30回" to payload.phaseMiddlePct,
+            "残局 30回+" to payload.phaseEndgamePct,
+        )
+        val barBgPath = Path().apply { addRoundRect(RectF(barL, barT, barR, barB), 15f, 15f, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(barBgPath)
+        canvas.drawRect(barL, barT, barR, barB, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.cardStroke })
+        if (payload.phaseTotalErrors > 0) {
+            var cx = barL
+            phaseLabels.forEachIndexed { idx, (_, pct) ->
+                val segW = if (idx == 2) (barR - cx).coerceAtLeast(0f) else barW * (pct / 100f)
+                if (segW > 0f) {
+                    canvas.drawRect(cx, barT, cx + segW, barB, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = phaseColors[idx] })
+                    cx += segW
+                }
+            }
+        }
+        canvas.restore()
+
+        val legendY = phaseRect.bottom - 26f
+        val legPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = sansBold
+            textSize = 22f
+            color = t.inkPrimary
+        }
+        phaseLabels.forEachIndexed { idx, (name, pct) ->
+            val lx = barL + idx * (barW / 3f)
+            canvas.drawCircle(lx + 9f, legendY - 7f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = phaseColors[idx] })
+            canvas.drawText("$name $pct%", lx + 24f, legendY, legPaint)
+        }
+
+        // 4. 头号薄弱环节诊断卡
+        val weakRect = RectF(left, 924f, right, 1222f)
+        canvas.drawRoundRect(weakRect, 18f, 18f, cardFill)
+        canvas.drawRoundRect(weakRect, 18f, 18f, cardStroke)
+        canvas.drawText("头号弱点与专治处方", weakRect.left + 30f, weakRect.top + 48f, titlePaint)
+        subPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("由实战大漏母题自动归因", weakRect.right - 30f, weakRect.top + 46f, subPaint)
+        subPaint.textAlign = Paint.Align.LEFT
+
+        if (payload.topWeaknesses.isEmpty()) {
+            val okPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = kai
+                textSize = 32f
+                textAlign = Paint.Align.CENTER
+                color = t.inkPrimary
+            }
+            canvas.drawText("近期实战发挥稳健，暂无集中战术短板", weakRect.centerX(), weakRect.centerY() + 18f, okPaint)
+        } else {
+            payload.topWeaknesses.take(2).forEachIndexed { idx, (name, share) ->
+                val rowTop = weakRect.top + 78f + idx * 104f
+                val accent = if (idx == 0) t.sealRed else t.curveLine
+                val pillRect = RectF(weakRect.left + 30f, rowTop, weakRect.left + 102f, rowTop + 36f)
+                canvas.drawRoundRect(pillRect, 10f, 10f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; alpha = 36 })
+                val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = sansBold
+                    textSize = 21f
+                    textAlign = Paint.Align.CENTER
+                    color = accent
+                }
+                canvas.drawText("TOP ${idx + 1}", pillRect.centerX(), rowTop + 25f, numPaint)
+
+                val wTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = sansBold
+                    textSize = 26f
+                    color = t.inkPrimary
+                }
+                canvas.drawText(name, pillRect.right + 16f, rowTop + 27f, wTitle)
+
+                val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = kai
+                    textSize = 28f
+                    textAlign = Paint.Align.RIGHT
+                    color = accent
+                }
+                canvas.drawText("$share%", weakRect.right - 30f, rowTop + 28f, pctPaint)
+
+                val trackL = weakRect.left + 30f
+                val trackR = weakRect.right - 30f
+                val trackT = rowTop + 52f
+                val trackB = trackT + 16f
+                canvas.drawRoundRect(RectF(trackL, trackT, trackR, trackB), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.cardStroke; alpha = 150 })
+                val fillR = trackL + (trackR - trackL) * (share.coerceIn(5, 100) / 100f)
+                canvas.drawRoundRect(RectF(trackL, trackT, fillR, trackB), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+            }
+        }
+
+        // 5. 私教总评
+        drawCoachQuote(canvas, payload.coachQuote, t, sans, sansBold, top = 1248f, bottom = 1446f)
     }
 
     private fun drawMiniWinCurve(

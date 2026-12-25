@@ -18,6 +18,26 @@ object CardSources {
 }
 
 /**
+ * 允许计入个人涨棋体检、走势曲线与实战错题的对局来源（严禁混入名局库、课程与打谱研究）。
+ */
+object PersonalGameSources {
+    val ALL: Set<String> = setOf("sparring", "exam", "import", "clipboard", "share_link", "file")
+    val LIST: List<String> = ALL.toList()
+    fun isPersonal(source: String): Boolean = source in ALL
+}
+
+/** 错题来源（mistakes.origin）。 */
+object MistakeOrigins {
+    const val GAME = "game"
+    const val REVIEW = "review"
+    const val OCR = "ocr"
+    const val EDITOR = "editor"
+
+    /** 是否属于实战/识盘/摆盘复仇类高优错题（优先进入首页「昨日大漏复仇战」）。 */
+    fun isCombatRevenge(origin: String): Boolean = origin == GAME || origin == OCR || origin == EDITOR
+}
+
+/**
  * FSRS 卡片：一张卡 = 一个局面 + 期望着法。
  * fen/expectedMove 为实际朝向；mirrored 表示本卡是知识库原线的左右镜像版本（镜像训练）。
  */

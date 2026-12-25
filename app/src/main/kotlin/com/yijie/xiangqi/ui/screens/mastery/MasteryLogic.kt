@@ -4,6 +4,7 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.user.DailyStatEntity
 import com.yijie.xiangqi.data.user.ExamEntity
 import com.yijie.xiangqi.data.user.MistakeEntity
+import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.mastery.Dimension
 import com.yijie.xiangqi.training.mastery.Radar
@@ -169,8 +170,8 @@ object MasteryLogic {
             val m = entity(t)
             val originOk = when (f.origin) {
                 OriginFilter.ALL -> true
-                OriginFilter.GAME -> m.origin == "game"
-                OriginFilter.REVIEW -> m.origin != "game"
+                OriginFilter.GAME -> MistakeOrigins.isCombatRevenge(m.origin)
+                OriginFilter.REVIEW -> !MistakeOrigins.isCombatRevenge(m.origin)
             }
             originOk && m.cpLoss in f.severity.minCp..f.severity.maxCp && (f.motif == null || f.motif in motifs(t))
         }

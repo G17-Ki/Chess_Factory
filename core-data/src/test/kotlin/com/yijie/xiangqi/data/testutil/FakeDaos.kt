@@ -141,6 +141,17 @@ class FakeUserGameDao : UserGameDao {
     override fun observeBySource(source: String) = t.rows.map { m -> m.values.filter { it.source == source }.sortedByDescending { it.playedAt } }
     override suspend fun recentAnalyzed(limit: Int) =
         t.all().filter { it.accuracy != null && it.userSide != null }.sortedByDescending { it.playedAt }.take(limit)
+    override suspend fun recentPersonalWithAccuracy(sources: List<String>, limit: Int) =
+        t.all().filter { it.source in sources && it.accuracy != null && it.userSide != null }
+            .sortedByDescending { it.playedAt }.take(limit)
+    override suspend fun recentPersonalAnalyzed(sources: List<String>, limit: Int) =
+        t.all().filter { it.source in sources && it.userSide != null && it.analysisJson != null }
+            .sortedByDescending { it.playedAt }.take(limit)
+    override fun observePersonalAnalyzed(sources: List<String>, limit: Int) =
+        t.rows.map { m ->
+            m.values.filter { it.source in sources && it.userSide != null && it.analysisJson != null }
+                .sortedByDescending { it.playedAt }.take(limit)
+        }
     override fun observeCount() = t.rows.map { it.size }
     override suspend fun countAll() = t.all().size
     override suspend fun delete(id: Long) = t.delete { it.id == id }

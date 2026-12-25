@@ -66,7 +66,7 @@ class MasteryRepository(
             tacticLogs = tacticLogs,
             endgamePassed = endgamePassed,
             endgameTotal = kb.endgameCount(),
-            recentAccuracies = games.recentAnalyzed(10).mapNotNull { it.accuracy },
+            recentAccuracies = games.recentPersonalWithAccuracy(PersonalGameSources.LIST, 10).mapNotNull { it.accuracy },
             openingTarget = openingTarget(target),
             now = now,
             fsrs = fsrs,
@@ -79,6 +79,13 @@ class MasteryRepository(
     fun observe(): Flow<MasterySnapshot> =
         combine(logs.observeCount(), games.observeCount(), exams.observeAll()) { a, b, c -> Triple(a, b, c.size) }
             .mapLatest { snapshot() }
+
+    /** 观察最近已复盘且明确归属己方的个人实战/导入对局（严禁混入名局库、课程与纯打谱）。 */
+    fun observePersonalAnalyzedGames(limit: Int = 20): Flow<List<UserGameEntity>> =
+        games.observePersonalAnalyzed(PersonalGameSources.LIST, limit)
+
+    suspend fun personalAnalyzedGames(limit: Int = 20): List<UserGameEntity> =
+        games.recentPersonalAnalyzed(PersonalGameSources.LIST, limit)
 
     // ------------------------------------------------------------ 晋级考试
 

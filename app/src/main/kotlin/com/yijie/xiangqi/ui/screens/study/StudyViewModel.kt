@@ -118,6 +118,7 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     var courseOffBook by mutableStateOf<CourseOffBook?>(null); private set
     var reportMistakeSaving by mutableStateOf(false); private set
     var reportMistakeSaved by mutableStateOf<Map<Side, MistakeCardsResult>>(emptyMap()); private set
+    var claimingGameSide by mutableStateOf(false); private set
     private var analysisJob: Job? = null
     private var offBookJob: Job? = null
     private var visible = true
@@ -637,6 +638,42 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
             playedChinese = playedCn,
             expectedChinese = expectedCn,
         )
+    }
+
+    /**
+     * 显性将当前外部导入/个人对局记为“我的对局（执红/执黑）”：
+     * 持久化 user_side，重算准确率/ACPL 并自动同步个人错题与 Tab 5 涨棋体检；名局/课程严禁调用。
+     */
+    fun claimGameAsMine(side: Side) {
+        val g = game ?: return
+        val gid = g.userGameId ?: return
+        if (!g.canClaimAsMine || branched || claimingGameSide) return
+        val currentReport = report
+        claimingGameSide = true
+        viewModelScope.launch {
+            try {
+                val ok = withContext(Dispatchers.IO) {
+                    graph.training.claimGameSide(gid, side, currentReport)
+                }
+                if (ok) {
+                    game = g.copy(userSide = side)
+                    val sideLabel = if (side == Side.RED) "红" else "黑"
+                    message = if (currentReport != null) {
+                        "已记为我的对局（执$sideLabel），同步计入涨棋体检与首页复仇战！"
+                    } else {
+                        "已记为我的对局（执$sideLabel），复盘后将自动计入涨棋体检。"
+                    }
+                } else {
+                    message = "该棋谱属于参考棋谱，不计入个人实战统计"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = "认领失败：${e.message}"
+            } finally {
+                claimingGameSide = false
+            }
+        }
     }
 
     /** 一键将当前复盘报告中指定一方的 `?`/`??` 写入错题本并生成 FSRS 错题卡。 */

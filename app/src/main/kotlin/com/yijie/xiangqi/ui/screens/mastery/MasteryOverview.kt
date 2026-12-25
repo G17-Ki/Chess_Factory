@@ -109,6 +109,7 @@ internal fun MasteryOverview(
                 ),
             )
         }
+        GrowthCheckupCard(snapshot, settings, onDrill)
         RadarCard(snapshot, settings, onDrill)
         RoadmapCard(snapshot, onOpenExams)
         HeatmapCard(goal, streak, fresh)
