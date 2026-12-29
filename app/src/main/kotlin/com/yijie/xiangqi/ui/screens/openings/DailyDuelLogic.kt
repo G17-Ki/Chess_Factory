@@ -172,6 +172,17 @@ object RevengeMistakePicker {
 /** 首页开战台连胜护火与「今日一刀」结算纯逻辑。 */
 object DailyDuelLogic {
 
+    /**
+     * 首页复仇卡失分标签：
+     * - `cpLoss >= 1200`（含连杀排雷绝杀错题的哨兵值 `9999`）在 Pro 与标准模式下均显示绝杀语义，绝不暴露 `亏 9999 cp`；
+     * - 常规大漏在 Pro 模式下显示精确 `亏 X cp`，标准模式下走大白话分档。
+     */
+    fun revengeLossLabel(cpLoss: Int, proMode: Boolean): String = when {
+        cpLoss >= 1200 -> if (proMode) "中绝杀" else com.yijie.xiangqi.training.explain.CoachNarrator.cpToShortLoss(cpLoss, true)
+        proMode -> "亏 $cpLoss cp"
+        else -> com.yijie.xiangqi.training.explain.CoachNarrator.cpToShortLoss(cpLoss, false)
+    }
+
     /** 连续打卡 >= 3 天且今日尚未有任意练棋活跃时，亮起温润琥珀「10 秒保火种」提醒。 */
     fun isStreakAtRisk(streak: Int, today: DailyStatEntity?): Boolean =
         streak >= 3 && (today == null || (today.reviews == 0 && today.games == 0 && today.puzzles == 0))

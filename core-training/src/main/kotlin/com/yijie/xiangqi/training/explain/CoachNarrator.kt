@@ -249,7 +249,10 @@ object CoachNarrator {
             when (tone) {
                 CoachTone.DIRECT -> {
                     append("$mainDetail。")
-                    if (extraDetail != null) append("顺带$extraDetail。")
+                    if (extraDetail != null) {
+                        val trimmed = extraDetail.removePrefix("顺带").removePrefix("顺势").removePrefix("顺手")
+                        append(if (trimmed.isNotBlank() && trimmed != extraDetail) "顺势$trimmed。" else "顺带$extraDetail。")
+                    }
                 }
                 CoachTone.CALM -> {
                     append("${mover.short}方「$cn」，$mainDetail。")

@@ -182,7 +182,7 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
                 if (p != null) {
                     val kLabel = kindLabel(p.kind)
                     StatusPill("$kLabel · ${p.rating}", color = ink)
-                    StatusPill((if (p.solverSide == Side.RED) "红" else "黑") + "方走" + (p.mate?.let { " · ${(it + 1) / 2}步杀" } ?: ""), color = scheme.primary)
+                    StatusPill((if (p.solverSide == Side.RED) "红" else "黑") + "方走" + (p.mate?.let { " · ${it}步杀" } ?: ""), color = scheme.primary)
                     pm.puzzleThemes.filter { it.label != kLabel }.take(2).forEach { StatusPill(it.label, color = scheme.tertiary) }
                 }
             }
@@ -306,7 +306,7 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
                                             tags = listOfNotNull(
                                                 "等级分 ${pm.rating}",
                                                 if (pm.wrong == 0 && !pm.usedHint) "一次通关" else "错 ${pm.wrong} 次",
-                                                p.mate?.let { "${(it + 1) / 2} 步绝杀" },
+                                                p.mate?.let { "$it 步绝杀" },
                                             ),
                                             coachQuote = p.explanation.ifBlank { "关键一击精准入局，战术嗅觉越来越敏锐！" },
                                             beforePosition = before,

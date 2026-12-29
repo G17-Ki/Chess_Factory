@@ -596,11 +596,11 @@ object OpeningIntentExplainer {
         }
         val pawnWord = if (mover == Side.RED) "兵" else "卒"
         val (dDetail, cDetail) = if (jumpCn != null) {
-            "挺$pawnWord 直接清开马腿，下步顺势「$jumpCn」跃马出击" to
-                "挺$pawnWord 活通己方马路，为下步「$jumpCn」进马创造条件"
+            "挺${pawnWord}直接清开马腿，下步顺势「$jumpCn」跃马出击" to
+                "挺${pawnWord}活通己方马路，为下步「$jumpCn」进马创造条件"
         } else {
-            "先挺$pawnWord 活通己方马路，同时顺手压制对方对应路正马" to
-                "挺$pawnWord 畅通己方正马前路，兼制对手同侧马位"
+            "先挺${pawnWord}活通己方马路，同时顺手压制对方对应路正马" to
+                "挺${pawnWord}畅通己方正马前路，兼制对手同侧马位"
         }
         return OpeningIntent(
             kind = OpeningIntentKind.FOLLOWUP_UNBLOCK_HORSE,

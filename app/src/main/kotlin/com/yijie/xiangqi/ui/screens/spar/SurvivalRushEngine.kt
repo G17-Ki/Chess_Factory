@@ -154,6 +154,13 @@ data class SurvivalRushState(
     val canUserMove: Boolean
         get() = (phase == SurvivalPhase.WAITING_FIRST_MOVE || phase == SurvivalPhase.PLAYING) && currentItem != null
 
+    /** 当前界面展示题号：在 0.65s 误着反馈 / 0.22s 过题闪烁期间保持当前题号，切到下一题后再递增。 */
+    val displayQuestionNumber: Int
+        get() = when (phase) {
+            SurvivalPhase.WRONG_FEEDBACK, SurvivalPhase.SOLVED_TRANSITION -> attemptedCount.coerceAtLeast(1)
+            else -> attemptedCount + 1
+        }
+
     val accuracyPct: Int
         get() = if (totalSolverMoves <= 0) 100 else ((correctSolverMoves * 100.0) / totalSolverMoves).roundToInt().coerceIn(0, 100)
 
@@ -211,6 +218,9 @@ enum class SurvivalMoveFeedback {
  */
 object SurvivalRushEngine {
 
+    /** `puzzles.mate` 字段本身即以“步”为单位（如 mate=2 为 2 步杀，sol_plies=3），切勿再除 2。 */
+    fun formatMateSteps(mate: Int?): String? = mate?.takeIf { it > 0 }?.let { "${it}步杀" }
+
     /** 过滤内部题库编号（如 E184 / A172 / K057 / 0001），无中文字符的编号一律转易读中文战术标签。 */
     private fun cleanPuzzleTitle(raw: String, tagHint: String, kindName: String): String {
         val t = raw.trim()
@@ -238,7 +248,7 @@ object SurvivalRushEngine {
                 val startPos = runCatching { Fen.parse(p.fen, strict = false) }.getOrNull() ?: continue
                 if (!isSolutionLegal(startPos, p.solution)) continue
                 val kindName = when (p.kind) {
-                    PuzzleKinds.MATE -> p.mate?.let { "${(it + 1) / 2}步杀" } ?: "杀法"
+                    PuzzleKinds.MATE -> formatMateSteps(p.mate) ?: "杀法"
                     PuzzleKinds.TACTIC -> "战术组合"
                     PuzzleKinds.PUNISH -> "抓失误"
                     else -> "中局"

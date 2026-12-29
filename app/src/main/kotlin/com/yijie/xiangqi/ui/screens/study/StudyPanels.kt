@@ -219,7 +219,7 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
                 coach.headline,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (coach.isAlert || coach.isHighlight) crimson else LocalBoardPalette.current.redInk,
+                color = if (coach.isAlert || coach.isHighlight) crimson else scheme.tertiary,
             )
             if (coach.body.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))

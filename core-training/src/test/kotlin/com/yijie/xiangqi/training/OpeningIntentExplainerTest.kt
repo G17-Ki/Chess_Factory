@@ -218,5 +218,22 @@ class OpeningIntentExplainerTest {
             "反宫马的特点在于仕角炮、单提马与卒林车配合，不像两头蛇或跳边马走五七炮。",
             CourseTranscriptSanitizer.sanitize("反攻马的特点在于视角炮、单体马与足邻居配合，不像两桶水或跳编码走武器炮。"),
         )
+        assertEquals(
+            "黑方可以平炮兑车。",
+            CourseTranscriptSanitizer.sanitize("黑方可以评炮兑车。"),
+        )
+    }
+
+    @Test fun copyPolishPreventsStraySpacesAndDuplicateConjunctions() {
+        val evals = evaluateAll()
+        for (e in evals) {
+            val texts = listOf(e.expHeadline, e.expText, e.directHeadline, e.directBody, e.calmHeadline, e.calmBody)
+            for (t in texts) {
+                assertFalse("${e.lineId} #${e.ply} 不得出现『顺带顺势』叠词: $t", "顺带顺势" in t)
+                assertFalse("${e.lineId} #${e.ply} 不得出现『顺带顺手』叠词: $t", "顺带顺手" in t)
+                assertFalse("${e.lineId} #${e.ply} 不得出现『挺卒 』多余空格: $t", "挺卒 " in t)
+                assertFalse("${e.lineId} #${e.ply} 不得出现『挺兵 』多余空格: $t", "挺兵 " in t)
+            }
+        }
     }
 }

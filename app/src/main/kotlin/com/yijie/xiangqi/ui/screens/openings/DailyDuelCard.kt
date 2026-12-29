@@ -325,7 +325,7 @@ private fun RevengeHeroBody(
         if (pos != null && played != null) Notation.toChinese(pos, played) else null
     }
     val focusSquares = remember(mistake.id) { DailyDuelLogic.focusSquaresForMistake(mistake) }
-    val lossLabel = if (proMode) "亏 ${mistake.cpLoss} cp" else CoachNarrator.cpToShortLoss(mistake.cpLoss, mistake.cpLoss >= 1200)
+    val lossLabel = DailyDuelLogic.revengeLossLabel(mistake.cpLoss, proMode)
     val originTag = when (mistake.origin) {
         MistakeOrigins.OCR -> "识盘复仇"
         MistakeOrigins.EDITOR -> "摆盘复仇"

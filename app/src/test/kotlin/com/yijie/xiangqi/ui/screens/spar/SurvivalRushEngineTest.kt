@@ -234,4 +234,53 @@ class SurvivalRushEngineTest {
         }
         assertEquals(10, used.size)
     }
+
+    @Test fun mateStepsFormatAndPoolSubtitleNeverDivideByTwo() {
+        assertEquals("2步杀", SurvivalRushEngine.formatMateSteps(2))
+        assertEquals("3步杀", SurvivalRushEngine.formatMateSteps(3))
+        assertEquals("6步杀", SurvivalRushEngine.formatMateSteps(6))
+        assertEquals(null, SurvivalRushEngine.formatMateSteps(null))
+        assertEquals(null, SurvivalRushEngine.formatMateSteps(0))
+
+        val puzzles = listOf(2, 3, 6).mapIndexed { i, mate ->
+            Puzzle(
+                id = (i + 1).toLong(),
+                fen = Position.START_FEN,
+                solution = listOf(Move.parse("h2e2")),
+                kind = PuzzleKinds.MATE,
+                themes = listOf("绝杀"),
+                rating = 1200 + mate * 80,
+                gapCp = 400,
+                mate = mate,
+                title = "${mate}步绝杀",
+                source = "test",
+                explanation = "",
+            )
+        }
+        val pool = SurvivalRushEngine.buildBasePool(puzzles, emptyList(), SurvivalTheme.MATE_ONLY)
+        assertEquals(3, pool.size)
+        val byMate = pool.associateBy { it.mate }
+        assertTrue("mate=2 必须显示 2步杀: ${byMate[2]?.subtitle}", byMate[2]!!.subtitle.contains("2步杀"))
+        assertTrue("mate=3 必须显示 3步杀: ${byMate[3]?.subtitle}", byMate[3]!!.subtitle.contains("3步杀"))
+        assertTrue("mate=6 必须显示 6步杀: ${byMate[6]?.subtitle}", byMate[6]!!.subtitle.contains("6步杀"))
+    }
+
+    @Test fun displayQuestionNumberStaysSteadyDuringFeedbackTransitions() {
+        val q1 = sampleOneStepItem(1, rating = 1100)
+        val q2 = sampleOneStepItem(2, rating = 1150)
+
+        val start = SurvivalRushEngine.startSession(SurvivalPreset.STANDARD_5M, SurvivalTheme.MIXED, q1)
+        assertEquals(1, start.displayQuestionNumber)
+
+        val (wrongState, _) = SurvivalRushEngine.submitMove(start, Move.parse("a3a4"))
+        assertEquals(SurvivalPhase.WRONG_FEEDBACK, wrongState.phase)
+        assertEquals("判错停顿期间题号应停留在第 1 题", 1, wrongState.displayQuestionNumber)
+
+        val afterWrong = SurvivalRushEngine.advanceAfterTransition(wrongState, q2)
+        assertEquals(2, afterWrong.displayQuestionNumber)
+
+        val (solvedState, _) = SurvivalRushEngine.submitMove(afterWrong, Move.parse("h2e2"))
+        assertEquals(SurvivalPhase.SOLVED_TRANSITION, solvedState.phase)
+        assertEquals("过题过渡期间题号应停留在第 2 题", 2, solvedState.displayQuestionNumber)
+    }
 }

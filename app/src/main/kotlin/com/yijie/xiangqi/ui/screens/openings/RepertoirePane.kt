@@ -1082,7 +1082,7 @@ private fun GapRowItem(
             },
             fontSize = 12.sp,
             color = scheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         ChipRow(Modifier.padding(top = 2.dp)) {

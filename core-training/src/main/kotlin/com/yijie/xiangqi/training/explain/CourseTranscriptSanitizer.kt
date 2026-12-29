@@ -42,6 +42,7 @@ object CourseTranscriptSanitizer {
         "仙人之路" to "仙人指路",
         "卒底泡" to "卒底炮",
         "金钩泡" to "金钩炮",
+        "可以评" to "可以平",
     )
 
     fun sanitize(raw: String?): String {

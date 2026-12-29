@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -507,10 +509,11 @@ private fun SurvivalActiveView(
             ) {
                 StatusPill(
                     (if (item.solverSide == Side.RED) "红先" else "黑先") +
-                        (item.mate?.let { " · ${(it + 1) / 2}步杀" } ?: if (item.kind != SurvivalItemKind.PUZZLE) " · 飞刀" else ""),
+                        (SurvivalRushEngine.formatMateSteps(item.mate)?.let { " · $it" }
+                            ?: if (item.kind != SurvivalItemKind.PUZZLE) " · 飞刀" else ""),
                     color = if (item.solverSide == Side.RED) crimson else scheme.primary,
                 )
-                StatusPill("第 ${state.attemptedCount + 1} 题 · ${item.rating}", color = scheme.tertiary)
+                StatusPill("第 ${state.displayQuestionNumber} 题 · ${item.rating}", color = scheme.tertiary)
                 Text(
                     item.title,
                     fontSize = 12.sp,
@@ -607,7 +610,7 @@ private fun SurvivalHudCard(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 58.dp)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 14.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(scheme.surfaceContainer.copy(alpha = 0.92f))
@@ -690,9 +693,15 @@ private fun SurvivalHudCard(
                     SurvivalPhase.OPPONENT_AUTO_MOVE, SurvivalPhase.WRONG_FEEDBACK, SurvivalPhase.SOLVED_TRANSITION -> "已停表"
                     else -> null
                 }
-                if (freezeTag != null) {
-                    Text(freezeTag, fontSize = 10.sp, color = WarmGold, maxLines = 1, softWrap = false)
-                }
+                // 固定预留 1 行占位高度，避免首手启表/已停表显隐切换时 HUD 跳动带动棋盘上下抖动
+                Text(
+                    freezeTag ?: " ",
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    color = if (freezeTag != null) WarmGold else Color.Transparent,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         } else {
             StatusPill("无限时", color = scheme.primary)
@@ -700,6 +709,7 @@ private fun SurvivalHudCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SurvivalSummaryView(
     state: SurvivalRushState,
@@ -735,7 +745,10 @@ private fun SurvivalSummaryView(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     StatusPill("${state.preset.label} · ${state.theme.label}", color = scheme.primary)
                     if (state.isNewRecord) {
                         StatusPill("破纪录", color = WarmGold)

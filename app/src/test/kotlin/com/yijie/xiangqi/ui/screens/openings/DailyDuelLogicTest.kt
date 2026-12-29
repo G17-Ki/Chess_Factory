@@ -219,4 +219,15 @@ class DailyDuelLogicTest {
         assertEquals("剪贴板导入", StudyGame.sourceLabel("clipboard"))
         assertEquals("主题包", StudyGame.sourceLabel("pack:hu-ronghua"))
     }
+
+    @Test
+    fun revengeLossLabelHidesSentinelCpInProMode() {
+        assertEquals("中绝杀", DailyDuelLogic.revengeLossLabel(9999, proMode = true))
+        assertEquals("中绝杀", DailyDuelLogic.revengeLossLabel(1200, proMode = true))
+        assertEquals("亏 480 cp", DailyDuelLogic.revengeLossLabel(480, proMode = true))
+
+        val stdMate = DailyDuelLogic.revengeLossLabel(9999, proMode = false)
+        assertTrue("标准模式绝杀文案不应为空", stdMate.isNotBlank())
+        assertFalse("标准模式绝不能露出哨兵分值 9999: $stdMate", "9999" in stdMate)
+    }
 }
