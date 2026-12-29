@@ -2,6 +2,7 @@ package com.yijie.xiangqi.data.user
 
 import com.yijie.xiangqi.data.settings.BoardTheme
 import com.yijie.xiangqi.data.settings.ClockPreset
+import com.yijie.xiangqi.data.settings.DailyTrapTier
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.data.settings.SettingsRepository
 import com.yijie.xiangqi.training.Rank
@@ -27,10 +28,15 @@ class BackupRepository(
     private val weapons: WeaponDao,
     private val tx: Transactor,
     private val settings: SettingsRepository,
+    private val progress: ProgressBridge = ProgressBridge.Empty,
 ) {
-    constructor(db: UserDatabase, settings: SettingsRepository) : this(
+    constructor(
+        db: UserDatabase,
+        settings: SettingsRepository,
+        progress: ProgressBridge = ProgressBridge.Empty,
+    ) : this(
         db.cards(), db.reviewLogs(), db.repertoire(), db.games(), db.mistakes(),
-        db.dailyStats(), db.exams(), db.weapons(), Transactor.of(db), settings,
+        db.dailyStats(), db.exams(), db.weapons(), Transactor.of(db), settings, progress,
     )
 
     data class BackupSummary(
@@ -42,10 +48,15 @@ class BackupRepository(
         val exams: Int,
         val weapons: Int,
         val watchedLessons: Int,
+        val puzzleRating: Int? = null,
+        val solvedPuzzles: Int = 0,
+        val endgameCleared: Int = 0,
+        val survivalRecords: Int = 0,
     )
 
     suspend fun exportJson(nowMs: Long = System.currentTimeMillis()): Pair<String, BackupSummary> = withContext(Dispatchers.IO) {
         val s = settings.current()
+        val prog = progress.snapshot()
         val cs = cards.listAll()
         val ls = logs.listAll()
         val reps = repertoire.listAll()
@@ -58,6 +69,7 @@ class BackupRepository(
             version = BACKUP_VERSION,
             exportedAt = nowMs,
             settings = SettingsDto.from(s),
+            progress = prog,
             cards = cs.map(CardDto::from),
             reviewLogs = ls.map(ReviewLogDto::from),
             repertoire = reps.map(RepertoireDto::from),
@@ -76,13 +88,18 @@ class BackupRepository(
             exams = ex.size,
             weapons = ws.size,
             watchedLessons = s.watchedLessons.size,
+            puzzleRating = prog.puzzleRating,
+            solvedPuzzles = prog.solvedPuzzles.size,
+            endgameCleared = prog.endgameStars.count { it.value > 0 },
+            survivalRecords = prog.survivalBest.size,
         )
         json.encodeToString(doc) to summary
     }
 
     /**
-     * 事务恢复学习档案：覆盖用户数据库各表，合并还原训练与外观设置，
-     * 刻意保留本机已加密存储的 BYOK API Key 与本地视频文件夹授权 URI。
+     * 事务恢复学习档案：覆盖用户数据库各表，合并还原训练、外观设置与实战/连杀进度，
+     * 刻意保留本机已加密存储的 BYOK API Key 与本地视频文件夹授权 URI；
+     * 100% 向后兼容不含 `progress` 字段的旧 v1 备份文件。
      */
     suspend fun restoreJson(raw: String): BackupSummary = withContext(Dispatchers.IO) {
         val doc = json.decodeFromString<BackupDocument>(raw)
@@ -106,12 +123,13 @@ class BackupRepository(
             if (doc.weapons.isNotEmpty()) weapons.upsertAll(doc.weapons.map(WeaponDto::toEntity))
         }
         val hasRestoredData = doc.cards.isNotEmpty() || doc.userGames.isNotEmpty() ||
-            doc.repertoire.isNotEmpty() || doc.mistakes.isNotEmpty()
+            doc.repertoire.isNotEmpty() || doc.mistakes.isNotEmpty() || doc.progress != null
         doc.settings?.let { dto ->
             settings.update { cur -> dto.applyOnto(cur, forceOnboarded = true) }
         } ?: if (hasRestoredData) {
             settings.update { cur -> cur.copy(onboarded = true) }
         } else Unit
+        doc.progress?.let { prog -> progress.restore(prog) }
         BackupSummary(
             cards = doc.cards.size,
             repertoire = doc.repertoire.size,
@@ -121,6 +139,10 @@ class BackupRepository(
             exams = doc.exams.size,
             weapons = doc.weapons.size,
             watchedLessons = doc.settings?.watchedLessons?.size ?: 0,
+            puzzleRating = doc.progress?.puzzleRating,
+            solvedPuzzles = doc.progress?.solvedPuzzles?.size ?: 0,
+            endgameCleared = doc.progress?.endgameStars?.count { it.value > 0 } ?: 0,
+            survivalRecords = doc.progress?.survivalBest?.size ?: 0,
         )
     }
 
@@ -139,6 +161,7 @@ private data class BackupDocument(
     val version: Int = 1,
     val exportedAt: Long = 0,
     val settings: SettingsDto? = null,
+    val progress: ProgressSnapshot? = null,
     val cards: List<CardDto> = emptyList(),
     val reviewLogs: List<ReviewLogDto> = emptyList(),
     val repertoire: List<RepertoireDto> = emptyList(),
@@ -179,6 +202,11 @@ private data class SettingsDto(
     val watchedLessons: List<String> = emptyList(),
     val lastLessonId: String? = null,
     val lastLessonWatchedDay: Long = 0L,
+    val dailyTrapTier: String? = null,
+    val dailyTrapSolvedDay: Long = 0L,
+    val dailyTrapSolvedId: Long = 0L,
+    val dailyTrapStreak: Int = 0,
+    val recentDailyTraps: List<String> = emptyList(),
 ) {
     fun applyOnto(cur: Settings, forceOnboarded: Boolean = false): Settings = cur.copy(
         cloudEnabled = cloudEnabled,
@@ -212,6 +240,11 @@ private data class SettingsDto(
         watchedLessons = watchedLessons.toSet(),
         lastLessonId = lastLessonId,
         lastLessonWatchedDay = lastLessonWatchedDay,
+        dailyTrapTier = dailyTrapTier?.let { n -> DailyTrapTier.entries.firstOrNull { it.name == n } },
+        dailyTrapSolvedDay = dailyTrapSolvedDay,
+        dailyTrapSolvedId = dailyTrapSolvedId,
+        dailyTrapStreak = dailyTrapStreak,
+        recentDailyTraps = recentDailyTraps.toSet(),
     )
 
     companion object {
@@ -243,6 +276,11 @@ private data class SettingsDto(
             watchedLessons = s.watchedLessons.sorted(),
             lastLessonId = s.lastLessonId,
             lastLessonWatchedDay = s.lastLessonWatchedDay,
+            dailyTrapTier = s.dailyTrapTier?.name,
+            dailyTrapSolvedDay = s.dailyTrapSolvedDay,
+            dailyTrapSolvedId = s.dailyTrapSolvedId,
+            dailyTrapStreak = s.dailyTrapStreak,
+            recentDailyTraps = s.recentDailyTraps.sorted(),
         )
     }
 }

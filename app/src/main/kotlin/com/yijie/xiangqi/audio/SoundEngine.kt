@@ -50,8 +50,8 @@ class SoundEngine(context: Context, private val settings: FeedbackSettings) {
         }
     }
 
-    /** 播放音效；静音、音量为 0 或尚未加载完成时静默跳过。 */
-    fun play(sfx: Sfx) {
+    /** 播放音效；静音、音量为 0 或尚未加载完成时静默跳过。支持微调语速/音高 [rate]（连杀段位攀升反馈）。 */
+    fun play(sfx: Sfx, rate: Float = 1f) {
         val gain = settings.gain()
         if (gain <= 0f) return
         val id = ids[sfx] ?: return
@@ -61,7 +61,7 @@ class SoundEngine(context: Context, private val settings: FeedbackSettings) {
             Sfx.CAPTURE, Sfx.ERROR, Sfx.SUCCESS -> 2
             Sfx.MOVE -> 1
         }
-        pool.play(id, gain, gain, priority, 0, 1f)
+        pool.play(id, gain, gain, priority, 0, rate.coerceIn(0.85f, 1.45f))
     }
 
     fun release() {

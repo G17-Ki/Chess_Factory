@@ -140,6 +140,105 @@ class TrainingRepository(
         }
     }
 
+    /**
+     * 一键补进武器库（供 Pro 开局盲区扫描仪调用，自动去重与延伸前缀）：
+     * 1. 若盲区命中《布局一点通》课程变例且该变例实际覆盖此盲区，优先收录（或恢复已剪枝的）官方课程线；
+     * 2. 否则复用/延伸已有 `gap_fix`/`user` 前缀线避免产生碎片重线；
+     * 3. 全链路自动派生 FSRS 复习卡，补齐后盲区扫描仪重算即消失。
+     */
+    suspend fun addGapFix(gap: RepertoireGap, rank: Rank, withMirror: Boolean = false): GapFixResult {
+        val sideStr = sideValue(gap.side)
+        val kb = knowledge()
+        // 1. 优先复用命中的官方 48 讲课程变例
+        gap.courseHit?.let { hit ->
+            val courseLine = kb.line(hit.lineId)
+            if (courseLine != null && lineCoversGap(courseLine, gap.side, gap.posKey)) {
+                val ref = "line:${courseLine.id}:$sideStr"
+                val existing = repertoire.bySourceRef("knowledge", ref)
+                if (existing != null) {
+                    if (existing.pruned) setPruned(existing.id, false)
+                    val added = addLine(courseLine, gap.side, rank, withMirror)
+                    return GapFixResult(courseLine.name, added, usedCourseLine = true, alreadyCovered = !existing.pruned && added == 0)
+                }
+                val added = addLine(courseLine, gap.side, rank, withMirror)
+                return GapFixResult(courseLine.name, added, usedCourseLine = true, alreadyCovered = false)
+            }
+        }
+
+        val fixMoves = gap.pathMoves + listOfNotNull(gap.recommendedMove)
+        if (fixMoves.isEmpty()) return GapFixResult("开局补漏", 0, usedCourseLine = false, alreadyCovered = true)
+        val fixUci = fixMoves.map { it.uci }
+        val fixChinese = runCatching { Notation.lineToChinese(com.yijie.xiangqi.core.Position.startpos(), fixMoves) }.getOrDefault(emptyList())
+        val lineName = buildGapFixName(gap)
+
+        // 2. 与现存活动谱线做前缀去重或原地延伸
+        val activeForSide = repertoire.active().filter { it.side == sideStr && it.startFen == com.yijie.xiangqi.core.Position.START_FEN }
+        for (ex in activeForSide) {
+            val exUci = ex.moves.split(' ').filter { it.isNotBlank() }
+            if (exUci.size >= fixUci.size && exUci.take(fixUci.size) == fixUci) {
+                return GapFixResult(ex.name, 0, usedCourseLine = false, alreadyCovered = true)
+            }
+        }
+        val extendable = activeForSide
+            .filter { it.source == "gap_fix" || it.source == "user" }
+            .mapNotNull { ex ->
+                val exUci = ex.moves.split(' ').filter { it.isNotBlank() }
+                if (exUci.isNotEmpty() && fixUci.size > exUci.size && fixUci.take(exUci.size) == exUci) ex to exUci.size else null
+            }
+            .maxByOrNull { it.second }
+            ?.first
+
+        if (extendable != null) {
+            val now = clock.now()
+            val updated = extendable.copy(
+                moves = fixUci.joinToString(" "),
+                chinese = fixChinese.joinToString(" "),
+                updatedAt = now,
+            )
+            val added = tx.run {
+                repertoire.update(updated)
+                val f = factory(rank)
+                val cs = f.fromMoves(updated.name, updated.startFen, fixMoves, gap.side, false, now, CardSources.REPERTOIRE, updated.id) +
+                    if (withMirror) f.fromMoves(updated.name, updated.startFen, fixMoves, gap.side, true, now, CardSources.REPERTOIRE, updated.id) else emptyList()
+                cards.insertAll(cs).count { it > 0 }
+            }
+            return GapFixResult(updated.name, added, usedCourseLine = false, alreadyCovered = false)
+        }
+
+        // 3. 新建干净的 gap_fix 谱线并建卡
+        val ref = "gap:$sideStr:${gap.posKey}:${gap.recommendedMove?.uci.orEmpty()}"
+        val existingByRef = repertoire.bySourceRef("gap_fix", ref)
+        if (existingByRef != null && existingByRef.pruned) setPruned(existingByRef.id, false)
+        val entity = RepertoireEntity(
+            name = lineName,
+            side = sideStr,
+            startFen = com.yijie.xiangqi.core.Position.START_FEN,
+            moves = fixUci.joinToString(" "),
+            chinese = fixChinese.joinToString(" "),
+            source = "gap_fix",
+            sourceRef = ref,
+        )
+        val (_, added) = addRepertoireLine(entity, rank, withMirror)
+        return GapFixResult(lineName, added, usedCourseLine = false, alreadyCovered = false)
+    }
+
+    private fun lineCoversGap(line: BookLine, side: Side, targetPosKey: Long): Boolean {
+        val pos = runCatching { Fen.parse(line.startFen, strict = false) }.getOrNull() ?: return false
+        for (m in line.moves) {
+            if (!pos.isLegal(m)) break
+            if (pos.sideToMove == side && pos.canonicalKey == targetPosKey) return true
+            pos.makeMove(m)
+        }
+        return false
+    }
+
+    private fun buildGapFixName(gap: RepertoireGap): String {
+        val base = gap.openingLabel?.takeIf { it.isNotBlank() } ?: "开局补漏"
+        val trig = gap.opponentTriggerChinese?.let { "应$it" }.orEmpty()
+        val rec = gap.recommendedChinese?.let { "→$it" }.orEmpty()
+        return "$base · $trig$rec".trimEnd(' ', '·')
+    }
+
     /** 剪枝 / 恢复开局库中的一条线（同时暂停 / 恢复其卡片）。 */
     suspend fun setPruned(lineId: Long, pruned: Boolean) = tx.run {
         val l = repertoire.get(lineId) ?: return@run
@@ -623,6 +722,14 @@ class TrainingRepository(
 data class MistakeCardsResult(val created: Int, val existing: Int, val skipped: Int) {
     val total: Int get() = created + existing
 }
+
+/** [TrainingRepository.addGapFix] 的一键补漏结果。 */
+data class GapFixResult(
+    val lineName: String,
+    val addedCards: Int,
+    val usedCourseLine: Boolean,
+    val alreadyCovered: Boolean,
+)
 
 /** [TrainingRepository.drillWithQuota] 的结果，附带当日新卡配额与剩余可学新卡信息。 */
 data class DrillBatch(

@@ -54,6 +54,7 @@ import com.yijie.xiangqi.training.analysis.GameReport
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.analysis.SideStats
 import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.training.explain.CourseNotesAnchor
 import com.yijie.xiangqi.training.explain.EngineContext
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.BadgeStyle
@@ -173,13 +174,42 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
             Spacer(Modifier.height(6.dp))
             Text("棋谱注释：$c", style = MaterialTheme.typography.bodyMedium)
         }
-        // 结果优先的离线私教解说（彻底根治大漏“先夸后骂”）
-        val coach = remember(r, ply, report, tone, proMode) {
+        // 课程讲义按步零幻觉锚定（仅主线浏览《布局一点通》讲次时生效）
+        val activeLesson = vm.lesson
+        val anchoredNotes = remember(activeLesson?.id, r.notation, vm.currentVar?.branchPly, vm.branched) {
+            if (activeLesson != null && !vm.branched) {
+                CourseNotesAnchor.anchor(
+                    notes = activeLesson.notes,
+                    chineseMoves = r.notation,
+                    branchPly = vm.currentVar?.branchPly ?: 0,
+                    startSide = r.start.sideToMove,
+                )
+            } else {
+                emptyMap()
+            }
+        }
+        val anchoredNote = anchoredNotes[ply]
+        var expandNote by remember(activeLesson?.id, ply) { mutableStateOf(false) }
+
+        // 结果优先的离线私教解说（透传后续着法计划与步序，根治开局复读与大漏“先夸后骂”）
+        val coach = remember(r, ply, report, tone, proMode, anchoredNote?.text) {
             when {
                 ply <= 0 || ply > r.size -> null
                 report != null && ply <= report.plies.size -> CoachNarrator.narratePly(report, ply - 1, tone, proMode)
                 else -> runCatching {
-                    CoachNarrator.narrateMove(r.positionAt(ply - 1), r.moves[ply - 1], null, EngineContext(), tone, proMode)
+                    val planned = r.moves.drop(ply).take(5)
+                    CoachNarrator.narrateMove(
+                        before = r.positionAt(ply - 1),
+                        move = r.moves[ply - 1],
+                        badge = null,
+                        ctx = EngineContext(
+                            plannedMoves = planned,
+                            ply = ply,
+                            anchoredNote = anchoredNote?.text,
+                        ),
+                        tone = tone,
+                        proMode = proMode,
+                    )
                 }.getOrNull()
             }
         }
@@ -198,6 +228,46 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
             if (coach.motifs.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     coach.motifs.take(4).forEach { StatusPill(it.motif.label, color = if (coach.isAlert) crimson else scheme.tertiary) }
+                }
+            }
+            if (anchoredNote != null) {
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(crimson.copy(alpha = 0.07f))
+                        .border(1.dp, crimson.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
+                        .clickable { expandNote = !expandNote }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (anchoredNote.heading.isNotBlank()) "黄老师讲义要点 · ${anchoredNote.heading}" else "黄老师讲义要点",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = crimson,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (anchoredNote.text.length > 52) {
+                            Text(
+                                if (expandNote) "收起" else "展开",
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        anchoredNote.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurface,
+                        lineHeight = 19.sp,
+                        maxLines = if (expandNote) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         } else if (ply == 0) {

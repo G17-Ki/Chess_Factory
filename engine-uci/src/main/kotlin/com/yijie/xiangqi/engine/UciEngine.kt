@@ -257,12 +257,26 @@ class UciEngine(
     }
 
     /** 引擎被系统挂起/回收后，下一次 start 会重建进程。 */
-    suspend fun shutdown() = mutex.withLock {
-        withContext(io) {
-            runCatching { stopLocked() }
-            runCatching { transport?.close() }
-            transport = null
-            appliedOptions.clear()
+    suspend fun shutdown() {
+        // 先无锁发送 stop 唤醒可能正持有 mutex 的无限分析流，避免 shutdown 在 mutex.withLock 上死锁
+        stop()
+        val closedCleanly = withTimeoutOrNull(2_000) {
+            mutex.withLock {
+                withContext(io) {
+                    runCatching { stopLocked() }
+                    runCatching { transport?.close() }
+                    transport = null
+                    appliedOptions.clear()
+                }
+            }
+            true
+        } ?: false
+        if (!closedCleanly) {
+            withContext(io) {
+                runCatching { transport?.close() }
+                transport = null
+                appliedOptions.clear()
+            }
         }
     }
 

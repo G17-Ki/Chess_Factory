@@ -151,6 +151,9 @@ interface RepertoireDao {
     @Query("SELECT * FROM repertoire_moves WHERE position_key = :key ORDER BY (win + draw + loss) DESC")
     suspend fun movesAt(key: Long): List<RepertoireMoveEntity>
 
+    @Query("SELECT * FROM repertoire_moves")
+    suspend fun listAllMoves(): List<RepertoireMoveEntity>
+
     @Query("SELECT DISTINCT book FROM repertoire_moves ORDER BY book")
     fun observeBooks(): Flow<List<String>>
 
@@ -206,6 +209,13 @@ interface UserGameDao {
             "ORDER BY played_at DESC LIMIT :limit",
     )
     suspend fun recentPersonalAnalyzed(sources: List<String>, limit: Int): List<UserGameEntity>
+
+    /** 仅限个人实战/认领导入的对局（无论是否已复盘，供武器库开局盲区扫描仪实战 ×3 加权）。 */
+    @Query(
+        "SELECT * FROM user_games WHERE source IN (:sources) AND user_side IS NOT NULL " +
+            "ORDER BY played_at DESC LIMIT :limit",
+    )
+    suspend fun recentPersonalGames(sources: List<String>, limit: Int): List<UserGameEntity>
 
     @Query(
         "SELECT * FROM user_games WHERE source IN (:sources) AND user_side IS NOT NULL AND analysis_json IS NOT NULL " +

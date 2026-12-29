@@ -183,8 +183,16 @@ object CoachNarrator {
         }
 
         val exp = MotifExplainer.explain(before, move, ctx)
-        val mainDetail = exp.motifs.firstOrNull()?.detail ?: "调动子力占住要道"
-        val extraDetail = exp.motifs.drop(1).firstOrNull()?.detail
+        val visibleMotifs = if (proMode) exp.motifs else exp.motifs.filter { it.motif != Motif.MOBILITY }
+        val topMotif = visibleMotifs.firstOrNull()
+        val topIntent = exp.intents.firstOrNull()
+        val useIntentAsMain = topIntent != null && (topMotif == null || topIntent.motif == topMotif.motif || topIntent.priority >= topMotif.motif.priority)
+        val mainDetail = when {
+            useIntentAsMain -> if (tone == CoachTone.DIRECT) topIntent!!.directDetail else topIntent!!.calmDetail
+            topMotif != null -> toneDetail(topMotif, tone)
+            else -> if (tone == CoachTone.DIRECT) "稳健过渡，保持阵型弹性，先看对手如何出招" else "从容过渡，维系阵型弹性，静待对方表态"
+        }
+        val extraDetail = pickExtraDetail(visibleMotifs, exp.intents, topMotif, if (useIntentAsMain) topIntent else null, tone)
         val proTail = buildProMetricTail(mover, ctx, cpLoss, proMode)
 
         // 2. 妙手 / 飞刀高光
@@ -206,7 +214,7 @@ object CoachNarrator {
                 if (extraDetail != null) append("同时$extraDetail。")
                 if (proTail.isNotEmpty()) append(proTail)
             }
-            return CoachComment(headline = headline, body = body, motifs = exp.motifs, isHighlight = true)
+            return CoachComment(headline = headline, body = body, motifs = visibleMotifs, isHighlight = true)
         }
 
         // 3. 缓手
@@ -228,27 +236,35 @@ object CoachNarrator {
                 }
                 if (proTail.isNotEmpty()) append(proTail)
             }
-            return CoachComment(headline = headline, body = body, motifs = exp.motifs)
+            return CoachComment(headline = headline, body = body, motifs = visibleMotifs)
         }
 
-        // 4. 正常 / 正招
-        val headline = exp.motifs.firstOrNull()?.let { "${it.motif.label}：$cn" } ?: "${mover.short}方 $cn"
+        // 4. 正常 / 正招（双风格 + 开局前瞻意图，零套话复读）
+        val headline = when {
+            useIntentAsMain -> "${if (tone == CoachTone.DIRECT) topIntent!!.directTag else topIntent!!.calmTag}：$cn"
+            topMotif != null -> "${toneLabel(topMotif.motif, tone)}：$cn"
+            else -> if (tone == CoachTone.DIRECT) "稳健过渡：$cn" else "从容应手：$cn"
+        }
         val body = buildString {
-            if (exp.motifs.isEmpty()) {
-                append(if (tone == CoachTone.DIRECT) "${mover.short}方走「$cn」，调子稳阵。" else "${mover.short}方「$cn」，调整子力阵型。")
-            } else {
-                append("${mover.short}方「$cn」，$mainDetail。")
-                if (extraDetail != null) append("同时$extraDetail。")
+            when (tone) {
+                CoachTone.DIRECT -> {
+                    append("$mainDetail。")
+                    if (extraDetail != null) append("顺带$extraDetail。")
+                }
+                CoachTone.CALM -> {
+                    append("${mover.short}方「$cn」，$mainDetail。")
+                    if (extraDetail != null) append("同时$extraDetail。")
+                }
             }
             if (bestCn != null && cpLoss >= 35) {
                 append(if (tone == CoachTone.DIRECT) "更紧凑的走法是「$bestCn」。" else "另可考虑「$bestCn」。")
             }
             if (proTail.isNotEmpty()) append(proTail)
         }
-        return CoachComment(headline = headline, body = body, motifs = exp.motifs)
+        return CoachComment(headline = headline, body = body, motifs = visibleMotifs)
     }
 
-    /** 复盘报告中对第 [plyIndex]（0-based）步生成私教解说，自动提取下一步对手惩罚着。 */
+    /** 复盘报告中对第 [plyIndex]（0-based）步生成私教解说，自动提取下一步对手惩罚着与后续计划。 */
     fun narratePly(
         report: GameReport,
         plyIndex: Int,
@@ -263,6 +279,7 @@ object CoachNarrator {
         val threatFromNext = nextPly?.bestMove?.takeIf { after.isLegal(it) }
             ?: nextPly?.move?.takeIf { after.isLegal(it) }
         val pvAfter = listOfNotNull(threatFromNext)
+        val planned = report.plies.drop(plyIndex + 1).take(5).map { it.move }
         val sign = p.mover.sign
         return narrateMove(
             before = before,
@@ -275,6 +292,8 @@ object CoachNarrator {
                 winAfter = p.winAfter,
                 pvAfter = pvAfter,
                 bestMove = p.bestMove,
+                plannedMoves = planned,
+                ply = p.ply,
             ),
             tone = tone,
             proMode = proMode,
@@ -526,6 +545,76 @@ object CoachNarrator {
         ply <= 16 -> "开局"
         ply <= 48 -> "中局"
         else -> "残局"
+    }
+
+    private fun toneLabel(motif: Motif, tone: CoachTone): String = when (tone) {
+        CoachTone.DIRECT -> when (motif) {
+            Motif.CROSS_RIVER_ROOK -> "过河车压境"
+            Motif.PATROL_ROOK -> "巡河车控线"
+            Motif.RIB_ROOK -> "平车占肋"
+            Motif.PANHE_HORSE -> "跃马盘河"
+            Motif.INITIATIVE -> "抢先施压"
+            Motif.FORK -> "一子双捉"
+            Motif.CAPTURE -> "果断吃子"
+            Motif.BREAK_ADVISOR -> "强攻破士"
+            Motif.BREAK_ELEPHANT -> "顺手破象"
+            Motif.BLOCK_HORSE_LEG -> "压马蹩腿"
+            Motif.ESCAPE -> "灵活避捉"
+            else -> motif.label
+        }
+        CoachTone.CALM -> when (motif) {
+            Motif.CROSS_RIVER_ROOK -> "直车渡河"
+            Motif.PATROL_ROOK -> "车巡河口"
+            Motif.RIB_ROOK -> "肋道控线"
+            Motif.PANHE_HORSE -> "进马盘河"
+            Motif.INITIATIVE -> "先手施压"
+            Motif.FORK -> "双捉得先"
+            Motif.CAPTURE -> "顺势吃子"
+            Motif.BREAK_ADVISOR -> "破士削防"
+            Motif.BREAK_ELEPHANT -> "破象开路"
+            Motif.BLOCK_HORSE_LEG -> "蹩腿制马"
+            Motif.ESCAPE -> "从容避锋"
+            else -> motif.label
+        }
+    }
+
+    private fun toneDetail(hit: MotifHit, tone: CoachTone): String = when (tone) {
+        CoachTone.DIRECT -> when (hit.motif) {
+            Motif.CROSS_RIVER_ROOK -> "直车直接杀过河压住对方卒林线，抢先卡死敌方出子空间"
+            Motif.PATROL_ROOK -> "占住巡河要道左右策应，攻守两端都握在手里"
+            Motif.RIB_ROOK -> "顺势转占肋道要冲，直指对方九宫侧翼"
+            Motif.PANHE_HORSE -> "跃马盘河控制要津，随时准备渡河联合车炮施压"
+            else -> hit.detail
+        }
+        CoachTone.CALM -> when (hit.motif) {
+            Motif.CROSS_RIVER_ROOK -> "直车渡河占据卒林线，有效压缩对手前线子力展开空间"
+            Motif.PATROL_ROOK -> "大车巡河兼顾两翼，进退自如、攻守均衡"
+            Motif.RIB_ROOK -> "大车占领肋道通道，遥制对方九宫侧翼"
+            Motif.PANHE_HORSE -> "进马盘河占据前线要道，既固河口又蓄势过河"
+            else -> hit.detail
+        }
+    }
+
+    private fun pickExtraDetail(
+        visibleMotifs: List<MotifHit>,
+        intents: List<OpeningIntent>,
+        topMotif: MotifHit?,
+        usedIntent: OpeningIntent?,
+        tone: CoachTone,
+    ): String? {
+        // 优先补充带有具体后续着法名的前瞻意图（如过河车 + 下步车二平三、平炮亮车 + 下步炮9退1）
+        val secondaryIntent = intents.firstOrNull { it != usedIntent && it.followupMoveCn != null && it.motif != topMotif?.motif }
+        if (secondaryIntent != null) {
+            return if (tone == CoachTone.DIRECT) secondaryIntent.directDetail else secondaryIntent.calmDetail
+        }
+        val extraMotif = visibleMotifs.firstOrNull {
+            it != topMotif &&
+                it.motif != usedIntent?.motif &&
+                it.motif != Motif.OPENING_DEVELOPMENT &&
+                it.motif != Motif.MOBILITY
+        }
+        if (extraMotif != null) return toneDetail(extraMotif, tone)
+        return null
     }
 
     private fun buildProMetricTail(mover: Side, ctx: EngineContext, cpLoss: Int, proMode: Boolean): String {

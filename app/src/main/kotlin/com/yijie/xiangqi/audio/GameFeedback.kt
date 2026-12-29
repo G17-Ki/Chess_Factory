@@ -27,11 +27,15 @@ enum class MoveEvent(val sfx: Sfx, val haptic: HapticLevel) {
 /** 游戏反馈出口：页面只调用这里，声音与触感由实现分发并遵从 [FeedbackSettings]。 */
 interface GameFeedback {
     fun move(before: Position, move: Move) = event(MoveEvent.classify(before, move))
+    /** 连杀排雷连击攀升反馈：随连击数清脆微升音高，克制不刺耳。 */
+    fun streakMove(before: Position, move: Move, streak: Int) = move(before, move)
     fun event(event: MoveEvent)
     fun error()
     fun success()
     /** 高光时刻（妙手 / 飞刀命中 / 绝杀破冰）：清脆金鸣 + 触觉脉冲。 */
     fun strike() = success()
+    /** 连击加时奖励：古磬清鸣 + 轻量成功触感。 */
+    fun timeBonus() = strike()
 
     /** 静默实现（预览与无声环境）。 */
     object Silent : GameFeedback {
@@ -39,6 +43,7 @@ interface GameFeedback {
         override fun error() = Unit
         override fun success() = Unit
         override fun strike() = Unit
+        override fun timeBonus() = Unit
     }
 }
 
@@ -46,6 +51,13 @@ class SoundHapticFeedback(private val sound: SoundEngine, private val haptics: H
     override fun event(event: MoveEvent) {
         sound.play(event.sfx)
         haptics.perform(event.haptic)
+    }
+
+    override fun streakMove(before: Position, move: Move, streak: Int) {
+        val ev = MoveEvent.classify(before, move)
+        val rate = (1f + minOf(streak.coerceAtLeast(0), 15) * 0.018f).coerceAtMost(1.27f)
+        sound.play(ev.sfx, rate)
+        haptics.perform(ev.haptic)
     }
 
     override fun error() {
@@ -61,6 +73,11 @@ class SoundHapticFeedback(private val sound: SoundEngine, private val haptics: H
     override fun strike() {
         sound.play(Sfx.STRIKE)
         haptics.perform(HapticLevel.STRONG)
+    }
+
+    override fun timeBonus() {
+        sound.play(Sfx.STRIKE, rate = 1.08f)
+        haptics.perform(HapticLevel.SUCCESS)
     }
 }
 

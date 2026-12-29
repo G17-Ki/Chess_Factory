@@ -52,9 +52,14 @@ import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.user.CardSources
 import com.yijie.xiangqi.data.user.ReviewItem
+import com.yijie.xiangqi.training.explain.AnchoredNote
+import com.yijie.xiangqi.training.explain.CoachNarrator
+import com.yijie.xiangqi.training.explain.CoachTone
+import com.yijie.xiangqi.training.explain.CourseNotesAnchor
+import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
 import com.yijie.xiangqi.training.explain.EngineContext
-import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
+import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -88,6 +93,7 @@ internal data class PlyInfo(
     val evalRedAfter: Int?,
     val headline: String,
     val text: String,
+    val anchoredNote: AnchoredNote? = null,
 )
 
 /** 速背一条线最多导读的半回合数（支持课程 25~32 步深水变化）。 */
@@ -95,10 +101,20 @@ internal const val SPRINT_MAX_PLIES = 60
 
 internal fun sprintPlies(line: BookLine): Int = line.moves.size.coerceAtMost(SPRINT_MAX_PLIES)
 
-internal fun buildPlyInfos(kb: KnowledgeBase, line: BookLine): List<PlyInfo> {
+internal fun buildPlyInfos(
+    kb: KnowledgeBase,
+    line: BookLine,
+    tone: CoachTone = CoachTone.DIRECT,
+    proMode: Boolean = false,
+    courseVar: CourseVariation? = null,
+): List<PlyInfo> {
     val start = Fen.parse(line.startFen, strict = false)
     val moves = OpeningLogic.legalPrefix(line.startFen, line.moves.take(sprintPlies(line)))
     val record = GameRecord.of(start, moves)
+    val anchored = courseVar?.let { cv ->
+        val notes = kb.courseLesson(cv.lessonId)?.notes
+        CourseNotesAnchor.anchor(notes, record.notation, branchPly = cv.branchPly, startSide = start.sideToMove)
+    }.orEmpty()
     return moves.mapIndexed { i, m ->
         val before = record.positionAt(i)
         val after = record.positionAt(i + 1)
@@ -107,9 +123,20 @@ internal fun buildPlyInfos(kb: KnowledgeBase, line: BookLine): List<PlyInfo> {
         val evalBeforeRed = lookBefore?.evalCpRed
         val evalAfterRed = kb.graph.lookup(after)?.evalCpRed
         val sign = if (before.sideToMove == Side.RED) 1 else -1
-        val ex = MotifExplainer.explain(
-            before, m,
-            EngineContext(evalBeforeCp = evalBeforeRed?.let { it * sign }, evalAfterCp = evalAfterRed?.let { it * sign }),
+        val note = anchored[i + 1]
+        val comment = CoachNarrator.narrateMove(
+            before = before,
+            move = m,
+            badge = null,
+            ctx = EngineContext(
+                evalBeforeCp = evalBeforeRed?.let { it * sign },
+                evalAfterCp = evalAfterRed?.let { it * sign },
+                plannedMoves = moves.subList(i + 1, minOf(i + 6, moves.size)),
+                ply = i + 1,
+                anchoredNote = note?.text,
+            ),
+            tone = tone,
+            proMode = proMode,
         )
         PlyInfo(
             chinese = record.notation[i],
@@ -117,8 +144,9 @@ internal fun buildPlyInfos(kb: KnowledgeBase, line: BookLine): List<PlyInfo> {
             pct = bm?.pct,
             name = bm?.name,
             evalRedAfter = evalAfterRed,
-            headline = ex.headline,
-            text = ex.text,
+            headline = comment.headline,
+            text = comment.body,
+            anchoredNote = note,
         )
     }
 }
@@ -346,10 +374,13 @@ internal fun SprintSession(
 ) {
     val feedback = LocalGameFeedback.current
     val navigator = LocalAppNavigator.current
+    val prefs = LocalAppPreferences.current
     val start = remember(line) { Fen.parse(line.startFen, strict = false) }
     val moves = remember(line) { OpeningLogic.legalPrefix(line.startFen, line.moves.take(sprintPlies(line))) }
     val record = remember(line) { GameRecord.of(start, moves) }
-    val infos by produceState<List<PlyInfo>?>(null, line) { value = withContext(Dispatchers.Default) { buildPlyInfos(kb, line) } }
+    val infos by produceState<List<PlyInfo>?>(null, line, prefs.coachTone, prefs.proMode, courseVar) {
+        value = withContext(Dispatchers.Default) { buildPlyInfos(kb, line, prefs.coachTone, prefs.proMode, courseVar) }
+    }
     var phase by remember(line) { mutableStateOf(SprintPhase.LEARN) }
     var ply by remember(line) { mutableIntStateOf(0) }
     var autoPlay by remember(line) { mutableStateOf(false) }
@@ -515,7 +546,7 @@ internal fun SprintSession(
             )
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (phase) {
-                    SprintPhase.LEARN -> LearnNotes(line, infos, ply, model.system(line.systemId)?.system?.blurb, courseVar)
+                    SprintPhase.LEARN -> LearnNotes(line, infos, ply, model.system(line.systemId)?.system?.blurb, courseVar, prefs.proMode)
                     SprintPhase.QUIZ -> QuizNotes(hint, moves.getOrNull(quizPly)?.let { record.notation[quizPly] }, wrongAt.isNotEmpty() && hint)
                     SprintPhase.DONE -> DoneNotes(line, userPlies, wrongAt.toSet(), record, elapsed, saved)
                 }
@@ -555,13 +586,21 @@ internal fun SprintSession(
 }
 
 @Composable
-private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: String?, courseVar: CourseVariation? = null) {
+private fun LearnNotes(
+    line: BookLine,
+    infos: List<PlyInfo>?,
+    ply: Int,
+    blurb: String?,
+    courseVar: CourseVariation? = null,
+    proMode: Boolean = false,
+) {
     if (ply == 0) {
         val intro = courseVar?.explanation?.takeIf { it.isNotBlank() } ?: line.explanation?.takeIf { it.isNotBlank() } ?: blurb?.takeIf { it.isNotBlank() }
         val header = if (courseVar != null) "课程导读 · 全线 ${sprintPlies(line)} 步（${courseVar.verificationLabel}）" else "导读"
         NoteBlock(header, intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = OpeningColors.Indigo)
         courseVar?.quote?.takeIf { it.isNotBlank() }?.let { q ->
-            NoteBlock("黄老师原话", q, accent = redSideAccent())
+            val cleaned = remember(q) { CourseTranscriptSanitizer.sanitize(q) }
+            if (cleaned.isNotBlank()) NoteBlock("黄老师原话", cleaned, accent = redSideAccent())
         }
         if (intro != null) NoteBlock(null, "逐步浏览后点「开始默写」：对手着法自动走出，你凭记忆走出己方每一着。", accent = OpeningColors.Pine)
         return
@@ -577,8 +616,10 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
         Spacer(Modifier.width(10.dp))
         if (info.pct != null && info.games > 0) StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
         else if (courseVar != null) StatusPill("课程深谱", color = OpeningColors.Pine)
-        Spacer(Modifier.width(6.dp))
-        StatusPill("红${OpeningLogic.evalText(info.evalRedAfter)}", color = OpeningColors.Indigo)
+        if (proMode && info.evalRedAfter != null) {
+            Spacer(Modifier.width(6.dp))
+            StatusPill("红${OpeningLogic.evalText(info.evalRedAfter)}", color = OpeningColors.Indigo)
+        }
     }
     if (!info.name.isNullOrBlank()) {
         Text("定式：${info.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
@@ -586,7 +627,11 @@ private fun LearnNotes(line: BookLine, infos: List<PlyInfo>?, ply: Int, blurb: S
     line.comments.getOrNull(ply - 1)?.takeIf { it.isNotBlank() }?.let { comment ->
         NoteBlock("黄老师注解", comment, accent = redSideAccent())
     }
-    NoteBlock("战略意图 · ${info.headline}", info.text, accent = OpeningColors.Pine)
+    NoteBlock(info.headline, info.text, accent = OpeningColors.Pine)
+    info.anchoredNote?.let { note ->
+        val noteTitle = if (note.heading.isNotBlank()) "黄老师讲义要点 · ${note.heading}" else "黄老师讲义要点"
+        NoteBlock(noteTitle, note.text, accent = redSideAccent())
+    }
     if (ply == 1 && !line.explanation.isNullOrBlank()) NoteBlock("布局要旨", line.explanation!!, accent = OpeningColors.Indigo)
 }
 

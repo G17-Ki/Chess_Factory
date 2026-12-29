@@ -175,6 +175,8 @@ object PromptBuilder {
                 evalAfterCp = after,
                 pvAfter = pvAfter,
                 bestMove = bestMove,
+                plannedMoves = pvAfter,
+                ply = (pos.fullmoveNumber - 1) * 2 + if (stm == Side.RED) 1 else 2,
             )
         }
         val explanation = if (move != null && moveCtx != null) MotifExplainer.explain(pos, move, moveCtx) else null

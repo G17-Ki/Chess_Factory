@@ -43,6 +43,18 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) windowFocusTick.intValue++
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as YiJieApp).graph.pikafish.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            (application as YiJieApp).graph.pikafish.onAppBackgrounded()
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

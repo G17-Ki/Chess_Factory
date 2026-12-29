@@ -24,25 +24,35 @@ enum class Motif(val label: String, val priority: Int) {
     FORK("一子双捉", 84),
     PIN("牵制", 78),
     EMPTY_CANNON("空头炮", 82),
-    CHECK("将军", 60),
-    CAPTURE("吃子", 65),
-    INITIATIVE("先手夺势", 70),
     WOCAO_HORSE("卧槽马", 76),
     GUAJIAO_HORSE("挂角马", 76),
-    PANHE_HORSE("盘河马", 50),
+    DISCOVERED_LINE_ATTACK("平炮亮车", 74),
+    CENTRAL_CANNON("中炮", 72),
+    CROSS_RIVER_ROOK("过河车", 69),
+    INITIATIVE("先手夺势", 68),
+    DEFEND_THREAT("护子解围", 67),
+    FOLLOWUP_TRAP_SETUP("设伏反击", 66),
+    BREAK_ADVISOR("破士", 66),
+    CAPTURE("吃子", 65),
+    BREAK_ELEPHANT("破象", 64),
+    FOLLOWUP_SAME_PIECE("蓄势进击", 63),
+    FOLLOWUP_UNBLOCK("腾位出子", 62),
+    FOLLOWUP_HORSE_LANE("开路活马", 61),
+    CHECK("将军", 60),
+    BOTTOM_CANNON("沉底炮", 58),
+    FOLLOWUP_COORDINATE("协同铺垫", 58),
     BLOCK_HORSE_LEG("蹩马腿", 55),
     BLOCK_ELEPHANT_EYE("塞象眼", 55),
-    RIB_ROOK("肋道车", 45),
-    PATROL_ROOK("巡河车", 45),
-    CROSS_RIVER_ROOK("过河车", 52),
-    TYRANT_ROOK("霸王车", 48),
-    CENTRAL_CANNON("中炮", 40),
-    BOTTOM_CANNON("沉底炮", 58),
-    BREAK_ADVISOR("破士", 66),
-    BREAK_ELEPHANT("破象", 64),
+    IMPLICIT_THREAT("暗伏攻势", 54),
+    OPENING_FORMATION("经典布阵", 51),
+    PANHE_HORSE("盘河马", 50),
     WEAK_DEFENSE("士象残缺", 50),
-    MOBILITY("子力活动性", 30),
+    TYRANT_ROOK("霸王车", 48),
+    RIB_ROOK("肋道车", 46),
+    PATROL_ROOK("巡河车", 46),
+    OPENING_DEVELOPMENT("开局出子", 42),
     ESCAPE("避捉", 35),
+    MOBILITY("子力活动性", 5),
 }
 
 data class MotifHit(val motif: Motif, val detail: String)
@@ -53,6 +63,7 @@ data class Explanation(
     val motifs: List<MotifHit>,
     val headline: String,
     val text: String,
+    val intents: List<OpeningIntent> = emptyList(),
 )
 
 /** 引擎上下文（可选）：评估均为走子方（着法执行方）视角 cp。 */
@@ -63,6 +74,12 @@ data class EngineContext(
     val winAfter: Double? = null,
     val pvAfter: List<Move> = emptyList(),
     val bestMove: Move? = null,
+    /** 已知的后续着法序列（不含本步，如谱线/课程/棋局的后续步），供离线意图前瞻使用。 */
+    val plannedMoves: List<Move> = emptyList(),
+    /** 当前步序（1-based，可选；用于区分开局步 ply <= 20 的解说策略与 MOBILITY 抑制）。 */
+    val ply: Int? = null,
+    /** 可选：该步锚定到的课程讲义原文（仅当 CourseNotesAnchor 高置信度命中时透传）。 */
+    val anchoredNote: String? = null,
 )
 
 /**
@@ -120,17 +137,24 @@ object MotifExplainer {
             hits += MotifHit(Motif.WEAK_DEFENSE, "对方$desc，${if (oppAdv < 2) "缺士怕车马" else "缺象怕炮"}")
         }
 
+        val isOpening = OpeningIntentExplainer.isOpeningPhase(before, ctx.ply)
+
         // ---- 一子双捉 / 先手
         val newTargets = attackedTargets(after, mover).filter { (sq, weak) ->
             val p = after[sq]
             Piece.type(p) != PieceType.KING && weak && !wasTargetBefore(before, mover, sq, move)
         }
         val byMoved = newTargets.filter { attacksFrom(after, move.to, it.first) }
+        val majorNewTargets = newTargets.filter { Piece.type(after[it.first]).value >= PieceType.HORSE.value }
         if (byMoved.size >= 2) {
             hits += MotifHit(Motif.FORK, "此子同时捉${byMoved.joinToString("、") { pieceName(after[it.first]) }}")
         } else if (!inCheck && newTargets.isNotEmpty()) {
-            val t = newTargets.maxBy { Piece.type(after[it.first]).value }.first
-            hits += MotifHit(Motif.INITIATIVE, "捉对方${pieceName(after[t])}，抢得先手")
+            // 开局阶段若只是顺手瞄一眼边兵/中卒（非大子），不让“先手夺势”劫持中炮、卒底炮或避捉让车
+            val effectiveTargets = if (isOpening) majorNewTargets else newTargets
+            if (effectiveTargets.isNotEmpty()) {
+                val t = effectiveTargets.maxBy { Piece.type(after[it.first]).value }.first
+                hits += MotifHit(Motif.INITIATIVE, "捉对方${pieceName(after[t])}，抢得先手")
+            }
         }
 
         // ---- 牵制
@@ -141,15 +165,28 @@ object MotifExplainer {
             hits += MotifHit(Motif.PIN, "牵制住对方${newPins.joinToString("、") { pieceName(after[it]) }}，其不能轻易离线")
         }
 
-        // ---- 避捉
+        // ---- 避捉（即使逃跑后顺手瞄到对方边卒，依然是避捉为主）
         if (captured == 0 && type != PieceType.KING) {
             val wasHanging = isWeak(before, move.from, mover)
             val nowHanging = isWeak(after, move.to, mover)
-            if (wasHanging && !nowHanging && !inCheck && newTargets.isEmpty()) hits += MotifHit(Motif.ESCAPE, "${pieceName(piece)}脱离对方攻击")
+            if (wasHanging && !nowHanging && !inCheck && majorNewTargets.isEmpty()) {
+                hits += MotifHit(Motif.ESCAPE, "${pieceName(piece)}脱离对方攻击")
+            }
         }
 
         // ---- 子力位置母题
         positional(before, after, move, mover, hits)
+
+        // ---- 开局前瞻与意图解说器（5 层确定性推演，零引擎、< 1 ms）
+        val intents = OpeningIntentExplainer.analyze(before, move, after, ctx)
+        for (intent in intents) {
+            if (intent.motif == Motif.CENTRAL_CANNON) {
+                hits.removeAll { it.motif == Motif.CENTRAL_CANNON }
+            }
+            if (hits.none { it.motif == intent.motif }) {
+                hits += MotifHit(intent.motif, intent.directDetail)
+            }
+        }
 
         // ---- 弃子抢攻（需 PV）
         if (ctx.pvAfter.isNotEmpty()) {
@@ -166,18 +203,28 @@ object MotifExplainer {
             if (drop >= 200 && evalOk) hits += MotifHit(Motif.SACRIFICE, "主动弃${if (drop >= 400) "大子" else "子"}换取攻势，引擎认为补偿充分")
         }
 
-        // ---- 机动性
-        val mobBefore = mobility(before, mover)
-        val mobAfter = mobility(after, mover)
-        if (mobAfter - mobBefore >= 6) hits += MotifHit(Motif.MOBILITY, "己方可动着法由 $mobBefore 增至 $mobAfter，子力更为灵活")
-        val oppMobBefore = mobility(before, opp)
-        val oppMobAfter = mobility(after, opp)
-        if (oppMobBefore - oppMobAfter >= 6 && hits.none { it.motif == Motif.CHECK }) hits += MotifHit(Motif.MOBILITY, "限制对方活动（${oppMobBefore}→${oppMobAfter}）")
+        // ---- 机动性（仅非开局阶段且显著变化时作为最低优先级补充，严禁开局越权）
+        if (!isOpening) {
+            val mobBefore = mobility(before, mover)
+            val mobAfter = mobility(after, mover)
+            if (mobAfter - mobBefore >= 8) hits += MotifHit(Motif.MOBILITY, "己方出子空间明显打开（活动格 +${mobAfter - mobBefore}）")
+            val oppMobBefore = mobility(before, opp)
+            val oppMobAfter = mobility(after, opp)
+            if (oppMobBefore - oppMobAfter >= 8 && hits.none { it.motif == Motif.CHECK }) {
+                hits += MotifHit(Motif.MOBILITY, "有效压缩对方行棋空间（−${oppMobBefore - oppMobAfter}）")
+            }
+        }
 
         val sorted = hits.distinctBy { it.motif }.sortedByDescending { it.motif.priority }
-        val headline = sorted.firstOrNull()?.let { "${it.motif.label}：$chinese" } ?: chinese
+        val topMotif = sorted.firstOrNull()
+        val topIntent = intents.firstOrNull()
+        val headline = when {
+            topIntent != null && (topMotif == null || topIntent.motif == topMotif.motif || topIntent.priority >= topMotif.motif.priority) -> "${topIntent.directTag}：$chinese"
+            topMotif != null -> "${topMotif.motif.label}：$chinese"
+            else -> chinese
+        }
         val text = synthesize(before, move, chinese, sorted, ctx, mover)
-        return Explanation(move, chinese, sorted, headline, text)
+        return Explanation(move, chinese, sorted, headline, text, intents)
     }
 
     // ------------------------------------------------------------ 杀法分类
@@ -244,7 +291,7 @@ object MotifExplainer {
                     1 -> hits += MotifHit(Motif.WOCAO_HORSE, "马踏卧槽，直接威胁对方老将")
                     2 -> hits += MotifHit(Motif.GUAJIAO_HORSE, "马到九宫角，挂角叫将")
                 }
-                if (rel == 4 && (f == 2 || f == 6)) hits += MotifHit(Motif.PANHE_HORSE, "马盘河口，控制要道并伺机过河")
+                if (rel == 4 && (f == 2 || f == 3 || f == 5 || f == 6)) hits += MotifHit(Motif.PANHE_HORSE, "马盘河口，控制要道并伺机过河")
             }
             PieceType.ROOK -> {
                 val fromRel = if (mover == Side.RED) Square.rank(move.from) else 9 - Square.rank(move.from)
@@ -286,7 +333,7 @@ object MotifExplainer {
 
     private fun synthesize(before: Position, move: Move, cn: String, motifs: List<MotifHit>, ctx: EngineContext, mover: Side): String {
         val sb = StringBuilder()
-        if (motifs.isEmpty()) sb.append("${mover.short}方$cn，调整子力位置。")
+        if (motifs.isEmpty()) sb.append("${mover.short}方$cn，稳健过渡，保持阵型弹性，等待对手先表态。")
         else {
             val main = motifs.first()
             sb.append("${mover.short}方$cn，${main.detail}。")
@@ -375,7 +422,11 @@ object MotifExplainer {
         for (sq in 0 until 90) {
             val p = pos[sq]
             if (p == 0 || !Piece.belongsTo(p, owner) || Piece.type(p) == PieceType.KING) continue
-            if (Square.file(sq) != Square.file(k) && Square.rank(sq) != Square.rank(k)) continue
+            val sameFile = Square.file(sq) == Square.file(k)
+            val sameRank = Square.rank(sq) == Square.rank(k)
+            if (!sameFile && !sameRank) continue
+            // 规则修正：未过河兵/卒在规则上本就不能横移离开所在纵线，与己方老将同列时绝不构成“牵制离线”
+            if (Piece.type(p) == PieceType.PAWN && sameFile && Square.onOwnSide(sq, owner)) continue
             val saved = pos.board[sq]
             pos.board[sq] = 0
             val exposed = pos.isAttacked(k, attacker)

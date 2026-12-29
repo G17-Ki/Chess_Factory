@@ -85,6 +85,7 @@ internal fun mistakeOriginLabel(m: MistakeEntity): String = when (m.origin) {
     MistakeOrigins.GAME -> if (m.ply > 0) "实战 · 第 ${m.ply} 手" else "实战漏招"
     MistakeOrigins.OCR -> "截屏识盘 · 复仇"
     MistakeOrigins.EDITOR -> "摆盘录入 · 复仇"
+    MistakeOrigins.SURVIVAL -> "连杀排雷 · 绊脚石"
     else -> "练习错题"
 }
 
@@ -96,6 +97,7 @@ internal fun buildMistakeView(m: MistakeEntity): MistakeView {
         pos != null && played != null -> Notation.toChinese(pos, played)
         m.origin == MistakeOrigins.OCR -> "截屏识盘复仇局面"
         m.origin == MistakeOrigins.EDITOR -> "摆盘录入复仇局面"
+        m.origin == MistakeOrigins.SURVIVAL -> "连杀排雷绊脚石局面"
         m.played.isNotBlank() -> m.played
         else -> "待练复仇局面"
     }

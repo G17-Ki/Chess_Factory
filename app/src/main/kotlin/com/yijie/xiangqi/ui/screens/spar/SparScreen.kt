@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -37,8 +36,11 @@ import kotlinx.coroutines.launch
 /** 进阶实战的页面状态：切换底部 Tab 时保留（对局 / 题目 / 残局关卡都不丢）。 */
 class SparViewModel : ViewModel() {
     var section by mutableIntStateOf(0)
+    /** 战术专题子模式：0=专项精练，1=连杀排雷生存赛。 */
+    var puzzleSubMode by mutableIntStateOf(0)
     val sparring = SparringModel()
     val puzzles = PuzzleModel()
+    val survival = SurvivalRushModel()
     val endgames = EndgameModel()
     var kb by mutableStateOf<KnowledgeBase?>(null)
     var kbError by mutableStateOf<String?>(null)
@@ -86,8 +88,7 @@ internal fun setupFrom(req: NavRequest.Spar, fallback: SparSetup): SparSetup {
 fun SparScreen(modifier: Modifier = Modifier) {
     val vm: SparViewModel = viewModel()
     val graph = LocalDataGraph.current
-    val context = LocalContext.current
-    val store = remember { SparProgressStore(context) }
+    val store = remember(graph) { SparProgressStore(graph.progress) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -131,7 +132,11 @@ fun SparScreen(modifier: Modifier = Modifier) {
         val (subtitle, pill) = when (vm.section) {
             0 -> "定式断点实战陪练 · 拟人化业5~业9" to
                 if (sp.setup.isExam && sp.phase != SparringModel.Phase.SETUP) "考核局 · ${sp.setup.rank.label}" else sp.setup.rank.label + " · " + sp.setup.style.label
-            1 -> "中局审局与战术专题" to "等级分 ${vm.puzzles.rating}"
+            1 -> if (vm.puzzleSubMode == 1) {
+                "连杀排雷生存赛 · ${vm.survival.state.preset.label}" to "最佳 ${vm.survival.bestForCurrent} 题"
+            } else {
+                "中局审局与战术专题" to "等级分 ${vm.puzzles.rating}"
+            }
             else -> "业9 必会实用残局 · 引擎防守通关" to "已通关 ${vm.endgames.stars.size}"
         }
         ScreenHeader("进阶实战", subtitle) {

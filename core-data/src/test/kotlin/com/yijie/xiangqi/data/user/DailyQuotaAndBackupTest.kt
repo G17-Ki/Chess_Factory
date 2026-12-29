@@ -6,6 +6,7 @@ import com.yijie.xiangqi.data.settings.AesGcmCipher
 import com.yijie.xiangqi.data.settings.BoardTheme
 import com.yijie.xiangqi.data.settings.ByokConfig
 import com.yijie.xiangqi.data.settings.ClockPreset
+import com.yijie.xiangqi.data.settings.DailyTrapTier
 import com.yijie.xiangqi.data.settings.SettingsRepository
 import com.yijie.xiangqi.data.testutil.FakeCardDao
 import com.yijie.xiangqi.data.testutil.FakeDailyStatDao
@@ -196,6 +197,12 @@ class DailyQuotaAndBackupTest {
         assertEquals(5, extra.newCount)
     }
 
+    private class FakeProgressBridge(initial: ProgressSnapshot = ProgressSnapshot()) : ProgressBridge {
+        var current: ProgressSnapshot = initial
+        override fun snapshot(): ProgressSnapshot = current
+        override fun restore(snapshot: ProgressSnapshot) { current = snapshot }
+    }
+
     @Test fun backupExportRestorePreservesAllDataAndNeverLeaksApiKey() = runBlocking {
         val cards = FakeCardDao()
         val logs = FakeReviewLogDao()
@@ -228,10 +235,26 @@ class DailyQuotaAndBackupTest {
                 watchedLessons = setOf("C03", "C10", "C22.2"),
                 lastLessonId = "C22.2",
                 lastLessonWatchedDay = 20812L,
+                dailyTrapTier = DailyTrapTier.L7_PLUS,
+                dailyTrapSolvedDay = 20815L,
+                dailyTrapSolvedId = 42L,
+                dailyTrapStreak = 6,
+                recentDailyTraps = setOf("20814:11", "20815:42"),
                 courseFolderUri = "content://local-only/folder",
                 byok = ByokConfig("https://api.example.com/v1", "gpt-4o-mini", secretKey),
             )
         }
+
+        val progress1 = FakeProgressBridge(
+            ProgressSnapshot(
+                puzzleRating = 1540,
+                puzzleAttempts = 37,
+                solvedPuzzles = listOf(101L, 205L, 309L),
+                endgameStars = mapOf(12L to 3, 19L to 2),
+                survivalBest = mapOf("std5m:mixed" to 26, "endless:mate" to 34),
+                survivalBestStreak = mapOf("std5m:mixed" to 18, "endless:mate" to 22),
+            ),
+        )
 
         cards.insertAll(listOf(openingCard(1, reps = 3, due = 99999L)))
         logs.insert(ReviewLogEntity(cardId = 1, kind = CardKind.OPENING.name, at = 123456L, rating = 3, correct = true, latencyMs = 1500, stabilityAfter = 4.2, dueAfter = 99999L))
@@ -242,7 +265,7 @@ class DailyQuotaAndBackupTest {
         exams.insert(ExamEntity(targetRank = Rank.L6.name, startedAt = 1000L, results = "1,0.5"))
         weapons.upsert(WeaponEntity(fen = Position.START_FEN, positionKey = 1L, move = "h2e2", chinese = "炮二平五", source = "engine", createdAt = 100L))
 
-        val backup = BackupRepository(cards, logs, rep, games, mistakes, daily, exams, weapons, Transactor.DIRECT, settings)
+        val backup = BackupRepository(cards, logs, rep, games, mistakes, daily, exams, weapons, Transactor.DIRECT, settings, progress1)
         val (json, summary) = backup.exportJson(nowMs = 555_555L)
         assertEquals(1, summary.cards)
         assertEquals(1, summary.repertoire)
@@ -252,10 +275,14 @@ class DailyQuotaAndBackupTest {
         assertEquals(1, summary.exams)
         assertEquals(1, summary.weapons)
         assertEquals(3, summary.watchedLessons)
+        assertEquals(1540, summary.puzzleRating)
+        assertEquals(3, summary.solvedPuzzles)
+        assertEquals(2, summary.endgameCleared)
+        assertEquals(2, summary.survivalRecords)
         assertFalse("备份文件绝不能包含 BYOK API Key", json.contains(secretKey))
         assertFalse("备份文件不应包含本机视频目录 URI", json.contains("content://local-only/folder"))
 
-        // 模拟换机 / 清空数据库后的目标环境（带本机自己的 API Key 和视频目录）
+        // 模拟换机 / 清空数据库与本地进度 prefs 后的目标环境（带本机自己的 API Key 和视频目录）
         val cards2 = FakeCardDao()
         val logs2 = FakeReviewLogDao()
         val rep2 = FakeRepertoireDao()
@@ -264,6 +291,7 @@ class DailyQuotaAndBackupTest {
         val daily2 = FakeDailyStatDao()
         val exams2 = FakeExamDao()
         val weapons2 = FakeWeaponDao()
+        val progress2 = FakeProgressBridge(ProgressSnapshot())
         val settings2 = SettingsRepository(
             PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "s2.preferences_pb") }),
             cipher,
@@ -275,7 +303,7 @@ class DailyQuotaAndBackupTest {
             )
         }
 
-        val backup2 = BackupRepository(cards2, logs2, rep2, games2, mistakes2, daily2, exams2, weapons2, Transactor.DIRECT, settings2)
+        val backup2 = BackupRepository(cards2, logs2, rep2, games2, mistakes2, daily2, exams2, weapons2, Transactor.DIRECT, settings2, progress2)
         val restored = backup2.restoreJson(json)
         assertEquals(summary, restored)
         assertEquals(1, cards2.all().size)
@@ -286,6 +314,9 @@ class DailyQuotaAndBackupTest {
         assertEquals(12, daily2.get(20800L)?.reviews)
         assertEquals("1,0.5", exams2.listAll().single().results)
         assertEquals("炮二平五", weapons2.listAll().single().chinese)
+
+        // 断言实战/残局/连杀排雷进度全字段零丢失
+        assertEquals(progress1.current, progress2.current)
 
         val s2 = settings2.current()
         assertEquals(BoardTheme.JADE_NIGHT, s2.theme)
@@ -300,6 +331,12 @@ class DailyQuotaAndBackupTest {
         assertEquals(setOf("C03", "C10", "C22.2"), s2.watchedLessons)
         assertEquals("C22.2", s2.lastLessonId)
         assertEquals(20812L, s2.lastLessonWatchedDay)
+        // 断言 3A/3B 今日一刀偏好与连胜零丢失
+        assertEquals(DailyTrapTier.L7_PLUS, s2.dailyTrapTier)
+        assertEquals(20815L, s2.dailyTrapSolvedDay)
+        assertEquals(42L, s2.dailyTrapSolvedId)
+        assertEquals(6, s2.dailyTrapStreak)
+        assertEquals(setOf("20814:11", "20815:42"), s2.recentDailyTraps)
         // 本机密钥与本地视频文件夹授权完好无损
         assertEquals("sk-NEW-DEVICE-KEY", s2.byok.apiKey)
         assertEquals("content://new-phone/videos", s2.courseFolderUri)
@@ -315,11 +352,13 @@ class DailyQuotaAndBackupTest {
         val daily = FakeDailyStatDao()
         val exams = FakeExamDao()
         val weapons = FakeWeaponDao()
+        val existingProgress = ProgressSnapshot(puzzleRating = 1410, survivalBest = mapOf("std5m:mixed" to 19))
+        val progress = FakeProgressBridge(existingProgress)
         val settings = SettingsRepository(
             PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "legacy.preferences_pb") }),
             cipher,
         )
-        // 旧版 Cycle 1 JSON 不含 proMode / coachTone / sparringHideWdl 字段
+        // 旧版 Cycle 1 JSON 不含 proMode / coachTone / sparringHideWdl / dailyTrap* / progress 字段
         val legacyJson = """
             {
               "version": 1,
@@ -331,7 +370,7 @@ class DailyQuotaAndBackupTest {
               }
             }
         """.trimIndent()
-        val backup = BackupRepository(cards, logs, rep, games, mistakes, daily, exams, weapons, Transactor.DIRECT, settings)
+        val backup = BackupRepository(cards, logs, rep, games, mistakes, daily, exams, weapons, Transactor.DIRECT, settings, progress)
         backup.restoreJson(legacyJson)
         val s = settings.current()
         assertEquals(BoardTheme.PAPER, s.theme)
@@ -339,7 +378,16 @@ class DailyQuotaAndBackupTest {
         assertFalse(s.proMode)
         assertEquals(CoachTone.DIRECT, s.coachTone)
         assertFalse(s.sparringHideWdl)
+        assertEquals(0, s.dailyTrapStreak)
         assertTrue("导入旧版备份后应自动跳过新户引导", s.onboarded)
+        assertEquals("导入不含 progress 的旧 v1 备份不应误清本机已有战绩", existingProgress, progress.current)
+    }
+
+    @Test fun sparProgressMapCodecsRoundTripCleanly() {
+        val stars = mapOf(1L to 3, 25L to 2, 108L to 1)
+        assertEquals(stars, SparProgressRepository.parseLongIntMap(SparProgressRepository.encodeLongIntMap(stars)))
+        val surv = mapOf("std5m:mixed" to 28, "blitz3m:mate" to 17, "endless:trap" to 35)
+        assertEquals(surv, SparProgressRepository.parseStringIntMap(SparProgressRepository.encodeStringIntMap(surv)))
     }
 
     @Test fun onboardingPolicySilentlyExemptsExistingUsers() = runBlocking {

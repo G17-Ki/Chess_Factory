@@ -711,7 +711,13 @@ private fun BackupCard() {
             }
             status = res.fold(
                 { sm ->
-                    true to "导出成功：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学"
+                    val progPart = buildList {
+                        sm.puzzleRating?.let { add("等级分 $it") }
+                        if (sm.endgameCleared > 0) add("${sm.endgameCleared} 残局")
+                        if (sm.survivalRecords > 0) add("${sm.survivalRecords} 档连杀纪录")
+                    }.joinToString(" · ")
+                    true to "导出成功：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学" +
+                        if (progPart.isNotEmpty()) " · $progPart" else ""
                 },
                 { err -> false to "导出失败：${err.message ?: err.javaClass.simpleName}" },
             )
@@ -739,7 +745,7 @@ private fun BackupCard() {
     }
 
     SectionCard("学习档案备份") {
-        Caption("一键导出或恢复 FSRS 记忆卡、武器库、错题本、对局记录、热力日历与已学课程进度（JSON 明文）。安全红线：绝不导出 BYOK API Key，换机重装零丢失。")
+        Caption("一键导出或恢复 FSRS 记忆卡、武器库、错题本、对局记录、热力日历、战术等级分、残局星级、连杀各档纪录与已学课程进度（JSON 明文）。安全红线：绝不导出 BYOK API Key，换机重装零丢失。")
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             InkButton(if (busy) "处理中…" else "导出备份", Modifier.weight(1f), primary = true, enabled = !busy) {
@@ -762,7 +768,7 @@ private fun BackupCard() {
             onDismissRequest = { pendingRestore = null },
             title = { Text("从备份恢复学习档案") },
             text = {
-                Text("将使用所选 JSON 备份覆盖本机的 FSRS 复习卡、错题本、开局库、对局记录与课程已学进度。本机已加密存储的 BYOK API Key 与本地视频文件夹授权将保留不变。确定继续吗？")
+                Text("将使用所选 JSON 备份覆盖本机的 FSRS 复习卡、错题本、开局库、对局记录、战术/残局/连杀进度与课程已学进度。本机已加密存储的 BYOK API Key 与本地视频文件夹授权将保留不变。确定继续吗？")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -773,7 +779,13 @@ private fun BackupCard() {
                         val res = runCatching { graph.backup.restoreJson(data) }
                         status = res.fold(
                             { sm ->
-                                true to "恢复完成：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学"
+                                val progPart = buildList {
+                                    sm.puzzleRating?.let { add("等级分 $it") }
+                                    if (sm.endgameCleared > 0) add("${sm.endgameCleared} 残局")
+                                    if (sm.survivalRecords > 0) add("${sm.survivalRecords} 档连杀纪录")
+                                }.joinToString(" · ")
+                                true to "恢复完成：${sm.cards} 卡 · ${sm.repertoire} 谱 · ${sm.mistakes} 错题 · ${sm.games} 局 · ${sm.watchedLessons} 讲已学" +
+                                    if (progPart.isNotEmpty()) " · $progPart" else ""
                             },
                             { err -> false to "恢复失败：${err.message ?: "备份文件格式无效"}" },
                         )

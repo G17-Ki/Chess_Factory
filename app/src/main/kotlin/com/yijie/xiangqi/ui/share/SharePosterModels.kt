@@ -15,6 +15,7 @@ import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
 import com.yijie.xiangqi.ui.screens.mastery.GrowthInsights
 import com.yijie.xiangqi.ui.screens.mastery.GrowthStage
+import com.yijie.xiangqi.ui.screens.spar.SurvivalRushState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -90,7 +91,7 @@ sealed interface SharePosterPayload {
         }
     }
 
-    /** 飞刀命中 / 绝杀收官 / 残局闯关 高光纪念图（大棋盘居中 + 朱砂方印 + 战果标签）。 */
+    /** 飞刀命中 / 绝杀收官 / 残局闯关 / 连杀排雷 高光纪念图（大棋盘居中 + 朱砂方印 + 战果标签）。 */
     data class StrikeMoment(
         override val title: String,
         val subtitle: String,
@@ -104,9 +105,11 @@ sealed interface SharePosterPayload {
         val boardCaption: String,
         val tags: List<String>,
         override val coachQuote: String,
+        val kickerOverride: String? = null,
+        val filePrefixOverride: String? = null,
     ) : SharePosterPayload {
-        override val kicker: String get() = "弈阶 · 高光时刻"
-        override val filePrefix: String get() = "strike"
+        override val kicker: String get() = kickerOverride ?: "弈阶 · 高光时刻"
+        override val filePrefix: String get() = filePrefixOverride ?: "strike"
     }
 
     /** 跨盘实战「阶段涨棋体检战报图」（大漏下降对比 + 准确率走势图 + 三阶段失分分布 + 弱点诊断）。 */
@@ -288,6 +291,70 @@ sealed interface SharePosterPayload {
                 boardCaption = caption,
                 tags = tags.take(3),
                 coachQuote = coachQuote,
+            )
+        }
+
+        /** 连杀排雷生存赛战报分享图：定格本局攻克最高评分一击 + 6 阶朱砂称号方印 + 清晰档位口径。 */
+        fun fromSurvivalRush(
+            state: SurvivalRushState,
+            tone: CoachTone = CoachTone.DIRECT,
+        ): StrikeMoment {
+            val dateStr = LocalDate.now().format(DATE_FMT)
+            val hi = state.bestHighlight
+            val boardFen = hi?.afterFen ?: state.currentFen
+            val orientation = hi?.item?.solverSide ?: state.currentItem?.solverSide ?: Side.RED
+            val winMove = hi?.winningMove
+            val moveCn = if (hi != null) {
+                val before = runCatching { Fen.parse(hi.beforeFen, strict = false) }.getOrNull()
+                if (before != null && before.isLegal(hi.winningMove)) Notation.toChinese(before, hi.winningMove) else null
+            } else null
+
+            val caption = when {
+                hi != null && moveCn != null -> "最高难度一击 · ${hi.item.title}（${hi.item.rating}）· $moveCn"
+                hi != null -> "最高难度一击 · ${hi.item.title}（${hi.item.rating}）"
+                else -> "${state.preset.label} · ${state.theme.label}"
+            }
+            val tier = state.titleTier
+            val quote = when (tone) {
+                CoachTone.DIRECT -> when {
+                    state.isNewRecord && state.solvedCount >= 15 ->
+                        "刷新个人纪录！${state.preset.label}一口气连斩 ${state.solvedCount} 题、最高 ${state.maxStreak} 连击，这波算力直接封神！"
+                    state.isNewRecord ->
+                        "创下新纪录！${state.preset.label}拿下 ${state.solvedCount} 题（正确率 ${state.accuracyPct}%），手感正热趁胜再冲一局！"
+                    state.misses.isNotEmpty() ->
+                        "${state.preset.label}斩获 ${state.solvedCount} 题（最高 ${state.maxStreak} 连击）。把这 ${state.misses.size} 块绊脚石收进复仇错题，下回稳破纪录！"
+                    else ->
+                        "${tier.blurb}（${state.preset.label} · 正确率 ${state.accuracyPct}%）。"
+                }
+                CoachTone.CALM -> when {
+                    state.isNewRecord ->
+                        "${state.preset.label}刷新个人最佳，连克 ${state.solvedCount} 题、最高 ${state.maxStreak} 连击，算度与稳定性俱佳。"
+                    state.misses.isNotEmpty() ->
+                        "本局连克 ${state.solvedCount} 题，正确率 ${state.accuracyPct}%；将 ${state.misses.size} 处失手纳入复仇复习，下轮可再进一步。"
+                    else ->
+                        "${tier.blurb}，稳扎稳打持续精进。"
+                }
+            }
+            val sealSub = if (state.isNewRecord) "破纪录·${state.preset.shortLabel}" else state.preset.shortLabel
+            return StrikeMoment(
+                title = "${state.preset.label} · 连杀 ${state.solvedCount} 题",
+                subtitle = "${state.theme.label} · 最高 ${state.maxStreak} 连击 · 正确率 ${state.accuracyPct}% · $dateStr",
+                sealTitle = tier.name,
+                sealSubtitle = sealSub,
+                boardFen = boardFen,
+                orientation = orientation,
+                lastMove = winMove,
+                arrows = listOfNotNull(winMove?.let { BoardArrow(it, ArrowKind.PRIMARY) }),
+                badges = listOfNotNull(winMove?.let { BoardBadge(it.to, if (hi?.item?.mate != null) MoveBadge.BRILLIANT else MoveBadge.STRIKE) }),
+                boardCaption = caption,
+                tags = listOf(
+                    "${state.preset.shortLabel} · ${state.solvedCount}连杀",
+                    "最高 ${state.maxStreak} 连击",
+                    "正确率 ${state.accuracyPct}%",
+                ),
+                coachQuote = quote,
+                kickerOverride = "弈阶 · 连杀排雷战报",
+                filePrefixOverride = "survival_${state.preset.id}",
             )
         }
 

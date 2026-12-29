@@ -32,9 +32,11 @@ object MistakeOrigins {
     const val REVIEW = "review"
     const val OCR = "ocr"
     const val EDITOR = "editor"
+    const val SURVIVAL = "survival"
 
-    /** 是否属于实战/识盘/摆盘复仇类高优错题（优先进入首页「昨日大漏复仇战」）。 */
-    fun isCombatRevenge(origin: String): Boolean = origin == GAME || origin == OCR || origin == EDITOR
+    /** 是否属于实战/识盘/摆盘/连杀复仇类高优错题（优先进入首页「昨日大漏复仇战」）。 */
+    fun isCombatRevenge(origin: String): Boolean =
+        origin == GAME || origin == OCR || origin == EDITOR || origin == SURVIVAL
 }
 
 /**

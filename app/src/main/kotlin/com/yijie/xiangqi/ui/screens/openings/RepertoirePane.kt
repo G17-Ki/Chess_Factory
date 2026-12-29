@@ -6,8 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -58,16 +61,22 @@ import com.yijie.xiangqi.data.importer.ObkBook
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.LinePreset
 import com.yijie.xiangqi.data.user.RepertoireEntity
+import com.yijie.xiangqi.data.user.RepertoireGap
+import com.yijie.xiangqi.data.user.RepertoireGapScanResult
+import com.yijie.xiangqi.data.user.RepertoireGapScanner
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.sideAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private class PendingGames(val fileName: String, val trees: List<GameTree>, val failures: Int, val candidates: List<OpeningLogic.ImportCandidate>)
 private class PendingBook(val book: ObkBook, val name: String)
@@ -87,6 +96,8 @@ internal fun RepertoirePane(
     onDrill: (DrillScope) -> Unit,
 ) {
     val context = LocalContext.current
+    val navigator = LocalAppNavigator.current
+    val proMode = LocalAppPreferences.current.proMode
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var rank by remember { mutableStateOf(model.settings.trainingRank) }
@@ -99,7 +110,75 @@ internal fun RepertoirePane(
     var pendingGames by remember { mutableStateOf<PendingGames?>(null) }
     var pendingBook by remember { mutableStateOf<PendingBook?>(null) }
     var pendingCoursePack by remember { mutableStateOf<Triple<String, List<CourseVariation>, Side>?>(null) }
+    var gapSide by remember { mutableStateOf(Side.RED) }
+    var gapShowTop5 by remember { mutableStateOf(false) }
+    var stdGapExpanded by remember { mutableStateOf(false) }
+    var gapRefreshToken by remember { mutableIntStateOf(0) }
     val kb = model.kb
+
+    val gapScan by produceState<RepertoireGapScanResult?>(
+        null,
+        kb,
+        gapSide,
+        rank,
+        model.repertoire,
+        gapRefreshToken,
+    ) {
+        value = if (kb == null) null else withContext(Dispatchers.Default) {
+            val obk = runCatching { model.graph.library.allRepertoireMoves() }.getOrDefault(emptyList())
+            val personal = runCatching { model.graph.library.recentPersonalGames(20) }.getOrDefault(emptyList())
+            RepertoireGapScanner.scan(
+                kb = kb,
+                side = gapSide,
+                rank = rank,
+                repertoireLines = model.repertoire,
+                obkMoves = obk,
+                recentGames = personal,
+            )
+        }
+    }
+
+    val stdHighRiskGaps by produceState<List<RepertoireGap>>(
+        emptyList(),
+        kb,
+        proMode,
+        rank,
+        model.repertoire,
+        gapRefreshToken,
+    ) {
+        value = if (kb == null || proMode) emptyList() else withContext(Dispatchers.Default) {
+            val obk = runCatching { model.graph.library.allRepertoireMoves() }.getOrDefault(emptyList())
+            val personal = runCatching { model.graph.library.recentPersonalGames(20) }.getOrDefault(emptyList())
+            val redGaps = RepertoireGapScanner.scan(kb, Side.RED, rank, model.repertoire, obk, personal).highRiskGaps
+            val blackGaps = RepertoireGapScanner.scan(kb, Side.BLACK, rank, model.repertoire, obk, personal).highRiskGaps
+            (redGaps + blackGaps).sortedByDescending { it.dangerScore }.take(5)
+        }
+    }
+
+    LaunchedEffect(proMode, gapScan != null, stdHighRiskGaps.isNotEmpty()) {
+        if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    fun applyGapFix(gap: RepertoireGap) {
+        model.launch {
+            busy = "正在补齐盲区…"
+            try {
+                val res = model.graph.training.addGapFix(gap, rank, withMirror)
+                gapRefreshToken++
+                model.toast(
+                    when {
+                        res.alreadyCovered -> "「${res.lineName}」已在武器库中"
+                        res.usedCourseLine -> "已按《布局一点通》补齐「${res.lineName}」，新增 ${res.addedCards} 张卡"
+                        else -> "已补进武器库「${res.lineName}」，新增 ${res.addedCards} 张卡"
+                    },
+                )
+            } finally {
+                busy = null
+            }
+        }
+    }
 
     val presetCounts by produceState(IntArray(2) { -1 }, kb, rank) {
         value = if (kb == null) IntArray(2) { -1 } else withContext(Dispatchers.IO) {
@@ -187,6 +266,56 @@ internal fun RepertoirePane(
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
+            // 常驻索引 0 槽位 + 非零高度容器：确保异步扫描完成展开时稳居视口最顶，绝不被 LazyColumn 锚点顶出屏幕外
+            item(key = "gap-scanner-slot") {
+                Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
+                    if (proMode && gapScan != null) {
+                        ProGapScannerCard(
+                            result = gapScan!!,
+                            side = gapSide,
+                            onSideChange = { gapSide = it; gapShowTop5 = false },
+                            showTop5 = gapShowTop5,
+                            onToggleShowTop5 = { gapShowTop5 = !gapShowTop5 },
+                            enabled = busy == null,
+                            onFix = ::applyGapFix,
+                            onWatchCourse = { hit ->
+                                navigator.open(NavRequest.Study(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
+                            },
+                            onOpenTree = { gap ->
+                                onOpenTree(
+                                    OpeningsPage.Tree(
+                                        Position.START_FEN,
+                                        gap.pathMoves,
+                                        preferMirror = true,
+                                        orientation = gap.side,
+                                    ),
+                                )
+                            },
+                        )
+                    } else if (!proMode && stdHighRiskGaps.isNotEmpty()) {
+                        StandardGapHintBar(
+                            gaps = stdHighRiskGaps,
+                            expanded = stdGapExpanded,
+                            onToggle = { stdGapExpanded = !stdGapExpanded },
+                            enabled = busy == null,
+                            onFix = ::applyGapFix,
+                            onWatchCourse = { hit ->
+                                navigator.open(NavRequest.Study(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
+                            },
+                            onOpenTree = { gap ->
+                                onOpenTree(
+                                    OpeningsPage.Tree(
+                                        Position.START_FEN,
+                                        gap.pathMoves,
+                                        preferMirror = true,
+                                        orientation = gap.side,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
             item(key = "preset") {
                 PresetCard(
                     rank = rank,
@@ -740,4 +869,234 @@ private fun ImportBookDialog(p: PendingBook, onDismiss: () -> Unit, onConfirm: (
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
+}
+
+@Composable
+private fun ProGapScannerCard(
+    result: RepertoireGapScanResult,
+    side: Side,
+    onSideChange: (Side) -> Unit,
+    showTop5: Boolean,
+    onToggleShowTop5: () -> Unit,
+    enabled: Boolean,
+    onFix: (RepertoireGap) -> Unit,
+    onWatchCourse: (com.yijie.xiangqi.data.knowledge.CoursePositionHit) -> Unit,
+    onOpenTree: (RepertoireGap) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = sideAccent(side)
+    val crimson = redSideAccent()
+    val sideLabel = if (side == Side.RED) "执红" else "执黑"
+    val shownGaps = result.gaps.take(if (showTop5) 5 else 3)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainer.copy(alpha = 0.94f))
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("开局盲区扫描仪", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "BFS × ${result.rank.label}频次 × 实战×3 · ${result.elapsedMs}ms",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            PillChoice(listOf("执红", "执黑"), if (side == Side.RED) 0 else 1, { onSideChange(if (it == 0) Side.RED else Side.BLACK) })
+        }
+
+        if (!result.hasRepertoire) {
+            Text(
+                "尚未收录${sideLabel}开局谱，启用下方段位套餐或导入谱后即可扫描盲区。",
+                fontSize = 12.sp,
+                color = scheme.onSurfaceVariant,
+            )
+            return
+        }
+
+        val pctInt = result.coveragePct.roundToInt()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "${result.rank.label} ${sideLabel}常见变例覆盖 $pctInt%",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                modifier = Modifier.weight(1f),
+            )
+            if (result.gaps.isEmpty()) {
+                StatusPill("主线全覆盖", color = OpeningColors.Pine)
+            } else {
+                StatusPill("检出 ${result.gaps.size} 处盲区", color = crimson)
+            }
+        }
+        ThinProgress((result.coveragePct / 100.0).toFloat(), color = if (pctInt >= 80) OpeningColors.Pine else accent, height = 5.dp)
+
+        if (shownGaps.isEmpty()) {
+            Text(
+                "前 14 半回合主流应对已全部覆盖，可尝试提升段位继续深挖冷门变例。",
+                fontSize = 12.sp,
+                color = OpeningColors.Pine,
+            )
+        } else {
+            shownGaps.forEachIndexed { idx, gap ->
+                GapRowItem(
+                    index = idx + 1,
+                    gap = gap,
+                    proMode = true,
+                    enabled = enabled,
+                    onFix = { onFix(gap) },
+                    onWatchCourse = { gap.courseHit?.let(onWatchCourse) },
+                    onOpenTree = { onOpenTree(gap) },
+                )
+            }
+            if (result.gaps.size > 3) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onToggleShowTop5) {
+                        Text(if (showTop5) "收起到 Top 3" else "展开 Top ${minOf(5, result.gaps.size)}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StandardGapHintBar(
+    gaps: List<RepertoireGap>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    enabled: Boolean,
+    onFix: (RepertoireGap) -> Unit,
+    onWatchCourse: (com.yijie.xiangqi.data.knowledge.CoursePositionHit) -> Unit,
+    onOpenTree: (RepertoireGap) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(crimson.copy(alpha = 0.08f))
+            .border(1.dp, crimson.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "发现 ${gaps.size} 处你这个段位最容易撞上的开局漏洞",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (expanded) "收起" else "去补齐 ›",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = crimson,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        AnimatedVisibility(expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                gaps.take(3).forEachIndexed { idx, gap ->
+                    GapRowItem(
+                        index = idx + 1,
+                        gap = gap,
+                        proMode = false,
+                        enabled = enabled,
+                        onFix = { onFix(gap) },
+                        onWatchCourse = { gap.courseHit?.let(onWatchCourse) },
+                        onOpenTree = { onOpenTree(gap) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GapRowItem(
+    index: Int,
+    gap: RepertoireGap,
+    proMode: Boolean,
+    enabled: Boolean,
+    onFix: () -> Unit,
+    onWatchCourse: () -> Unit,
+    onOpenTree: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val lead = gap.openingLabel?.takeIf { it.isNotBlank() } ?: if (gap.side == Side.RED) "执红主线" else "执黑主线"
+    val trigger = gap.opponentTriggerChinese ?: "对手变招"
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surface.copy(alpha = 0.85f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "$index. 对手走「$trigger」· $lead",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (proMode) {
+                StatusPill(OpeningLogic.pctText(gap.reachProb * 100.0), color = OpeningColors.Indigo)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (gap.realHits > 0) StatusPill("实战遇过 ×${gap.realHits}", color = crimson)
+            gap.courseHit?.let { hit -> StatusPill("第${hit.lessonNumber}讲专解", color = OpeningColors.Ochre) }
+            if (gap.trapHitCount > 0) StatusPill("⚠️ 含飞刀", color = crimson)
+            if (!proMode && gap.realHits == 0 && gap.courseHit == null && gap.trapHitCount == 0) {
+                StatusPill(if (gap.side == Side.RED) "执红易漏" else "执黑易漏", color = OpeningColors.Indigo)
+            }
+        }
+        Text(
+            buildString {
+                append(gap.pathChinese.takeLast(6).joinToString(" "))
+                gap.recommendedChinese?.let { append("  →  推荐「$it」") }
+            },
+            fontSize = 12.sp,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        ChipRow(Modifier.padding(top = 2.dp)) {
+            SmallAction(
+                "一键补齐",
+                onClick = onFix,
+                color = OpeningColors.Pine,
+                filled = true,
+                enabled = enabled && (gap.recommendedMove != null || gap.courseHit != null),
+            )
+            gap.courseHit?.let { hit ->
+                SmallAction("第${hit.lessonNumber}讲", onClick = onWatchCourse, icon = YiJieIcons.Play, color = OpeningColors.Indigo)
+            }
+            SmallAction("星图", onClick = onOpenTree, icon = OpeningIcons.Tree, color = OpeningColors.Ochre)
+        }
+    }
 }

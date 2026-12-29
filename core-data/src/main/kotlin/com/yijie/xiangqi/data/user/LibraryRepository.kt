@@ -43,6 +43,9 @@ class LibraryRepository(
     fun observeRepertoire(side: Side): Flow<List<RepertoireEntity>> = repertoire.observeBySide(sideValue(side))
     fun observeBooks(): Flow<List<String>> = repertoire.observeBooks()
     suspend fun movesAt(pos: Position): List<RepertoireMoveEntity> = repertoire.movesAt(pos.canonicalKey)
+    suspend fun allRepertoireMoves(): List<RepertoireMoveEntity> = repertoire.listAllMoves()
+    suspend fun recentPersonalGames(limit: Int = 20): List<UserGameEntity> =
+        games.recentPersonalGames(PersonalGameSources.LIST, limit)
     suspend fun deleteLine(id: Long) = repertoire.delete(id)
 
     suspend fun updateNotes(id: Long, notes: String) {

@@ -17,6 +17,7 @@ import com.yijie.xiangqi.data.settings.SettingsRepository
 import com.yijie.xiangqi.data.user.BackupRepository
 import com.yijie.xiangqi.data.user.LibraryRepository
 import com.yijie.xiangqi.data.user.MasteryRepository
+import com.yijie.xiangqi.data.user.SparProgressRepository
 import com.yijie.xiangqi.data.user.TrainingRepository
 import com.yijie.xiangqi.data.user.UserDatabase
 import com.yijie.xiangqi.engine.android.PikafishManager
@@ -52,11 +53,12 @@ class DataGraph private constructor(context: Context) {
     val userDb: UserDatabase by lazy { UserDatabase.build(app) }
 
     val settings: SettingsRepository by lazy { SettingsRepository.create(app) }
+    val progress: SparProgressRepository by lazy { SparProgressRepository(app) }
 
     val training: TrainingRepository by lazy { TrainingRepository(userDb, ::knowledge) }
     val mastery: MasteryRepository by lazy { MasteryRepository(userDb, ::knowledge) }
     val library: LibraryRepository by lazy { LibraryRepository(userDb) }
-    val backup: BackupRepository by lazy { BackupRepository(userDb, settings) }
+    val backup: BackupRepository by lazy { BackupRepository(userDb, settings, progress) }
 
     val pikafish: PikafishManager by lazy { PikafishManager.get(app) }
 

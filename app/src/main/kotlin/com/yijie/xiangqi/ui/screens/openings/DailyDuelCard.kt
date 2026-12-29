@@ -329,6 +329,7 @@ private fun RevengeHeroBody(
     val originTag = when (mistake.origin) {
         MistakeOrigins.OCR -> "识盘复仇"
         MistakeOrigins.EDITOR -> "摆盘复仇"
+        MistakeOrigins.SURVIVAL -> "连杀复仇"
         MistakeOrigins.GAME -> if (mistake.ply > 0) "实战第${mistake.ply}手" else "实战大漏"
         else -> "错题复仇"
     }
@@ -336,6 +337,7 @@ private fun RevengeHeroBody(
         playedCn != null -> "「$playedCn」$lossLabel"
         mistake.origin == MistakeOrigins.OCR -> "截屏识盘复仇战"
         mistake.origin == MistakeOrigins.EDITOR -> "摆盘破招复仇战"
+        mistake.origin == MistakeOrigins.SURVIVAL -> "连杀绊脚石复仇战"
         else -> "关键失误复仇战"
     }
     val hookCopy = when (tone) {

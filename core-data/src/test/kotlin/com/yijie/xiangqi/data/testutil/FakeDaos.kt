@@ -122,6 +122,7 @@ class FakeRepertoireDao : RepertoireDao {
         }
     }
     override suspend fun movesAt(key: Long) = mv.all().filter { it.positionKey == key }.sortedByDescending { it.win + it.draw + it.loss }
+    override suspend fun listAllMoves() = mv.all()
     override fun observeBooks() = mv.rows.map { m -> m.values.map { it.book }.distinct().sorted() }
     override suspend fun deleteBook(book: String) = mv.delete { it.book == book }
 }
@@ -143,6 +144,9 @@ class FakeUserGameDao : UserGameDao {
         t.all().filter { it.accuracy != null && it.userSide != null }.sortedByDescending { it.playedAt }.take(limit)
     override suspend fun recentPersonalWithAccuracy(sources: List<String>, limit: Int) =
         t.all().filter { it.source in sources && it.accuracy != null && it.userSide != null }
+            .sortedByDescending { it.playedAt }.take(limit)
+    override suspend fun recentPersonalGames(sources: List<String>, limit: Int) =
+        t.all().filter { it.source in sources && it.userSide != null }
             .sortedByDescending { it.playedAt }.take(limit)
     override suspend fun recentPersonalAnalyzed(sources: List<String>, limit: Int) =
         t.all().filter { it.source in sources && it.userSide != null && it.analysisJson != null }

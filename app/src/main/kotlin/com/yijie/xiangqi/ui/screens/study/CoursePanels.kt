@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseLesson
+import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -244,11 +245,14 @@ internal fun CourseNotesPanel(
                 )
             }
             v.quote?.takeIf { it.isNotBlank() }?.let { q ->
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    Box(Modifier.width(3.dp).fillMaxHeight().background(ink.copy(alpha = 0.7f)))
-                    Spacer(Modifier.width(8.dp))
-                    Text("黄老师原话：$q", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                val cleaned = remember(q) { CourseTranscriptSanitizer.sanitize(q) }
+                if (cleaned.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        Box(Modifier.width(3.dp).fillMaxHeight().background(ink.copy(alpha = 0.7f)))
+                        Spacer(Modifier.width(8.dp))
+                        Text("黄老师原话：$cleaned", style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    }
                 }
             }
             Spacer(Modifier.height(6.dp))

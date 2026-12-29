@@ -748,6 +748,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         val ctx = EngineContext(
             evalBeforeCp = ev.getOrNull(p - 1)?.let { it * stm.sign },
             evalAfterCp = ev.getOrNull(p)?.let { it * stm.sign },
+            plannedMoves = record.moves.drop(p).take(5),
+            ply = p,
         )
         return runCatching { MotifExplainer.explain(before, m, ctx) }.getOrNull()
     }

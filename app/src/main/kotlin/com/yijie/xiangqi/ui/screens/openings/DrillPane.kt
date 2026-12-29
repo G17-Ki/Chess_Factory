@@ -534,9 +534,20 @@ internal suspend fun buildRefutation(model: OpeningsModel, before: Position, wro
             evalAfterCp = evalAfterRed?.let { it * sign },
             pvAfter = pv,
             bestMove = expected,
+            plannedMoves = pv,
+            ply = (before.fullmoveNumber - 1) * 2 + if (mover == Side.RED) 1 else 2,
         ),
     )
-    val replyEx = reply?.let { MotifExplainer.explain(after, it, EngineContext(pvAfter = pv.drop(1))) }
+    val replyEx = reply?.let {
+        MotifExplainer.explain(
+            after, it,
+            EngineContext(
+                pvAfter = pv.drop(1),
+                plannedMoves = pv.drop(1),
+                ply = (after.fullmoveNumber - 1) * 2 + if (after.sideToMove == Side.RED) 1 else 2,
+            ),
+        )
+    }
     val pvText = if (pv.size > 1) "，续着 " + Notation.lineToChinese(after, pv.take(5)).joinToString(" ") else ""
     Refutation(
         wrong = wrong,

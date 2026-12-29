@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.data.user.SparProgressRepository
 import com.yijie.xiangqi.engine.PvInfo
 import com.yijie.xiangqi.engine.SearchResult
 import com.yijie.xiangqi.engine.Wdl
@@ -59,48 +60,40 @@ fun Wdl.redPercent(): Int = if (total == 0) 50 else (win * 100 / total)
 // ---------------------------------------------------------------- 本地进度（等级分 / 星级）
 
 /**
- * 进阶实战的小型本地进度：战术等级分、做对过的题、残局星级。
- * FSRS 卡片与作答日志仍写入用户库（TrainingRepository），这里只保存界面需要的轻量状态。
+ * 进阶实战的小型本地进度：战术等级分、做对过的题、残局星级、连杀排雷各档最佳纪录。
+ * 底层统一委托给 [SparProgressRepository]（与 SAF 全量学习档案备份共用同一存储，换机零丢失）。
  */
-class SparProgressStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("spar_progress", Context.MODE_PRIVATE)
+class SparProgressStore(private val repo: SparProgressRepository) {
+    constructor(context: Context) : this(SparProgressRepository(context))
 
     var puzzleRating: Int
-        get() = prefs.getInt(K_RATING, 1200)
-        set(v) { prefs.edit().putInt(K_RATING, v).apply() }
+        get() = repo.puzzleRating
+        set(v) { repo.puzzleRating = v }
 
     var puzzleAttempts: Int
-        get() = prefs.getInt(K_ATTEMPTS, 0)
-        set(v) { prefs.edit().putInt(K_ATTEMPTS, v).apply() }
+        get() = repo.puzzleAttempts
+        set(v) { repo.puzzleAttempts = v }
 
     val solvedPuzzles: Set<Long>
-        get() = prefs.getStringSet(K_SOLVED, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+        get() = repo.solvedPuzzles
 
-    fun markSolved(id: Long) {
-        val s = prefs.getStringSet(K_SOLVED, emptySet()).orEmpty().toMutableSet()
-        s += id.toString()
-        prefs.edit().putStringSet(K_SOLVED, s).apply()
-    }
+    fun markSolved(id: Long) = repo.markSolved(id)
 
     /** 残局 id → 最佳星级（1..3）。 */
     val endgameStars: Map<Long, Int>
-        get() = prefs.getString(K_STARS, "").orEmpty().split(',').mapNotNull {
-            val (id, st) = it.split(':').takeIf { p -> p.size == 2 } ?: return@mapNotNull null
-            (id.toLongOrNull() ?: return@mapNotNull null) to (st.toIntOrNull() ?: return@mapNotNull null)
-        }.toMap()
+        get() = repo.endgameStars
 
-    fun recordStars(id: Long, stars: Int) {
-        val m = endgameStars.toMutableMap()
-        m[id] = maxOf(m[id] ?: 0, stars)
-        prefs.edit().putString(K_STARS, m.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
-    }
+    fun recordStars(id: Long, stars: Int) = repo.recordStars(id, stars)
 
-    private companion object {
-        const val K_RATING = "puzzle_rating"
-        const val K_ATTEMPTS = "puzzle_attempts"
-        const val K_SOLVED = "puzzle_solved"
-        const val K_STARS = "endgame_stars"
-    }
+    /** 连杀排雷某档位（如 `"std5m:mixed"`）历史最高连杀题数。 */
+    fun survivalBest(key: String): Int = repo.survivalBestFor(key)
+
+    /** 连杀排雷某档位历史最高连续走对步数。 */
+    fun survivalBestStreak(key: String): Int = repo.survivalBestStreakFor(key)
+
+    /** 记录连杀排雷成绩并返回是否破纪录（绝不修改 puzzleRating）。 */
+    fun recordSurvivalResult(key: String, solved: Int, maxStreak: Int): Boolean =
+        repo.recordSurvivalResult(key, solved, maxStreak)
 }
 
 // ---------------------------------------------------------------- 图标（与 YiJieIcons 同一简笔风格）

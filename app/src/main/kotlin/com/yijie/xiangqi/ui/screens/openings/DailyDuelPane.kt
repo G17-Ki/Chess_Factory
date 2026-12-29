@@ -212,6 +212,7 @@ internal fun RevengeDuelPane(
     val originSub = when (mistake.origin) {
         MistakeOrigins.OCR -> "截屏识盘复仇 · 10 秒一雪前耻"
         MistakeOrigins.EDITOR -> "摆盘查招复仇 · 10 秒一雪前耻"
+        MistakeOrigins.SURVIVAL -> "连杀排雷绊脚石 · 10 秒一雪前耻"
         MistakeOrigins.GAME -> if (mistake.ply > 0) "实战第 ${mistake.ply} 手大漏 · 10 秒报仇" else "实战大漏复仇"
         else -> "错题复仇"
     }

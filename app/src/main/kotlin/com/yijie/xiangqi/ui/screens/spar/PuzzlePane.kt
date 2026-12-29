@@ -1,6 +1,10 @@
 package com.yijie.xiangqi.ui.screens.spar
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,6 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +64,65 @@ private fun kindLabel(kind: String): String = when (kind) {
 
 @Composable
 fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        // Tab 4 战术顶栏清晰双切：专项精练 | 连杀排雷（零新底栏 Tab）
+        PuzzleSubModeToggle(
+            selected = vm.puzzleSubMode,
+            onSelect = { vm.puzzleSubMode = it },
+        )
+        if (vm.puzzleSubMode == 1) {
+            SurvivalRushPane(vm, store, Modifier.weight(1f).fillMaxWidth())
+        } else {
+            PuzzlePracticePane(vm, store, Modifier.weight(1f).fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun PuzzleSubModeToggle(selected: Int, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val labels = listOf("专项精练", "连杀排雷")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceContainer.copy(alpha = 0.85f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        labels.forEachIndexed { idx, label ->
+            val on = idx == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (on) (if (idx == 1) crimson.copy(alpha = 0.18f) else scheme.primaryContainer) else Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(idx) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 14.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    color = when {
+                        on && idx == 1 -> crimson
+                        on -> scheme.onPrimaryContainer
+                        else -> scheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier = Modifier) {
     val pm = vm.puzzles
     val graph = LocalDataGraph.current
     val feedback = LocalGameFeedback.current
