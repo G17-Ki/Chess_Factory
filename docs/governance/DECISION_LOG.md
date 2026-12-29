@@ -176,3 +176,19 @@
   3. **根治创始人实机反馈 `FB-002`（纯离线开局前瞻与讲义按步锚定）**：采纳方案 1（零 DB 重建、`<1ms/步`）——构建 5 层确定性 `OpeningIntentExplainer`、彻底修复 `炮二平五` 假 `PIN` 误报、大幅降权 `MOBILITY` 并封禁开局套话复读、全链路（含 `SkeletonSprintPane` 与 `StudyPanels`）接入 `CoachNarrator` 双风格，并以「局部窗口双招共现」零幻觉门禁将 48/48 讲零错字 `course_lessons.notes` 按步锚定到关键拐点，辅以轻量 `CourseTranscriptSanitizer` 清洗 `ply == 0` 的 ASR 错字；硬卡 7 条 JVM 量化回归断言。
   4. **内测封版收口体检**：扩展 `BackupRepository` 兼容可选 `ProgressDto`（补齐 `SparProgressStore` 含连杀纪录与 3A/3B `SettingsDto` 字段，保证 v1 备份零破坏、恢复零丢失）、启动自动清理 >24h 临时缓存（`share_cards/` 与 `ocr_*`）、验证长时引擎复盘内存与进程回收、完成三主题终检；严守 `UserDatabase version = 1`、零第 6 Tab、零付费墙与云账号（`DEC-001`、`DEC-002`）。
 - **决策思路**：以零膨化的纯离线工程打透内测闭环最后一公里——用 5 分钟多档连杀拉爆算力黏性、用实战加权盲区扫描收服 Pro 棋手、用去敷衍化开局前瞻彻底立住《弈阶》“懂棋活人私教”灵魂，同时把 SAF 备份最后一块数据拼图补齐，为内测封版画上 98 分句号。
+
+---
+
+## DEC-011 · 创始人拍板 APK 改发 GitHub Releases 远程交付 + 方案 B《布局一点通》48 讲原声逐着精讲与 Cycle 3C 回灌立项
+
+- **日期**：2026-12-29
+- **参与人**：创始人（Founder）、合作创始人（Co-Founder）
+- **状态**：已生效（48 讲验收稿已全量生成并推送至 `dc77e79` 待创始人抽验；桌面旧 APK 已清除；Cycle 3B 过验后首版 GitHub Release 即将发布）
+- **触发背景**：
+  1. 创始人就《布局一点通》48 讲原视频盘点后，明确选择 **方案 B**：利用桌面现存 48 集原视频与 48 份带时间戳完整原声逐字稿（23.9 万字），先按 C08 标杆格式全量产出 48 讲逐着精讲验收稿供创始人审定，审定后再回灌知识库 `lines.comments` 与纠偏后的 `source_quote`；
+  2. 创始人因经常不在 Windows 主机旁，明确指示：**删除此前放在 Windows 桌面的历史 APK，今后所有验收通过的封版安装包统一发布至远程仓库 `G17-Ki/Chess_Factory` Releases 供远程下载**。
+- **决策内容**：
+  1. **构建产物交付渠道切换**：废弃本地 Windows 桌面拷包流程（已清除历史 2C/3A 桌面 APK）；今后每轮通过独立真机终审的封版 APK，均通过 `gh release create` 发布至 GitHub 远程仓库 Releases，随附变更说明、校验 SHA-256 与直接下载链接；
+  2. **48 讲原声逐着精讲双源严校交付（已完稿待审）**：已按 C08 标杆完成全套 **48 / 48 讲、655 条视频核验变例、121.8 万字**精讲验收稿（同步纠偏旧库 197 条 `source_quote` 段落漂移与全部 ASR 错别字，0 禁用套话），并推送至 `docs/courses/huangdanqing_48_lessons/`（`dc77e79`）支持远程手机/网页在线翻阅；
+  3. **Post-3B 排期（Cycle 3C 内容回灌专项）**：待创始人完成 48 讲验收稿抽验拍板后，立项 **Cycle 3C** 将 4,203 行精炼逐着文案与纠偏原话批量回灌 `content/huangdanqing-moves/C*.json` 并重建 `xiangqi_knowledge.db`（配合 `meta.built_at` 触发真机零损热更新），让 App 内《布局一点通》直出黄老师本人原味逐着精讲。
+- **决策思路**：把“离线规则前瞻（Cycle 3B，普适全棋局）”与“48 讲原声大师精讲（方案 B / Cycle 3C，深耕核心课程）”形成互补双引擎，同时全面切换至 GitHub 远程文档阅览 + GitHub Release 远程装包工作流，彻底摆脱对单台物理电脑的依赖。
