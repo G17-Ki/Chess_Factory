@@ -61,14 +61,17 @@ class SettingsRepositoryTest {
                 sparringHideWdl = true, proMode = true, coachTone = CoachTone.CALM,
                 trainingRank = Rank.L7, dailyGoal = 55, dailyNewCardLimit = 20, mirrorRandom = true, reflexTimeLimitSec = 5,
                 onboarded = true, courseFolderUri = "content://tree/primary%3AMovies", watchedLessons = setOf("C05", "C22.2"),
-                lastLessonId = "C07", dailyTrapTier = DailyTrapTier.L7_PLUS, dailyTrapSolvedDay = 20_500L,
+                learnedCourseVars = setOf("HDQ-C08-01", "HDQ-C08-02"), lastLessonId = "C07", lastCourseVarId = "HDQ-C08-02",
+                dailyTrapTier = DailyTrapTier.L7_PLUS, dailyTrapSolvedDay = 20_500L,
                 dailyTrapSolvedId = 42L, dailyTrapStreak = 7, recentDailyTraps = setOf("20500:42", "20499:18"),
             )
         }
         val s = r.current()
         assertEquals("content://tree/primary%3AMovies", s.courseFolderUri)
         assertEquals(setOf("C05", "C22.2"), s.watchedLessons)
+        assertEquals(setOf("HDQ-C08-01", "HDQ-C08-02"), s.learnedCourseVars)
         assertEquals("C07", s.lastLessonId)
+        assertEquals("HDQ-C08-02", s.lastCourseVarId)
         assertEquals(DailyTrapTier.L7_PLUS, s.dailyTrapTier)
         assertEquals(DailyTrapTier.L7_PLUS, s.effectiveDailyTrapTier)
         assertEquals(20_500L, s.dailyTrapSolvedDay)

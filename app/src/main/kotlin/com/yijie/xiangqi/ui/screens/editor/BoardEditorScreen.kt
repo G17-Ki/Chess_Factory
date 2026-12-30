@@ -361,7 +361,7 @@ fun BoardEditorOverlay(
                     proMode = prefs.proMode,
                     onOpenTrap = { id -> nav.open(NavRequest.Trap(id)); onDismiss() },
                     onOpenCourse = { lessonId, varId ->
-                        nav.open(NavRequest.Study(lessonId = lessonId, variationId = varId, autoSeek = true))
+                        nav.open(NavRequest.Course(lessonId = lessonId, variationId = varId, autoSeek = true))
                         onDismiss()
                     },
                     onPlayMove = { mv ->

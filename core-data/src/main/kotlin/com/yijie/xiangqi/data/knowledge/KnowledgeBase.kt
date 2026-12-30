@@ -152,6 +152,12 @@ class KnowledgeBase(private val db: SqlDb, cacheSize: Int = 4096) : OpeningSourc
         return queryCourseVars("$where ORDER BY c.seq, v.sort", args)
     }
 
+    /** 按课程名称（对应 `course_lessons.course`）读取该课程系列的全部逐着变化，按讲次与变例顺序返回。 */
+    fun courseVariationsByCourse(course: String): List<CourseVariation> {
+        if (!hasCourses) return emptyList()
+        return queryCourseVars("WHERE c.course = ? ORDER BY c.seq, v.sort", listOf(course))
+    }
+
     /** 某条线路（lines.id）对应的课程变化（若该线来自视频课程）。 */
     fun courseVariationByLineId(lineId: Long): CourseVariation? {
         if (!hasCourses) return null

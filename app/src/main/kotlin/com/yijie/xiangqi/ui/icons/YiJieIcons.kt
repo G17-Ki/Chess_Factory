@@ -29,6 +29,18 @@ object YiJieIcons {
             }
         }.build()
 
+    /** 课程书院：带卷首签条的典籍讲堂。 */
+    val Courses: ImageVector by lazy {
+        icon("courses") {
+            moveTo(4.5f, 5f); horizontalLineTo(19.5f); verticalLineTo(19.5f); horizontalLineTo(4.5f); close()
+            moveTo(8.5f, 5f); verticalLineTo(19.5f)
+            moveTo(11.5f, 9f); horizontalLineTo(16.8f)
+            moveTo(11.5f, 12.5f); horizontalLineTo(16.8f)
+            moveTo(11.5f, 16f); horizontalLineTo(15f)
+            moveTo(14.5f, 3f); verticalLineTo(5f)
+        }
+    }
+
     /** 开局背谱：展开的卷轴书。 */
     val Openings: ImageVector by lazy {
         icon("openings") {

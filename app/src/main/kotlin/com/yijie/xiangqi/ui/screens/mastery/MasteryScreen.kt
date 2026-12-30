@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.data.user.MasterySnapshot
 import com.yijie.xiangqi.ui.components.ScreenHeader
-import com.yijie.xiangqi.ui.nav.AppTab
-import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.MasterySection
 import com.yijie.xiangqi.ui.nav.NavRequest
@@ -57,16 +57,21 @@ private fun MasterySection.label() = when (this) {
  * 顶部分段条置于抬头正下方，与「进阶实战」风格统一，消灭底部双栏叠放。接受 [NavRequest.Mastery] 跳转到指定分区。
  */
 @Composable
-fun MasteryScreen(modifier: Modifier = Modifier) {
+fun MasteryScreen(
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val graph = LocalDataGraph.current
+    val nav = LocalAppNavigator.current
     val snapshot by remember { graph.mastery.observe() }.collectAsState(null as MasterySnapshot?)
     val settings by remember { graph.settings.settings }.collectAsState(null as Settings?)
     var section by rememberSaveable { mutableStateOf(MasterySection.OVERVIEW) }
     var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.LOOK) }
     var drill by remember { mutableStateOf<DrillRequest?>(null) }
 
-    ConsumeNavRequests(AppTab.MASTERY) { req ->
-        if (req is NavRequest.Mastery) {
+    val pendingMastery = nav.pendingMastery
+    LaunchedEffect(pendingMastery) {
+        nav.consumeMastery()?.let { req ->
             drill = null
             section = req.section
             req.settingsTab?.let { name ->
@@ -82,9 +87,13 @@ fun MasteryScreen(modifier: Modifier = Modifier) {
         return
     }
 
+    if (onBack != null) {
+        BackHandler { onBack() }
+    }
+
     Column(modifier.fillMaxSize()) {
         val s = snapshot
-        ScreenHeader("段位成长", subtitle(section, s, settings)) {
+        ScreenHeader("段位成长", subtitle(section, s, settings), onBack = onBack) {
             if (s != null) RankSeal(MasteryLogic.sealLabel(s.currentRank), lit = true, size = 38.dp, fontSize = 13.sp)
         }
         SectionBar(section) { section = it }

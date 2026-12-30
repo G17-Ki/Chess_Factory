@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,12 +50,14 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.data.DataGraph
 import com.yijie.xiangqi.data.knowledge.BookLine
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.knowledge.LineKinds
 import com.yijie.xiangqi.data.user.CardSources
 import com.yijie.xiangqi.data.user.ReviewItem
+import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.explain.AnchoredNote
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.CoachTone
@@ -93,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 速背中一步的导读信息。 */
@@ -372,7 +376,7 @@ internal fun kindLabel(kind: String) = when (kind) {
 
 private enum class SprintPhase { LEARN, QUIZ, DONE }
 
-/** 一次速背：导读（逐步讲解战略意图与课程原注）→ 默写（对手自动应着）→ 记入 FSRS。 */
+/** 一次速背（开局 Tab 便捷包装，委托通用 [SprintSession]）。 */
 @Composable
 internal fun SprintSession(
     model: OpeningsModel,
@@ -383,12 +387,48 @@ internal fun SprintSession(
     initialPly: Int = 0,
     lessonVars: List<CourseVariation> = emptyList(),
     onSwitchCourseVar: ((CourseVariation, Int) -> Unit)? = null,
+    onQuizCompleted: (() -> Unit)? = null,
+    onExit: () -> Unit,
+    onOpenTree: (OpeningsPage.Tree) -> Unit,
+) = SprintSession(
+    graph = model.graph,
+    trainingRank = model.settings.trainingRank,
+    kb = kb,
+    line = line,
+    side = side,
+    courseVar = courseVar,
+    initialPly = initialPly,
+    lessonVars = lessonVars,
+    blurb = model.system(line.systemId)?.system?.blurb,
+    onSwitchCourseVar = onSwitchCourseVar,
+    onQuizCompleted = onQuizCompleted,
+    onToast = model::toast,
+    onExit = onExit,
+    onOpenTree = onOpenTree,
+)
+
+/** 一次速背：导读（逐步讲解战略意图与课程原注）→ 默写（对手自动应着）→ 记入 FSRS；[课程] 与 [开局] 双端复用。 */
+@Composable
+internal fun SprintSession(
+    graph: DataGraph,
+    trainingRank: Rank,
+    kb: KnowledgeBase,
+    line: BookLine,
+    side: Side,
+    courseVar: CourseVariation? = null,
+    initialPly: Int = 0,
+    lessonVars: List<CourseVariation> = emptyList(),
+    blurb: String? = null,
+    onSwitchCourseVar: ((CourseVariation, Int) -> Unit)? = null,
+    onQuizCompleted: (() -> Unit)? = null,
+    onToast: (String) -> Unit = {},
     onExit: () -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
 ) {
     val feedback = LocalGameFeedback.current
     val navigator = LocalAppNavigator.current
     val prefs = LocalAppPreferences.current
+    val scope = rememberCoroutineScope()
     val start = remember(line) { Fen.parse(line.startFen, strict = false) }
     val moves = remember(line) { OpeningLogic.legalPrefix(line.startFen, line.moves.take(sprintPlies(line))) }
     val record = remember(line) { GameRecord.of(start, moves) }
@@ -455,34 +495,39 @@ internal fun SprintSession(
             hint = false
         }
     }
-    // 完成后写入 FSRS（建卡 + 逐卡判分），据此推进掌握度与解锁
+    // 完成后写入 FSRS（建卡 + 逐卡判分），据此推进掌握度与解锁，同时回调课程变例进度同步
     LaunchedEffect(phase) {
         if (phase != SprintPhase.DONE || saved != null) return@LaunchedEffect
-        model.launch {
-            val training = model.graph.training
-            training.addLine(line, side, model.settings.trainingRank, withMirror = false)
-            val sideStr = OpeningLogic.sideValue(side)
-            val cards = training.observeCardsOfKind(CardKind.OPENING).first()
-                .filter { it.source == CardSources.LINE && it.sourceId == line.id && it.userSide == sideStr && !it.mirrored }
-                .associateBy { it.step }
-            var n = 0
-            for (i in moves.indices) {
-                val played = firstPlayed[i] ?: continue
-                val card = cards[i] ?: continue
-                training.submit(
-                    ReviewItem(card, card.fen, card.acceptedMoves, false, 0.0),
-                    playedMove = played.uci,
-                    latencyMs = latency[i] ?: 0L,
-                    retries = retries[i] ?: 0,
-                    usedHint = i in hinted,
-                    timedOut = false,
-                    cpLoss = null,
-                    engineAccepted = false,
-                )
-                n++
+        scope.launch {
+            runCatching {
+                val training = graph.training
+                training.addLine(line, side, trainingRank, withMirror = false)
+                val sideStr = OpeningLogic.sideValue(side)
+                val cards = training.observeCardsOfKind(CardKind.OPENING).first()
+                    .filter { it.source == CardSources.LINE && it.sourceId == line.id && it.userSide == sideStr && !it.mirrored }
+                    .associateBy { it.step }
+                var n = 0
+                for (i in moves.indices) {
+                    val played = firstPlayed[i] ?: continue
+                    val card = cards[i] ?: continue
+                    training.submit(
+                        ReviewItem(card, card.fen, card.acceptedMoves, false, 0.0),
+                        playedMove = played.uci,
+                        latencyMs = latency[i] ?: 0L,
+                        retries = retries[i] ?: 0,
+                        usedHint = i in hinted,
+                        timedOut = false,
+                        cpLoss = null,
+                        engineAccepted = false,
+                    )
+                    n++
+                }
+                saved = "已记入 FSRS：$n 张卡"
+                onQuizCompleted?.invoke()
+                onToast("「${line.name}」速背完成，$n 张卡已排入复习")
+            }.onFailure {
+                onToast("记录失败：${it.message}")
             }
-            saved = "已记入 FSRS：$n 张卡"
-            model.toast("「${line.name}」速背完成，$n 张卡已排入复习")
         }
     }
 
@@ -510,7 +555,7 @@ internal fun SprintSession(
                 if (courseVar != null) {
                     SmallAction(
                         "看视频",
-                        onClick = { navigator.open(NavRequest.Study(lessonId = courseVar.lessonId, variationId = courseVar.id, autoSeek = true)) },
+                        onClick = { navigator.open(NavRequest.Course(lessonId = courseVar.lessonId, variationId = courseVar.id, autoSeek = true)) },
                         icon = YiJieIcons.Play,
                         color = OpeningColors.Indigo,
                     )
@@ -572,7 +617,7 @@ internal fun SprintSession(
                         line = line,
                         infos = infos,
                         ply = ply,
-                        blurb = model.system(line.systemId)?.system?.blurb,
+                        blurb = blurb,
                         courseVar = courseVar,
                         proMode = prefs.proMode,
                         branchSnapshot = branchSnapshot,
@@ -693,7 +738,7 @@ private fun LearnNotes(
             "${(ply + 1) / 2}. ${if (ply % 2 == 0) "… " else ""}${info.chinese}",
             fontFamily = BrandKaiFamily,
             fontSize = 22.sp,
-            color = if (ply % 2 == 1) palette.redInk else scheme.onSurface,
+            color = if (ply % 2 == 1) crimson else scheme.onSurface,
         )
         if (useAuthoritative) {
             val isVoice = stepNote!!.source == StepNoteSource.ORIGINAL_VOICE

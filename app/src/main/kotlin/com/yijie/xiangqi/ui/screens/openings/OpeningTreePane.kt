@@ -406,7 +406,7 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                                 }
                             },
                             onVideo = {
-                                navigator.open(NavRequest.Study(lessonId = h.lessonId, variationId = h.varId, autoSeek = true))
+                                navigator.open(NavRequest.Course(lessonId = h.lessonId, variationId = h.varId, autoSeek = true))
                             },
                         )
                     }

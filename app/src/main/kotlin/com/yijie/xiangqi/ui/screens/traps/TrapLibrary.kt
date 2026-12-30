@@ -41,6 +41,7 @@ import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.LocalReplayOnboarding
+import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.ProModePill
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
@@ -66,8 +67,10 @@ internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
                 proMode = proMode,
                 onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
             )
-            Spacer(Modifier.width(6.dp))
-            StatusPill(if (due > 0) "待复习 $due" else "复习已清", color = if (due > 0) crimson else scheme.tertiary)
+            Spacer(Modifier.width(5.dp))
+            StatusPill(if (due > 0) "待复习 $due" else "已清", color = if (due > 0) crimson else scheme.tertiary)
+            Spacer(Modifier.width(5.dp))
+            MasteryProfileChip()
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item("role") {

@@ -712,7 +712,7 @@ internal fun CourseNotesPanel(
 }
 
 @Composable
-private fun NoteBlockView(b: NoteBlock) {
+internal fun NoteBlockView(b: NoteBlock) {
     val scheme = MaterialTheme.colorScheme
     when (b) {
         is NoteBlock.Heading -> Text(

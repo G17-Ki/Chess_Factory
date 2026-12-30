@@ -96,6 +96,7 @@ import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.screens.courses.CourseProgressLogic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -315,12 +316,12 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 }
             } else {
                 val headerTitle = when {
-                    guessOn && lesson != null -> "第${lesson.id.removePrefix("HDQ-C")}讲 · 猜招打谱"
-                    else -> vm.game?.title?.let { if (it.length > 16) it.take(16) + "…" else it } ?: "课程研习"
+                    guessOn && lesson != null -> CourseProgressLogic.formatGuessTitle(lesson)
+                    else -> vm.game?.title?.let { if (it.length > 16) it.take(16) + "…" else it } ?: "高速打谱"
                 }
                 ScreenHeader(
                     title = headerTitle,
-                    subtitle = vm.loading ?: vm.game?.subtitle ?: "视频课程 · 打谱 · 复盘",
+                    subtitle = vm.loading ?: vm.game?.subtitle ?: "我的棋谱 · 名局库 · 复盘分析",
                     modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
                 ) {
                     StatusPill(
@@ -370,7 +371,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
             val viewport = maxHeight
             val boardHeight = when {
                 videoOpen -> (viewport - 2.dp).coerceAtLeast(180.dp)
-                guessOn -> (viewport * 0.50f).coerceIn(224.dp, 298.dp)
+                guessOn -> (viewport * 0.44f).coerceIn(206.dp, 272.dp)
                 lesson != null -> (viewport * 0.52f).coerceIn(236.dp, 316.dp)
                 else -> (viewport - 52.dp).coerceAtLeast(260.dp)
             }
@@ -499,11 +500,11 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                         onSelectPly = { jumpToPly(it, scrollTop = true) },
                         onOpenCourseVideo = { off ->
                             playing = false
-                            showVideo = true
-                            vm.openLesson(off.hit.lessonId, off.hit.varId, autoSeek = true)
+                            nav.open(NavRequest.Course(lessonId = off.hit.lessonId, variationId = off.hit.varId, autoSeek = true))
                         },
                         onPracticeCourseVar = { off ->
-                            nav.open(NavRequest.Opening(lineId = off.hit.lineId, courseVarId = off.hit.varId))
+                            playing = false
+                            nav.open(NavRequest.Course(lessonId = off.hit.lessonId, variationId = off.hit.varId))
                         },
                     )
                     CoachPanel(vm)
@@ -540,7 +541,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 )
             }
             ToolBar(Modifier.padding(bottom = if (videoOpen) 2.dp else 6.dp)) {
-                ToolButton(StudyIcons.Library, "课程", onClick = { libraryTab = 0; showLibrary = true })
+                ToolButton(StudyIcons.Library, "棋库", onClick = { libraryTab = 0; showLibrary = true })
                 ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
                 ToolButton(
                     YiJieIcons.Decisive, "胜负手",
@@ -590,8 +591,8 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                             openBoardEditor(com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed(initialFen = fen, startMode = com.yijie.xiangqi.ui.screens.editor.EditorMode.SETUP_POSITION, sourceLabel = "来自打谱台当前局面"))
                         })
                         DropdownMenuItem(text = { Text("导入本地文件…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
-                        DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
-                        DropdownMenuItem(text = { Text("名局库（进阶）…") }, onClick = { menu = false; showMasters = true })
+                        DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 0; showLibrary = true })
+                        DropdownMenuItem(text = { Text("名局库…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
                         if (vm.branched) {
                             DropdownMenuItem(text = { Text("回到原谱主线") }, onClick = { menu = false; vm.backToMainline() })
                         }
@@ -623,10 +624,9 @@ fun StudyScreen(modifier: Modifier = Modifier) {
         )
     }
     if (showLibrary) StudyLibrarySheet(
-        vm, onDismiss = { showLibrary = false }, initialTab = libraryTab,
-        watched = settings.watchedLessons, folderChosen = settings.courseFolderUri != null,
-        onPickFolder = pickFolder, onRescan = { vm.scanVideos(context, settings.courseFolderUri, force = true) },
-        onOpenMasters = { showMasters = true },
+        vm = vm,
+        onDismiss = { showLibrary = false },
+        initialTab = libraryTab,
     )
     if (showMasters) MasterLibrarySheet(vm, onDismiss = { showMasters = false })
     if (pickGuess) GuessSidePicker(
@@ -641,7 +641,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
 
 /** 本步的变着与“回到原谱”。 */
 @Composable
-private fun VariationRow(vm: StudyViewModel) {
+internal fun VariationRow(vm: StudyViewModel) {
     val g = vm.game ?: return
     val vars = if (vm.branched) emptyList() else g.variations[vm.ply].orEmpty()
     if (vars.isEmpty() && !vm.branched) return
@@ -660,7 +660,7 @@ private fun VariationRow(vm: StudyViewModel) {
 
 /** 紧凑步进条（34dp）：‹ / 进度细条 / X/Y / › / 自动（可选倍速切换），保障视频态与课程零滚屏首屏空间。 */
 @Composable
-private fun MiniPlyBar(
+internal fun MiniPlyBar(
     ply: Int,
     maxPly: Int,
     playing: Boolean,

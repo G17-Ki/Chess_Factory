@@ -46,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,11 +81,15 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
+import com.yijie.xiangqi.ui.nav.LocalMasteryBadge
+import com.yijie.xiangqi.ui.nav.MasteryBadgeState
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.screens.courses.CoursesScreen
 import com.yijie.xiangqi.ui.screens.editor.BoardCropOverlay
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorOverlay
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed
 import com.yijie.xiangqi.ui.screens.editor.EditorMode
+import com.yijie.xiangqi.ui.screens.mastery.MasteryLogic
 import com.yijie.xiangqi.ui.screens.mastery.MasteryScreen
 import com.yijie.xiangqi.ui.screens.onboarding.OnboardingOverlay
 import com.yijie.xiangqi.ui.screens.openings.OpeningsScreen
@@ -110,11 +115,11 @@ val LocalOpenImportHub = staticCompositionLocalOf<() -> Unit> { {} }
 
 private val AppTab.icon: ImageVector
     get() = when (this) {
+        AppTab.COURSES -> YiJieIcons.Courses
         AppTab.OPENINGS -> YiJieIcons.Openings
         AppTab.TRAPS -> YiJieIcons.Traps
         AppTab.STUDY -> YiJieIcons.Study
         AppTab.SPAR -> YiJieIcons.Spar
-        AppTab.MASTERY -> YiJieIcons.Mastery
     }
 
 private data class ManualCropRequest(
@@ -144,6 +149,14 @@ fun YiJieAppShell(
     var showReplayOnboarding by remember { mutableStateOf(false) }
     var editorSeed by remember { mutableStateOf<BoardEditorSeed?>(null) }
     var showImportHub by remember { mutableStateOf(false) }
+    val masterySnapshot by remember(graph) { graph.mastery.observe() }.collectAsState(initial = null)
+    val openMistakes by remember(graph) { graph.training.observeOpenMistakes() }.collectAsState(initial = emptyList())
+    val masteryBadge = remember(masterySnapshot, openMistakes.size) {
+        MasteryBadgeState(
+            rankLabel = masterySnapshot?.let { MasteryLogic.sealLabel(it.currentRank) } ?: "业5",
+            openMistakeCount = openMistakes.size,
+        )
+    }
 
     // Android 10+ 合规前台剪贴板嗅探状态
     val deduper = remember { ClipboardDeduper(maxEntries = 20) }
@@ -372,6 +385,7 @@ fun YiJieAppShell(
         LocalOpenBoardEditor provides { seed -> editorSeed = seed },
         LocalOpenImportHub provides { showImportHub = true },
         LocalToolBarCount provides activeToolBarCount,
+        LocalMasteryBadge provides masteryBadge,
     ) {
         Box(
             Modifier
@@ -417,19 +431,39 @@ fun YiJieAppShell(
                 ) { tab ->
                     val m = Modifier.fillMaxSize()
                     when (tab) {
+                        AppTab.COURSES -> CoursesScreen(m)
                         AppTab.OPENINGS -> OpeningsScreen(m)
                         AppTab.TRAPS -> TrapLabScreen(m)
                         AppTab.STUDY -> StudyScreen(m)
                         AppTab.SPAR -> SparScreen(m)
-                        AppTab.MASTERY -> MasteryScreen(m)
                     }
                 }
             }
 
-            // 克制单行浮条：实战陪练 Tab 自动隐藏；详情底栏页（ToolBar 可见时）停靠顶栏下方避免遮挡操作按钮
+            // 全局全屏「段位成长 · 我的」浮层（由各主 Tab 顶栏右上角常驻印章或 NavRequest.Mastery 呼出）
+            AnimatedVisibility(
+                visible = nav.masteryOverlay,
+                enter = fadeIn(tween(200)),
+                exit = fadeOut(tween(150)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(theme.backdrop))
+                        .statusBarsPadding()
+                        .navigationBarsPadding(),
+                ) {
+                    MasteryScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onBack = { nav.closeMastery() },
+                    )
+                }
+            }
+
+            // 克制单行浮条：实战陪练 Tab 或全屏段位页自动隐藏；详情底栏页（ToolBar 可见时）停靠顶栏下方避免遮挡操作按钮
             val dockAtTop = activeToolBarCount.intValue > 0
             val showClipBar = (linkFetching || (clipCandidate != null && nav.tab != AppTab.SPAR)) &&
-                editorSeed == null && !showColdStartOnboarding && !showReplayOnboarding && !showImportHub
+                !nav.masteryOverlay && editorSeed == null && !showColdStartOnboarding && !showReplayOnboarding && !showImportHub
             AnimatedVisibility(
                 visible = showClipBar,
                 enter = slideInVertically { if (dockAtTop) -it / 2 else it / 2 } + fadeIn(tween(180)),

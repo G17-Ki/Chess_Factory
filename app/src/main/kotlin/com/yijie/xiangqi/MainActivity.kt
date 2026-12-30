@@ -125,10 +125,15 @@ class MainActivity : ComponentActivity() {
         return null
     }
 
-    /** 当前 Tab 跨配置变更/进程重建保留；跨页请求为瞬时状态不保存。 */
+    /** 当前 Tab 按枚举名跨配置变更/进程重建安全保留；跨页请求与全屏浮层为瞬时状态不保存。 */
     @Composable
     private fun rememberSaveableNavigator(): AppNavigator =
-        rememberSaveable(saver = Saver<AppNavigator, Int>(save = { it.tab.ordinal }, restore = { AppNavigator(AppTab.entries[it]) })) {
+        rememberSaveable(
+            saver = Saver<AppNavigator, String>(
+                save = { it.tab.name },
+                restore = { AppNavigator.fromSavedTabName(it) },
+            ),
+        ) {
             AppNavigator()
         }
 

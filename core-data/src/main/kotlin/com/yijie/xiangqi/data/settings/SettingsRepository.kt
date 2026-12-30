@@ -114,8 +114,12 @@ data class Settings(
     val courseFolderUri: String? = null,
     /** 已学完的课程讲次 id（如 "C05"）。 */
     val watchedLessons: Set<String> = emptySet(),
+    /** 已学完的课程变例 id（如 "C08-V1"），用于单讲全变招逐条进度与断点续学。 */
+    val learnedCourseVars: Set<String> = emptySet(),
     /** 最近打开的课程讲次 id。 */
     val lastLessonId: String? = null,
+    /** 最近学习的课程变例 id。 */
+    val lastCourseVarId: String? = null,
     /** 最近一次标记“已学完”课程的本地自然日（LocalDate.toEpochDay()，0 表示未记录）。 */
     val lastLessonWatchedDay: Long = 0L,
     /** 首页「今日一刀」手动选择的 3 档段位（null 时跟随 trainingRank 映射）。 */
@@ -186,7 +190,9 @@ class SettingsRepository(
             onboarded = p[K.ONBOARDED] ?: d.onboarded,
             courseFolderUri = p[K.COURSE_DIR]?.takeIf { it.isNotBlank() },
             watchedLessons = p[K.WATCHED] ?: d.watchedLessons,
+            learnedCourseVars = p[K.LEARNED_COURSE_VARS] ?: d.learnedCourseVars,
             lastLessonId = p[K.LAST_LESSON]?.takeIf { it.isNotBlank() },
+            lastCourseVarId = p[K.LAST_COURSE_VAR]?.takeIf { it.isNotBlank() },
             lastLessonWatchedDay = p[K.LAST_LESSON_WATCHED_DAY] ?: d.lastLessonWatchedDay,
             dailyTrapTier = p[K.DAILY_TRAP_TIER]?.let { n -> DailyTrapTier.entries.firstOrNull { it.name == n } },
             dailyTrapSolvedDay = p[K.DAILY_TRAP_SOLVED_DAY] ?: d.dailyTrapSolvedDay,
@@ -248,7 +254,9 @@ class SettingsRepository(
         p[K.ONBOARDED] = s.onboarded
         if (s.courseFolderUri.isNullOrBlank()) p.remove(K.COURSE_DIR) else p[K.COURSE_DIR] = s.courseFolderUri
         p[K.WATCHED] = s.watchedLessons
+        p[K.LEARNED_COURSE_VARS] = s.learnedCourseVars
         if (s.lastLessonId.isNullOrBlank()) p.remove(K.LAST_LESSON) else p[K.LAST_LESSON] = s.lastLessonId
+        if (s.lastCourseVarId.isNullOrBlank()) p.remove(K.LAST_COURSE_VAR) else p[K.LAST_COURSE_VAR] = s.lastCourseVarId
         if (s.lastLessonWatchedDay <= 0L) p.remove(K.LAST_LESSON_WATCHED_DAY) else p[K.LAST_LESSON_WATCHED_DAY] = s.lastLessonWatchedDay
         if (s.dailyTrapTier == null) p.remove(K.DAILY_TRAP_TIER) else p[K.DAILY_TRAP_TIER] = s.dailyTrapTier.name
         if (s.dailyTrapSolvedDay <= 0L) p.remove(K.DAILY_TRAP_SOLVED_DAY) else p[K.DAILY_TRAP_SOLVED_DAY] = s.dailyTrapSolvedDay
@@ -302,7 +310,9 @@ class SettingsRepository(
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val COURSE_DIR = stringPreferencesKey("course_folder_uri")
         val WATCHED = stringSetPreferencesKey("course_watched")
+        val LEARNED_COURSE_VARS = stringSetPreferencesKey("course_learned_vars")
         val LAST_LESSON = stringPreferencesKey("course_last_lesson")
+        val LAST_COURSE_VAR = stringPreferencesKey("course_last_var")
         val LAST_LESSON_WATCHED_DAY = longPreferencesKey("course_last_lesson_watched_day")
         val DAILY_TRAP_TIER = stringPreferencesKey("daily_trap_tier")
         val DAILY_TRAP_SOLVED_DAY = longPreferencesKey("daily_trap_solved_day")

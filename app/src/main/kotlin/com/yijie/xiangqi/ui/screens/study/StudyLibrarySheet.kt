@@ -77,8 +77,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 棋库面板：视频课程（默认）/ 我的棋谱 / 全能导入。
- * 2,400 局名局库属于进阶内容，不在这里占主位：从课程目录末尾或“更多 › 名局库（进阶）”进入 [MasterLibrarySheet]。
+ * 打谱台棋库面板（DEC-014 去重）：我的棋谱 / 名局库 / 全能导入。
+ * 视频课程已收归顶层 [课程] Tab 统一承载，打谱台回归纯粹的复盘分析、名局检索与全能导局工作台。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,30 +86,20 @@ fun StudyLibrarySheet(
     vm: StudyViewModel,
     onDismiss: () -> Unit,
     initialTab: Int = 0,
-    watched: Set<String> = emptySet(),
-    folderChosen: Boolean = false,
-    onPickFolder: () -> Unit = {},
-    onRescan: () -> Unit = {},
-    onOpenMasters: () -> Unit = {},
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, 2)) }
     val height = LocalConfiguration.current.screenHeightDp.dp * 0.86f
-    LaunchedEffect(Unit) { vm.loadCourses() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
         Column(Modifier.fillMaxWidth().height(height)) {
             PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                listOf("视频课程", "我的棋谱", "全能导入").forEachIndexed { i, t ->
+                listOf("我的棋谱", "名局库", "全能导入").forEachIndexed { i, t ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) })
                 }
             }
             when (tab) {
-                0 -> CourseLibraryPane(
-                    vm, watched, folderChosen, onPickFolder, onRescan,
-                    onOpen = { vm.openLesson(it.id); onDismiss() },
-                    onOpenMasters = { onDismiss(); onOpenMasters() },
-                )
-                1 -> UserGamesPane(vm, onOpen = { vm.openUser(it); onDismiss() })
+                0 -> UserGamesPane(vm, onOpen = { vm.openUser(it); onDismiss() })
+                1 -> MasterGamesPane(vm, onOpen = { vm.openMaster(it); onDismiss() })
                 else -> ImportPane(vm, onOpened = onDismiss)
             }
         }

@@ -979,13 +979,13 @@ internal fun GuessPanel(vm: StudyViewModel) {
     val t = vm.tally
     val r = vm.record
     SectionCard("猜招打谱 · ${vm.guessSides.label}") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ScoreCell("吻合度", "${t.matchRate}%", Modifier.weight(1f))
             ScoreCell("命中大师", "${t.hits}/${t.attempts}", Modifier.weight(1f))
             ScoreCell("同引擎", "${t.engineHits}", Modifier.weight(1f))
             ScoreCell("平均损失", t.avgLoss?.let { "$it" } ?: "—", Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         when (val ph = vm.guessPhase) {
             is GuessPhase.Waiting -> when {
                 vm.ply >= r.size -> {
@@ -1020,10 +1020,10 @@ internal fun GuessPanel(vm: StudyViewModel) {
 private fun ScoreCell(label: String, value: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant.copy(alpha = 0.6f)).padding(vertical = 8.dp),
+        modifier.clip(RoundedCornerShape(10.dp)).background(scheme.surfaceVariant.copy(alpha = 0.6f)).padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
     }
 }
@@ -1040,22 +1040,24 @@ private fun GuessResult(o: GuessOutcome, revealReason: String? = null) {
         }
         if (!o.revealed) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 8.dp)) {
-                Text("${o.similarity}%", fontSize = 28.sp, fontWeight = FontWeight.Black, color = if (o.similarity >= 80) Color(0xFF3C9A4E) else palette.redInk)
+                Text("${o.similarity}%", fontSize = 24.sp, fontWeight = FontWeight.Black, color = if (o.similarity >= 80) Color(0xFF3C9A4E) else palette.redInk)
                 Text("吻合度", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             }
         }
     }
-    Spacer(Modifier.height(6.dp))
-    Text(o.comment, style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.height(4.dp))
+    Text(o.comment, style = MaterialTheme.typography.bodySmall)
     if (!revealReason.isNullOrBlank()) {
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             "大师走此着原因：$revealReason",
             style = MaterialTheme.typography.bodySmall,
+            lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
             color = scheme.primary,
         )
     }
+    Spacer(Modifier.height(2.dp))
     Text("棋盘箭头：绿 = 大师 · 蓝 = 引擎 · 红 = 你", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
 }
 

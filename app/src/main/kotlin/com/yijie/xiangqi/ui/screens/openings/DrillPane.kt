@@ -365,7 +365,7 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
                         NoteBlock(
                             "今日无到期开局卡",
                             if (page.scope is DrillScope.Entity) "这条线没有可背的卡（可能已剪枝，或你执的一方在此线无应着）。"
-                            else "所有开局卡都还没到复习时间。可以去「学谱与速背」学新变化，或在「武器库」启用业5~业9 推荐套餐。",
+                            else "所有开局卡都还没到复习时间。可以去「课程」或「骨架速背」学新变化，或在「武器库」启用业5~业9 推荐套餐。",
                             accent = OpeningColors.Pine,
                         )
                     }

@@ -300,4 +300,29 @@ class RealKnowledgeDbTest {
         assertFalse("C02 讲义不得含裸 Markdown 竖线表格", c02.notes.contains("|---"))
         assertFalse("C02 讲义不得含裸反引号", c02.notes.contains("`"))
     }
+
+    @Test fun cycle4aCourseSeriesCatalogAndCompleteFormQuery() {
+        val kb = kb!!
+        val allSeries = CourseSeriesCatalog.all
+        assertEquals(2, allSeries.size)
+        val hdq = CourseSeriesCatalog.byId(CourseSeriesCatalog.HDQ_BUJU_ID)!!
+        val dajing = CourseSeriesCatalog.byId(CourseSeriesCatalog.DAJING_ID)!!
+        assertEquals(CourseSeriesStatus.AVAILABLE, hdq.status)
+        assertEquals("黄丹青", hdq.lecturer)
+        assertEquals("布局一点通", hdq.dbCourseKey)
+        assertEquals(CourseSeriesStatus.COMING_SOON, dajing.status)
+        assertEquals("大境象棋", dajing.lecturer)
+        assertEquals(null, dajing.dbCourseKey)
+        assertTrue(dajing.plannedTopics.isNotEmpty())
+
+        // 完全体核验：按 dbCourseKey 查询不漏 1 讲、不漏 1 变、不漏 1 步
+        val lessons = kb.courseLessons(hdq.dbCourseKey)
+        val vars = kb.courseVariationsByCourse(hdq.dbCourseKey!!)
+        assertEquals(48, lessons.size)
+        assertEquals("C02", lessons.first().id)
+        assertEquals(655, vars.size)
+        assertEquals(11_178, vars.sumOf { it.line.moves.size })
+        assertEquals(12, vars.count { it.lessonId == "C08" })
+        assertEquals(14, vars.count { it.lessonId == "C09" })
+    }
 }

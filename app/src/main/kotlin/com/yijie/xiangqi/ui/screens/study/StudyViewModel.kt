@@ -171,24 +171,27 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
 
     // ================================================================== 打开棋局
 
-    /** 首次进入：打开上次学到的一讲（没有则为第一讲带逐着变化的课）；课程缺失时给空白棋盘。名局库不再自动打开。 */
+    /** 打谱台首次进入：优先打开最近一盘「我的棋谱」，无对局时打开空白自由打谱盘（不再自动加载视频课程）。 */
     fun ensureInitialGame() {
         if (game != null || loading != null) return
-        loading = "正在打开课程…"
+        loading = "正在载入打谱台…"
         viewModelScope.launch {
             try {
-                val lessons = loadCourseList()
-                val last = graph.settings.settings.first().lastLessonId
-                val pick = lessons.firstOrNull { it.id == last } ?: lessons.firstOrNull { it.variationCount > 0 } ?: lessons.firstOrNull()
+                val latest = withContext(Dispatchers.IO) {
+                    runCatching { graph.library.observeGames().first().firstOrNull() }.getOrNull()
+                }
                 if (game == null) {
-                    if (pick != null) openLessonNow(pick, null, remember = false)
-                    else open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由摆谱"))
+                    if (latest != null) {
+                        open(StudyGame.fromUser(latest), 0)
+                    } else {
+                        open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由打谱"))
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = "课程打开失败：${e.message}"
-                if (game == null) open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由摆谱"))
+                message = "打谱台载入失败：${e.message}"
+                if (game == null) open(StudyGame.fromLine(Fen.format(Position.startpos()), emptyList(), "自由打谱"))
             } finally {
                 loading = null
             }
@@ -228,7 +231,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         val vars = withContext(Dispatchers.IO) { graph.knowledge().courseVariations(l.id) }
         val v = vars.firstOrNull { it.id == variationId } ?: vars.firstOrNull()
         val g = StudyGame.fromCourse(l, v)
-        val startPly = (v?.branchPly ?: 0).coerceIn(0, g.moves.size)
+        val maxStart = (g.moves.size - 1).coerceAtLeast(0)
+        val startPly = (v?.branchPly ?: 0).coerceIn(0, maxStart)
         open(g, startPly, keepLesson = true)
         lesson = l
         lessonVars = vars
@@ -236,7 +240,9 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         varBackStack = emptyList()
         seekRequest = null
         if (autoSeek && v != null) seekToVariation(v)
-        if (remember) runCatching { graph.settings.update { it.copy(lastLessonId = l.id) } }
+        if (remember) runCatching {
+            graph.settings.update { it.copy(lastLessonId = l.id, lastCourseVarId = v?.id) }
+        }
     }
 
     /** 切换到本讲的另一条变化；[seek] 为 true 时视频跳到该变化的讲解处。 */
@@ -273,6 +279,9 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         open(g, targetPly.coerceIn(0, g.moves.size), keepLesson = true)
         currentVar = v
         if (seek) seekToVariation(v)
+        viewModelScope.launch {
+            runCatching { graph.settings.update { it.copy(lastLessonId = l.id, lastCourseVarId = v.id) } }
+        }
     }
 
     /** 一键弹回切变前的上一条课程变例与步数。 */

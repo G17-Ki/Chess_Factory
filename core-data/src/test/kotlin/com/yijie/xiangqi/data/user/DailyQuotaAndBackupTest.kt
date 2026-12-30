@@ -233,7 +233,9 @@ class DailyQuotaAndBackupTest {
                 dailyGoal = 40,
                 dailyNewCardLimit = 10,
                 watchedLessons = setOf("C03", "C10", "C22.2"),
+                learnedCourseVars = setOf("HDQ-C08-01", "HDQ-C08-02", "HDQ-C09-01"),
                 lastLessonId = "C22.2",
+                lastCourseVarId = "HDQ-C08-02",
                 lastLessonWatchedDay = 20812L,
                 dailyTrapTier = DailyTrapTier.L7_PLUS,
                 dailyTrapSolvedDay = 20815L,
@@ -329,7 +331,9 @@ class DailyQuotaAndBackupTest {
         assertTrue("恢复备份后必须静默豁免首次引导", s2.onboarded)
         assertEquals(10, s2.dailyNewCardLimit)
         assertEquals(setOf("C03", "C10", "C22.2"), s2.watchedLessons)
+        assertEquals(setOf("HDQ-C08-01", "HDQ-C08-02", "HDQ-C09-01"), s2.learnedCourseVars)
         assertEquals("C22.2", s2.lastLessonId)
+        assertEquals("HDQ-C08-02", s2.lastCourseVarId)
         assertEquals(20812L, s2.lastLessonWatchedDay)
         // 断言 3A/3B 今日一刀偏好与连胜零丢失
         assertEquals(DailyTrapTier.L7_PLUS, s2.dailyTrapTier)
@@ -379,6 +383,8 @@ class DailyQuotaAndBackupTest {
         assertEquals(CoachTone.DIRECT, s.coachTone)
         assertFalse(s.sparringHideWdl)
         assertEquals(0, s.dailyTrapStreak)
+        assertTrue(s.learnedCourseVars.isEmpty())
+        assertEquals(null, s.lastCourseVarId)
         assertTrue("导入旧版备份后应自动跳过新户引导", s.onboarded)
         assertEquals("导入不含 progress 的旧 v1 备份不应误清本机已有战绩", existingProgress, progress.current)
     }

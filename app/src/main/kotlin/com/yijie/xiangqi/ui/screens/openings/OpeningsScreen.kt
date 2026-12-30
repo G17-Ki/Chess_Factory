@@ -56,6 +56,7 @@ import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.LocalOpenBoardEditor
 import com.yijie.xiangqi.ui.LocalOpenImportHub
+import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed
 import com.yijie.xiangqi.ui.screens.editor.EditorMode
@@ -74,9 +75,6 @@ import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 学谱与速背二级页的两种模式：课程深谱（默认）｜ 通用骨架。 */
-enum class LearnMode { COURSE, SKELETON }
-
 /** 开局 Tab 内的子页面（简单返回栈）。 */
 sealed interface OpeningsPage {
     data object Home : OpeningsPage
@@ -90,12 +88,10 @@ sealed interface OpeningsPage {
         val orientation: Side = Side.RED,
     ) : OpeningsPage
 
-    /** 合并后的学谱与速背：顶部在《布局一点通》与《通用骨架》间切换。 */
+    /** 通用骨架速背（七大开局体系主干导读与默写）。 */
     data class Learn(
         val systemId: String? = null,
         val side: Side = Side.RED,
-        val mode: LearnMode = LearnMode.COURSE,
-        val initialCourseVarId: String? = null,
     ) : OpeningsPage
 
     data class Drill(val scope: DrillScope) : OpeningsPage
@@ -110,6 +106,7 @@ sealed interface OpeningsPage {
 @Composable
 fun OpeningsScreen(modifier: Modifier = Modifier) {
     val model = rememberOpeningsModel()
+    val nav = LocalAppNavigator.current
     val stack = remember { mutableStateListOf<OpeningsPage>(OpeningsPage.Home) }
     val page = stack.last()
     fun push(p: OpeningsPage) {
@@ -123,14 +120,12 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
     ConsumeNavRequests(AppTab.OPENINGS) { req ->
         if (req !is NavRequest.Opening) return@ConsumeNavRequests
         if (!req.courseVarId.isNullOrBlank()) {
-            stack.clear()
-            stack.add(OpeningsPage.Home)
-            stack.add(
-                OpeningsPage.Learn(
-                    mode = LearnMode.COURSE,
-                    initialCourseVarId = req.courseVarId,
-                ),
-            )
+            val found = model.courseVars.firstOrNull { it.id == req.courseVarId }
+            if (found != null) {
+                nav.open(NavRequest.Course(lessonId = found.lessonId, variationId = found.id))
+            } else {
+                nav.open(NavRequest.Course())
+            }
             return@ConsumeNavRequests
         }
         model.launch {
@@ -275,7 +270,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         PaneHeader(
             title = "开局背谱",
-            subtitle = if (proMode) "七大体系 · 课程速背 · FSRS 盲背" else "七大体系 · 课程速背 · 抗遗忘盲背",
+            subtitle = if (proMode) "七大体系 · 骨架速背 · FSRS 盲背" else "七大体系 · 骨架速背 · 抗遗忘盲背",
             onBack = null,
         ) {
             StatusPill(
@@ -286,6 +281,8 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                 },
                 color = if (streakAtRisk) Color(0xFFD97706) else crimson,
             )
+            Spacer(Modifier.width(5.dp))
+            MasteryProfileChip()
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
@@ -363,14 +360,14 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                         )
                     },
                     onReview = {
-                        if (model.openingTotal() == 0) onOpen(OpeningsPage.Learn(mode = LearnMode.COURSE))
+                        if (model.openingTotal() == 0) onOpen(OpeningsPage.Learn())
                         else onOpen(OpeningsPage.Drill(DrillScope.Due))
                     },
                     onLesson = {
                         if (nextLesson != null) {
-                            nav.open(NavRequest.Study(lessonId = nextLesson.id))
+                            nav.open(NavRequest.Course(lessonId = nextLesson.id, openLessonDetail = true))
                         } else {
-                            onOpen(OpeningsPage.Learn(mode = LearnMode.COURSE))
+                            nav.open(NavRequest.Course())
                         }
                     },
                     onPuzzles = { nav.open(NavRequest.SparSection(1)) },
@@ -385,11 +382,11 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MainEntryCard(
                             icon = OpeningIcons.Skeleton,
-                            title = "学谱与速背",
-                            subtitle = if (model.courseVars.isNotEmpty()) "${playableCount}讲${model.courseVars.size}变 · 导读默写" else "骨架导读 · 逐步默写",
+                            title = "骨架速背",
+                            subtitle = "七大体系主干 · 导读默写",
                             color = crimson,
                             modifier = Modifier.weight(1f),
-                            onClick = { onOpen(OpeningsPage.Learn(side = rankSide, mode = LearnMode.COURSE)) },
+                            onClick = { onOpen(OpeningsPage.Learn(side = rankSide)) },
                         )
                         MainEntryCard(
                             icon = YiJieIcons.Blind,
@@ -468,7 +465,6 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                                 OpeningsPage.Learn(
                                     systemId = s.system.id,
                                     side = rankSide,
-                                    mode = if (s.courseVars.isNotEmpty()) LearnMode.COURSE else LearnMode.SKELETON,
                                 ),
                             )
                         },

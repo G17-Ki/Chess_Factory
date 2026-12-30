@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.nav.LocalMasteryBadge
+import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import com.yijie.xiangqi.ui.theme.redSideAccent
 
@@ -188,6 +191,68 @@ fun ProModePill(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
+    }
+}
+
+/**
+ * 各主 Tab 顶栏右上角常驻「段位·我的」印章（DEC-014 2A）：
+ * 朱砂方印显示当前段位（如「业5」）+「我的」，存在未清错题时亮起精致红点，1 击全屏呼出「段位成长」。
+ */
+@Composable
+fun MasteryProfileChip(modifier: Modifier = Modifier) {
+    val nav = LocalAppNavigator.current
+    val badge = LocalMasteryBadge.current
+    val scheme = MaterialTheme.colorScheme
+    val ink = LocalBoardPalette.current.redInk
+    val shape = RoundedCornerShape(50)
+    Box(modifier) {
+        Row(
+            Modifier
+                .clip(shape)
+                .background(scheme.surfaceContainerHigh.copy(alpha = 0.92f))
+                .border(1.dp, ink.copy(alpha = 0.45f), shape)
+                .clickable(role = Role.Button) { nav.openMastery() }
+                .padding(start = 4.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(ink)
+                    .border(0.8.dp, Color(0xFFF3D9B0).copy(alpha = 0.75f), RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    badge.rankLabel,
+                    color = Color(0xFFFFF3E0),
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Text(
+                "我的",
+                color = scheme.onSurface,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        if (badge.openMistakeCount > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFE53935))
+                    .border(1.dp, scheme.surfaceContainerHigh, CircleShape),
+            )
+        }
     }
 }
 

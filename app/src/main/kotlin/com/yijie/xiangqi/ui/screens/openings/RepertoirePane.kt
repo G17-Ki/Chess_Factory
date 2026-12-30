@@ -279,7 +279,7 @@ internal fun RepertoirePane(
                             enabled = busy == null,
                             onFix = ::applyGapFix,
                             onWatchCourse = { hit ->
-                                navigator.open(NavRequest.Study(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
+                                navigator.open(NavRequest.Course(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
                             },
                             onOpenTree = { gap ->
                                 onOpenTree(
@@ -300,7 +300,7 @@ internal fun RepertoirePane(
                             enabled = busy == null,
                             onFix = ::applyGapFix,
                             onWatchCourse = { hit ->
-                                navigator.open(NavRequest.Study(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
+                                navigator.open(NavRequest.Course(lessonId = hit.lessonId, variationId = hit.varId, autoSeek = true))
                             },
                             onOpenTree = { gap ->
                                 onOpenTree(

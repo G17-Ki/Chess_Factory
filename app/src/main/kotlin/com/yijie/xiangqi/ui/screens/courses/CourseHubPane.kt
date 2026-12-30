@@ -1,0 +1,462 @@
+package com.yijie.xiangqi.ui.screens.courses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.data.knowledge.CourseSeries
+import com.yijie.xiangqi.data.knowledge.CourseSeriesCatalog
+import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.ui.components.MasteryProfileChip
+import com.yijie.xiangqi.ui.components.ScreenHeader
+import com.yijie.xiangqi.ui.components.StatusPill
+import com.yijie.xiangqi.ui.icons.YiJieIcons
+import com.yijie.xiangqi.ui.nav.AppTab
+import com.yijie.xiangqi.ui.nav.LocalAppNavigator
+import com.yijie.xiangqi.ui.theme.BrandKaiFamily
+import com.yijie.xiangqi.ui.theme.LocalBoardPalette
+import com.yijie.xiangqi.ui.theme.redSideAccent
+
+/**
+ * 第 1 层：多讲师平级课程书院首页（冷启动默认落点）。
+ * - 黄丹青《布局一点通》与大境象棋《大境象棋体系课》严格平级并列；
+ * - 全部讲次与全部变招完全体开放，绝不做段位或步数过滤；
+ * - 底部仅在有待清复仇错题或未破今日一刀时展示克制的 1 行轻量快捷条，不堆叠重型卡片。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CourseHubPane(
+    vm: CoursesViewModel,
+    settings: Settings,
+    openMistakeCount: Int,
+    dailyTrapSolvedToday: Boolean,
+    onOpenCatalog: (CourseSeries) -> Unit,
+    onResume: (CourseSeries, CourseResumeTarget) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val nav = LocalAppNavigator.current
+    var previewSeries by remember { mutableStateOf<CourseSeries?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("课程书院", "名师体系精讲 · 全变招完整开放") {
+            MasteryProfileChip()
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (vm.loadError != null) {
+                item("err") {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.errorContainer.copy(alpha = 0.6f))
+                            .padding(14.dp),
+                    ) {
+                        Text("课程数据载入失败：${vm.loadError}", color = scheme.error, fontSize = 13.sp)
+                    }
+                }
+            }
+            items(CourseSeriesCatalog.all, key = { it.id }) { series ->
+                val lessons = vm.lessonsFor(series.id)
+                val vars = vm.varsForSeries(series.id)
+                val stats = remember(lessons, vars, settings.learnedCourseVars, settings.watchedLessons) {
+                    CourseProgressLogic.computeSeriesStats(lessons, vars, settings.learnedCourseVars, settings.watchedLessons)
+                }
+                val resumeTarget = remember(lessons, vars, settings.lastLessonId, settings.lastCourseVarId, settings.learnedCourseVars, settings.watchedLessons) {
+                    CourseProgressLogic.resolveResumeTarget(lessons, vars, settings)
+                }
+                LecturerSeriesCard(
+                    series = series,
+                    stats = stats,
+                    loading = vm.loading && series.isAvailable && lessons.isEmpty(),
+                    resumeTarget = resumeTarget,
+                    onClickCard = {
+                        if (series.isAvailable) onOpenCatalog(series) else previewSeries = series
+                    },
+                    onPrimaryAction = {
+                        if (series.isAvailable) {
+                            if (resumeTarget != null) onResume(series, resumeTarget) else onOpenCatalog(series)
+                        } else {
+                            previewSeries = series
+                        }
+                    },
+                    onOpenCatalog = { onOpenCatalog(series) },
+                )
+            }
+            if (openMistakeCount > 0 || !dailyTrapSolvedToday) {
+                item("daily-shortcut") {
+                    DailyShortcutBar(
+                        openMistakeCount = openMistakeCount,
+                        dailyTrapSolvedToday = dailyTrapSolvedToday,
+                        onGoOpenings = { nav.select(AppTab.OPENINGS) },
+                    )
+                }
+            }
+            item("tail") { Spacer(Modifier.height(8.dp)) }
+        }
+    }
+
+    val upcoming = previewSeries
+    if (upcoming != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { previewSeries = null }, sheetState = sheetState) {
+            UpcomingCourseSheet(series = upcoming, onDismiss = { previewSeries = null })
+        }
+    }
+}
+
+@Composable
+private fun LecturerSeriesCard(
+    series: CourseSeries,
+    stats: CourseSeriesStats,
+    loading: Boolean,
+    resumeTarget: CourseResumeTarget?,
+    onClickCard: () -> Unit,
+    onPrimaryAction: () -> Unit,
+    onOpenCatalog: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = LocalBoardPalette.current.redInk
+    val crimson = redSideAccent()
+    val emerald = if (scheme.surface.luminance() > 0.5f) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
+    val amber = if (scheme.surface.luminance() > 0.5f) Color(0xFFB36B00) else Color(0xFFF0B44C)
+    val shape = RoundedCornerShape(22.dp)
+    val sealAccent = if (series.isAvailable) ink else Color(0xFF3E6A58)
+    val btnFg = if (crimson.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = 0.95f))
+            .border(
+                width = 1.dp,
+                color = if (series.isAvailable) ink.copy(alpha = 0.42f) else scheme.outlineVariant.copy(alpha = 0.65f),
+                shape = shape,
+            )
+            .clickable(role = Role.Button, onClick = onClickCard)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // 顶排：讲师方印 + 讲师与课名 + 上线状态胶囊（双卡严格平级等权）
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(sealAccent, sealAccent.copy(alpha = 0.80f)),
+                        ),
+                    )
+                    .border(1.5.dp, Color(0xFFF3D9B0).copy(alpha = 0.78f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    series.sealLabel,
+                    color = Color(0xFFFFF3E0),
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        series.lecturer,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (series.isAvailable) crimson else emerald,
+                        maxLines = 1,
+                    )
+                    Text("·", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text(
+                        series.lecturerTitle,
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatusPill(
+                        text = if (series.isAvailable) "完全体 · 已上线" else "筹备中 · 即将上线",
+                        color = if (series.isAvailable) emerald else amber,
+                    )
+                }
+                Text(
+                    series.title,
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // 体量与简介
+        if (series.isAvailable) {
+            if (loading) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                    Text("正在读取全套课程数据…", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.surfaceVariant.copy(alpha = 0.45f))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "${stats.lessonCount} 讲 · ${stats.chapterCount} 卷 · ${stats.variationCount} 变例 · ${CourseProgressLogic.formatCommaNumber(stats.totalPlies)} 步",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(scheme.surfaceVariant.copy(alpha = 0.40f))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "大局观与实战体系 · 完整原声逐着全变招规划中",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Text(
+            series.tagline,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = scheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        if (series.isAvailable && !loading) {
+            // 变例级实时进度条
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "已学 ${stats.learnedVarCount}/${stats.variationCount} 变例",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (stats.learnedVarCount > 0) emerald else scheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "通关 ${stats.completedLessonCount}/${stats.lessonCount} 讲",
+                        fontSize = 11.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { stats.varFraction },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                    color = emerald,
+                    trackColor = scheme.onSurface.copy(alpha = 0.10f),
+                    drawStopIndicator = {},
+                )
+            }
+
+            // 行动区：一键续学主按钮 + 全部讲次目录次按钮
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onPrimaryAction,
+                    colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = btnFg),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        resumeTarget?.ctaLabel ?: "进入全部课程 →",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenCatalog,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text("全部 ${stats.lessonCount} 讲", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        } else if (!series.isAvailable) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = onPrimaryAction,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text("查看课程预告 ›", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** 底部克制 1 行今日快捷条：不抢课程主角，仅在有待清复仇错题或今日一刀未破时轻提示。 */
+@Composable
+private fun DailyShortcutBar(
+    openMistakeCount: Int,
+    dailyTrapSolvedToday: Boolean,
+    onGoOpenings: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val shape = RoundedCornerShape(14.dp)
+    val text = when {
+        openMistakeCount > 0 -> "今日还有 $openMistakeCount 道复仇错题待清"
+        !dailyTrapSolvedToday -> "今日一刀待接招 · 30 秒练一把"
+        else -> return
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = 0.86f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .clickable(role = Role.Button, onClick = onGoOpenings)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(YiJieIcons.Decisive, contentDescription = null, tint = crimson, modifier = Modifier.size(16.dp))
+        Text(
+            text,
+            fontSize = 12.sp,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "去开局 ›",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = crimson,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun UpcomingCourseSheet(
+    series: CourseSeries,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val amber = if (scheme.surface.luminance() > 0.5f) Color(0xFFB36B00) else Color(0xFFF0B44C)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(series.lecturer, fontSize = 12.sp, color = amber, fontWeight = FontWeight.SemiBold)
+                Text(series.title, fontFamily = BrandKaiFamily, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+            }
+            StatusPill("筹备中 · 即将上线", color = amber)
+        }
+        Text(series.tagline, fontSize = 14.sp, lineHeight = 20.sp, color = scheme.onSurfaceVariant)
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        Text("规划内容亮点", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+        series.plannedTopics.forEach { topic ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                Text("•", color = amber, fontWeight = FontWeight.Bold)
+                Text(topic, fontSize = 13.sp, lineHeight = 19.sp, color = scheme.onSurface)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text("知道了", fontWeight = FontWeight.Bold) }
+        }
+    }
+}

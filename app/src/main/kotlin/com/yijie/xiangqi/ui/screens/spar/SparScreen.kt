@@ -2,9 +2,11 @@ package com.yijie.xiangqi.ui.screens.spar
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +25,7 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.nav.AppTab
@@ -141,6 +144,8 @@ fun SparScreen(modifier: Modifier = Modifier) {
         }
         ScreenHeader("进阶实战", subtitle) {
             StatusPill(pill, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(5.dp))
+            MasteryProfileChip()
         }
         SegmentedTabs(listOf("实战陪练", "战术专题", "残局通关"), vm.section, onSelect = { vm.section = it })
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
