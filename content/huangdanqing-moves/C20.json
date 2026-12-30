@@ -25,7 +25,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -34,7 +34,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -43,7 +43,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -52,7 +52,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -61,7 +61,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -70,7 +70,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -79,7 +79,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -88,7 +88,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -97,7 +97,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -106,7 +106,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -115,7 +115,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -124,7 +124,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/3r1NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车抓马看似先手实则“帮倒忙”！红本就想蹬中卒，黑白白浪费一步行棋先手。\n\n黑方企图进车抓红河口马逼其表态，看似先手实则有“帮忙”之嫌：红方本来就准备 马四进五 蹬中卒，黑此招反而白白浪费一步出子先手。",
           "provenance": "course_video"
         },
         {
@@ -133,7 +133,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺水推舟直接蹬掉黑中卒！既解车抓又精准击中黑边马中路防守空虚的要害。\n\n红方顺水推舟直接蹬掉黑方仅有一马防守的薄弱中卒，既逃脱车抓又精准击中黑边马阵势的中路命门。",
           "provenance": "course_video"
         },
         {
@@ -142,7 +142,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/6P2/P1PrP3P/1CN1C4/9/R1BAKABR1 w - - 1 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 放弃换马改挺车企图吃兵压马，作用甚微，白丢中卒后反给红方连环马腾出空间。\n\n演示黑不换马的失着：黑企图继续进车瞄吃七兵并压制红七路马，但忽略了红方拱兵退马的从容化解，白丢中卒。",
           "provenance": "course_video"
         },
         {
@@ -151,7 +151,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/2P3P2/P2rP3P/1CN1C4/9/R1BAKABR1 b - - 0 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 从容拱起七路兵避吃并活通马路，彻底化解黑车进兵林线的吃兵意图。\n\n红方从容挺起七路兵躲开黑车白吃，同时活通七路马通道，令黑车下一步即使平三压马也毫无威力。",
           "provenance": "course_video"
         },
         {
@@ -160,7 +160,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/2P3P2/P1r1P3P/1CN1C4/9/R1BAKABR1 w - - 1 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 平车压制红七路马，但单车孤军压境，红中马一步回防即可轻松破除牵制。\n\n黑车按既定意图平三路压住红七路马，但红中马一步退回即可瞬间破除牵制。",
           "provenance": "course_video"
         },
         {
@@ -169,12 +169,12 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p3p1p/9/2PN2P2/P1r1P3P/1CN1C4/9/R1BAKABR1 b - - 2 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 退马六路形成连环马稳护七马！红净多中兵，续伏二车攻七马、退炮打车，红大优。\n\n从容解围反先！红五路马退六路与七路马组成互保「连环马」，彻底瓦解黑车压制；红净多中兵，下步二路车随时可 车二进六 → 车二平三 攻黑七路马，左翼亦可 炮八退一 → 炮八平七 打车，红方大优。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "从这个出资的方式上来看，黑方现在有两步棋可以走。一个就是走这个马二进三跳正马，一个就是走马二进一跳编码。",
-      "source_explanation": "视频 00:14–04:17 逐帧核验，全线 17 步完整延伸至老师演示终点（马五退六）。",
+      "source_quote": "首先看 车4进4 抓马。这步进车抓马迫使红河口马表态，红棋就直接蹬掉中卒。黑方进车抓马虽能驱赶红马，却有‘帮忙’之嫌——因为红棋本身就想蹬你中卒，你抓马让我顺势蹬掉明显浪费了一步棋。走到这儿黑方一般会选择换掉红马；如果黑车不换、往前进一步（车4进1），作用并不大：红方可以直接把七路兵拱起来，你要平车压马，我就 马五退六 回来形成连环马。黑方少一中卒显然不利，另外红二路车随时可 车二进六 → 车二平三 威胁黑七路马，左翼还可 炮八退一 → 炮八平七 打车，黑方这两步进车并没有太大作用。",
+      "source_explanation": "⚠️ 常见误区演示（进车抓马反帮忙）｜黑分支 A：12.车4进4 抓马，红蹬中卒后黑走 14.车4进1 不利",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -202,7 +202,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -211,7 +211,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -220,7 +220,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -229,7 +229,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -238,7 +238,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -247,7 +247,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -256,7 +256,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -265,7 +265,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -274,7 +274,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -283,7 +283,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -292,7 +292,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -301,7 +301,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/3r1NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车抓马看似先手实则“帮倒忙”！红本就想蹬中卒，黑白白浪费一步行棋先手。\n\n黑方企图进车抓红河口马逼其表态，看似先手实则有“帮忙”之嫌：红方本来就准备 马四进五 蹬中卒，黑此招反而白白浪费一步出子先手。",
           "provenance": "course_video"
         },
         {
@@ -310,7 +310,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺水推舟直接蹬掉黑中卒！既解车抓又精准击中黑边马中路防守空虚的要害。\n\n红方顺水推舟直接蹬掉黑方仅有一马防守的薄弱中卒，既逃脱车抓又精准击中黑边马阵势的中路命门。",
           "provenance": "course_video"
         },
         {
@@ -319,7 +319,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/6r2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 0 8",
           "captured": "P",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 贪吃三兵离开四路战略线，红七路马立刻卸压，且黑车在红河沿毫无安全落点。\n\n演示黑不换马改平车吃红三路兵的弊端：① 黑车撤离四路后，红七路马瞬间卸压；② 黑车踏入红方河口全是红车、马、兵、炮控制的危险点，无安全退路。",
           "provenance": "course_video"
         },
         {
@@ -328,7 +328,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/6r2/P1P1P3P/1CN1C3B/9/R1BAKA1R1 b - - 1 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 飞边相驱赶黑七路车！河沿横竖皆受红车马兵炮封锁，黑车退路断绝只得硬进。\n\n精准利用地形反击！红飞边相直接驱赶黑七路车；因黑车后退一步正落红五路马口、横向又受红二路车与兵炮把守，被迫只能前进。",
           "provenance": "course_video"
         },
         {
@@ -337,7 +337,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/9/P1P1P1r1P/1CN1C3B/9/R1BAKA1R1 w - - 2 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 后退受制于红中马口、平撤无好位，黑车被迫向前一步扎进红阵难展身手。\n\n黑车既无法退至河口（受红五路马口控制）又无横向好位，被迫前进一步陷入红方兵林线。",
           "provenance": "course_video"
         },
         {
@@ -346,12 +346,12 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/2P6/P3P1r1P/1CN1C3B/9/R1BAKA1R1 b - - 0 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 拱起七兵活通左马，续可「马五退六」从容回防（黑若换马红炮打回），红主动占优。\n\n红方从容挺起七路兵活通左马；后续随时可 马五退六 撤回连环马（若黑蹬中马则红中炮打回）。红净多中兵且阵型主动，故黑不可轻易吃兵离肋。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "黑方如果不进车，如果直接吃兵的话，这个棋也不是很好。因为这个车一旦离开这个四路线，红方这个青马的压力就减轻了。",
-      "source_explanation": "视频 04:18–05:10 逐帧核验，第 7 回合由「车4平7」分支，完整延伸至第 17 步（兵七进一）。",
+      "source_quote": "黑方如果不进车，如果直接吃兵（车4平7）的话，这个棋也不是很好。因为这个车一旦离开四路线，红方七路马的压力就减轻了，并且这个七路车在红方的巡河线是没有好位置的——整条线都是红棋的攻击点位（车把守、马口、兵和炮把守）。红方就可以利用这一点 相三进一 飞边相驱赶黑车，黑车不能后退只能前进（车7进1），那红棋再拱七路兵，这边随时可 马五退六 回来，你若蹬掉我就打掉。红方多一个中兵，位置上也更主动，所以黑方不会轻易把车离开四路线。",
+      "source_explanation": "⚠️ 误区补充论证（孤车离肋无好位）｜黑 12.车4进4 后不换马改走 14.车4平7 吃兵同样不利",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -379,7 +379,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -388,7 +388,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -397,7 +397,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -406,7 +406,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -415,7 +415,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -424,7 +424,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -433,7 +433,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -442,7 +442,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -451,7 +451,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -460,7 +460,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -469,7 +469,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -478,7 +478,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/3r1NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车抓马看似先手实则“帮倒忙”！红本就想蹬中卒，黑白白浪费一步行棋先手。\n\n黑方企图进车抓红河口马逼其表态，看似先手实则有“帮忙”之嫌：红方本来就准备 马四进五 蹬中卒，黑此招反而白白浪费一步出子先手。",
           "provenance": "course_video"
         },
         {
@@ -487,7 +487,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺水推舟直接蹬掉黑中卒！既解车抓又精准击中黑边马中路防守空虚的要害。\n\n红方顺水推舟直接蹬掉黑方仅有一马防守的薄弱中卒，既逃脱车抓又精准击中黑边马阵势的中路命门。",
           "provenance": "course_video"
         },
         {
@@ -496,7 +496,7 @@
           "fen": "r1bakab2/9/nc2c4/p1p1n1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 0 8",
           "captured": "N",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车、吃兵均不佳，黑方只得被迫用七路正马换掉红中马，接受中路受压格局。\n\n鉴于 车4进1 与 车4平7 皆不利，黑方只能无奈以七路正马换掉深入中路的红马。",
           "provenance": "course_video"
         },
         {
@@ -505,7 +505,7 @@
           "fen": "r1bakab2/9/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN6/9/R1BAKABR1 b - - 0 8",
           "captured": "n",
           "check": "+",
-          "comment": null,
+          "comment": "[原声] 中炮镇头打回兼叫将！强夺先手，为下步从容飞相固中与施压底线赢得宝贵步数。\n\n红中炮镇头打回兼带将军，牢牢把握先手节奏，迫使黑方立即应将。",
           "provenance": "course_video"
         },
         {
@@ -514,7 +514,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN6/9/R1BAKABR1 w - - 1 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 必须补四路士应将！若误补六路士，红随时「车二进九」威慑底象，黑左翼受攻。\n\n唯一正应：必须补四路士护住七路底象侧翼（若误补 士6进5，红随时可 车二进九 瞄吃黑无根底象，黑左侧防线立危）。",
           "provenance": "course_video"
         },
         {
@@ -523,7 +523,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN1B4/9/R2AKABR1 b - - 2 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 趁先手飞中相稳固中路！下步伏「兵七进一」逼车，更暗藏平炮打边卒沉底杀机。\n\n红方趁将军赚得的先手从容飞中相巩固中路：下步既伏 兵七进一 逼黑四路车，又暗藏 炮五平一 打边卒沉底炮的犀利攻势！",
           "provenance": "course_video"
         },
         {
@@ -532,7 +532,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1prC1p1p/9/6P2/P1P1P3P/1CN1B4/9/R2AKABR1 w - - 3 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 退车抓炮中了红方暗算！未防红炮借黑七路卒当炮架，平边打卒顺势反打黑车。\n\n失策演示：黑企图退车卒林线抓红五路镇头炮，却忽略了红炮可借黑七路卒作炮架平边反打黑车！",
           "provenance": "course_video"
         },
         {
@@ -541,7 +541,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1pr2p1C/9/6P2/P1P1P3P/1CN1B4/9/R2AKABR1 b - - 0 10",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺手打掉黑边卒并隔黑七卒反打四路车！既得实惠又先手逼黑自拆卒林防线。\n\n一箭双雕妙手！红炮顺势平边吃掉黑九路边卒，同时隔着黑七路卒反打黑四路车，先手尽收囊中！",
           "provenance": "course_video"
         },
         {
@@ -550,7 +550,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1pr4C/6p2/6P2/P1P1P3P/1CN1B4/9/R2AKABR1 w - - 0 11",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 被迫拱起七路卒拆掉红炮架救车，却放任红炮长驱直入黑方底线。\n\n黑车遭打，只得无奈拱开七路卒撤除炮架以解围。",
           "provenance": "course_video"
         },
         {
@@ -559,12 +559,12 @@
           "fen": "r1b1kab1C/4a4/nc2c4/p1pr5/6p2/6P2/P1P1P3P/1CN1B4/9/R2AKABR1 b - - 1 11",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 红炮趁势沉底，下步「车二进九」直扑底象！黑少兵且底线受攻，证伪退车抓炮。\n\n红炮直接沉底占据绝佳攻击位，下步紧接 车二进九 进车打底象猛攻；黑白丢中、边两卒且底线受攻，证明黑第 18 步绝不可 车4退2 抓炮。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再推一下，那假如说黑方车四进一往前进一步，准备吃兵威胁我的马，红旗也可以从容应对。比如说拱一个骑兵，你压我的马，我就可以平局。",
-      "source_explanation": "视频 05:10–05:59 逐帧核验，第 7 回合由「马7进5」分支，完整延伸至第 21 步（炮一进三）。",
+      "source_quote": "退回原局面，黑方也只能选择吃掉红马（马7进5）。红方中炮打一将，黑方只能补 士4进5——如果补六路士显然不行，因为红棋随时可以 车二进九 威胁吃底象，黑方左侧容易受攻。红方再飞 相七进五，准备下步 兵七进一 攻击黑四路车，并且中炮随时有可能 炮五平一 打边卒、沉底炮制造攻势。比如此时黑走 车4退2 抓炮，我就可以打边卒顺带打你的车，你拱卒我就沉底炮，下步进车打底象，黑方不仅白少一个兵且底线受攻，所以不能退车抓炮。",
+      "source_explanation": "⚠️ 黑退车抓炮失策（白丢边卒底线受攻）｜黑 12.车4进4 后被迫兑马（14.马7进5），第 9 回合 18.车4退2 抓炮吃亏",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -592,7 +592,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -601,7 +601,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -610,7 +610,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -619,7 +619,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -628,7 +628,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -637,7 +637,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -646,7 +646,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -655,7 +655,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -664,7 +664,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -673,7 +673,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -682,7 +682,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -691,7 +691,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/3r1NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车抓马看似先手实则“帮倒忙”！红本就想蹬中卒，黑白白浪费一步行棋先手。\n\n黑方企图进车抓红河口马逼其表态，看似先手实则有“帮忙”之嫌：红方本来就准备 马四进五 蹬中卒，黑此招反而白白浪费一步出子先手。",
           "provenance": "course_video"
         },
         {
@@ -700,7 +700,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1N1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺水推舟直接蹬掉黑中卒！既解车抓又精准击中黑边马中路防守空虚的要害。\n\n红方顺水推舟直接蹬掉黑方仅有一马防守的薄弱中卒，既逃脱车抓又精准击中黑边马阵势的中路命门。",
           "provenance": "course_video"
         },
         {
@@ -709,7 +709,7 @@
           "fen": "r1bakab2/9/nc2c4/p1p1n1p1p/9/3r2P2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 0 8",
           "captured": "N",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 进车、吃兵均不佳，黑方只得被迫用七路正马换掉红中马，接受中路受压格局。\n\n鉴于 车4进1 与 车4平7 皆不利，黑方只能无奈以七路正马换掉深入中路的红马。",
           "provenance": "course_video"
         },
         {
@@ -718,7 +718,7 @@
           "fen": "r1bakab2/9/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN6/9/R1BAKABR1 b - - 0 8",
           "captured": "n",
           "check": "+",
-          "comment": null,
+          "comment": "[原声] 中炮镇头打回兼叫将！强夺先手，为下步从容飞相固中与施压底线赢得宝贵步数。\n\n红中炮镇头打回兼带将军，牢牢把握先手节奏，迫使黑方立即应将。",
           "provenance": "course_video"
         },
         {
@@ -727,7 +727,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN6/9/R1BAKABR1 w - - 1 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 必须补四路士应将！若误补六路士，红随时「车二进九」威慑底象，黑左翼受攻。\n\n唯一正应：必须补四路士护住七路底象侧翼（若误补 士6进5，红随时可 车二进九 瞄吃黑无根底象，黑左侧防线立危）。",
           "provenance": "course_video"
         },
         {
@@ -736,7 +736,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/3r2P2/P1P1P3P/1CN1B4/9/R2AKABR1 b - - 2 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 趁先手飞中相稳固中路！下步伏「兵七进一」逼车，更暗藏平炮打边卒沉底杀机。\n\n红方趁将军赚得的先手从容飞中相巩固中路：下步既伏 兵七进一 逼黑四路车，又暗藏 炮五平一 打边卒沉底炮的犀利攻势！",
           "provenance": "course_video"
         },
         {
@@ -745,7 +745,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/6P2/P1PrP3P/1CN1B4/9/R2AKABR1 w - - 3 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 不敢退车抓炮改挺车瞄兵压马，试图在红左翼牵制反击以弥补中路失卒亏损。\n\n黑不敢退车抓炮，改挺车进一步瞄吃红七兵并威胁七路马，企图在红左翼寻找反制。",
           "provenance": "course_video"
         },
         {
@@ -754,7 +754,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/2P3P2/P2rP3P/1CN1B4/9/R2AKABR1 b - - 0 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 从容拱起七路兵躲开白吃，同时顺手活通己方左翼马路。\n\n红方从容拱起七路兵，不给黑车白吃机会，并活通左马前路。",
           "provenance": "course_video"
         },
         {
@@ -763,7 +763,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/2P3P2/P1r1P3P/1CN1B4/9/R2AKABR1 w - - 1 11",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 平车压住红七路马，但红左车早有准备，一步平七保马即可化解压力。\n\n黑车平占三路压住红七路马，但红底线九路车一步平出即可稳固生根。",
           "provenance": "course_video"
         },
         {
@@ -772,12 +772,12 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1C1p1p/9/2P3P2/P1r1P3P/1CN1B4/9/2RAKABR1 b - - 2 11",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 平车稳保七马！续伏「炮八退一平三」打车、二车占骑河线，红多兵且中炮占优。\n\n稳阵占优收束：红平左车稳稳护住七路马，下步续走 炮八退一 → 炮八平三 护马或打车，右翼二路车随时 车二进五 控骑河线；红多中兵且握中炮，黑因第 12 步抓马浪费一步棋明显下风。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "从整体上来看，红旗是占据这个局面的主动和优势的。所以这种变化显然是对红旗有利的。因为毕竟黑方进去抓马浪费了一步棋。",
-      "source_explanation": "视频 05:59–06:49 逐帧核验，第 9 回合由「车4进1」分支，完整延伸至第 21 步（车九平七）。",
+      "source_quote": "假如黑方走 车4进1 往前进一步，准备吃兵威胁我的马，红棋也可以从容应对：拱一个七路兵，你压我的马我就 车九平七 保住。下步棋我可以 炮八退一 再 炮八平三 把阵型调整好，将来既可 炮三进一 保护马，也可 炮三进二 打车。红方多一个中兵、又有中炮攻势，而且二路车机动性很强，随时可以 车二进五 点制黑方的骑河线。从整体上看红棋占据主动和优势，毕竟黑方第 12 步进车抓马浪费了一步棋。",
+      "source_explanation": "⚠️ 黑分支 A 总评（红多兵主动占优）｜黑兑马后第 9 回合改走 18.车4进1 压马，红仍占明显主动",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -805,7 +805,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -814,7 +814,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -823,7 +823,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -832,7 +832,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -841,7 +841,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -850,7 +850,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -859,7 +859,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -868,7 +868,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -877,7 +877,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -886,7 +886,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -895,7 +895,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -904,7 +904,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/3r5/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 巡河与兵林皆被河口马锁死，黑车改点下二路，准备下步「车4平3」捉红七路马。\n\n黑四路车因巡河线与兵林线均被红河口马封锁，只得直点红方下二路，准备下步 车4平3 威胁红七路马与底相。",
           "provenance": "course_video"
         },
         {
@@ -913,12 +913,12 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/BCN1C4/3r5/R2AKABR1 b - - 4 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 应对法一：飞边相打通九路车底线！黑若「车4平3」抓马，红即「车九平七」保马邀兑。\n\n应对法一（飞边相腾底线）：移开七路底相瞬间打通红九路车横向通道！黑若走 车4平3 捉马，红直接 车九平七 既保马又正面邀兑黑深入车，轻松化解局部骚扰。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再推一下，黑方除了这个进军抓码之外，我们刚才说到黑方还可以进军红方的下路线，威胁红方的七路马。",
-      "source_explanation": "视频 06:52–07:07 逐帧核验，第 6 回合由「车4进7」分支，完整延伸至第 13 步（相七进九）。",
+      "source_quote": "黑方除了进车抓马之外，还可以进车红方的下二路线（车4进7），准备 车4平3 威胁红方的七路马。像这些局部手段红方都可以从容应对，比如说我可以先飞个边相（相七进九），你要平车抓马，我就 车九平七 跟你对车，这是一种方法。",
+      "source_explanation": "✅ 红方从容应对法一（飞相亮底车）｜黑分支 B：12.车4进7 点下二路，红应对法一：13.相七进九 飞边相",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -946,7 +946,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -955,7 +955,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -964,7 +964,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -973,7 +973,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -982,7 +982,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -991,7 +991,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1000,7 +1000,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1009,7 +1009,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1018,7 +1018,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1027,7 +1027,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1036,7 +1036,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1045,7 +1045,7 @@
           "fen": "r1bakab2/9/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/3r5/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 巡河与兵林皆被河口马锁死，黑车改点下二路，准备下步「车4平3」捉红七路马。\n\n黑四路车因巡河线与兵林线均被红河口马封锁，只得直点红方下二路，准备下步 车4平3 威胁红七路马与底相。",
           "provenance": "course_video"
         },
         {
@@ -1054,7 +1054,7 @@
           "fen": "r1bakab2/9/nc2c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/2N1C4/3r5/R1BAKABR1 b - - 4 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 应对法二：不急飞相，直进八炮压卒林，同时为下步「车九进二」高车保马腾出空间。\n\n应对法二（积极进炮反压）：不急补相，直接推八路炮过河压卒林——既给九路车腾出 车九进二 高车保马的通道，又随时瞄准配合中路打卒。",
           "provenance": "course_video"
         },
         {
@@ -1063,7 +1063,7 @@
           "fen": "r1bakab2/9/nc2c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/2N1C4/2r6/R1BAKABR1 w - - 5 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 平车捉红七路马并瞄准无根底相，试图逼迫红方在左翼陷入被动防守。\n\n黑兑现计划平车三路捉红七路马兼瞄底相，考验红方是否舍得弃相抢攻。",
           "provenance": "course_video"
         },
         {
@@ -1072,7 +1072,7 @@
           "fen": "r1bakab2/9/nc2c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/R1N1C4/2r6/2BAKABR1 b - - 6 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 起高车横保七路马，大胆弃掉底相！看准黑后方五子脱节，单车深入毫无后续杀伤。\n\n大局观弃相保马！九路车升至下二路稳稳横保七路马，坦然放任黑车吃底相——因黑方后方五子严重脱节，孤车绝无威胁。",
           "provenance": "course_video"
         },
         {
@@ -1081,12 +1081,12 @@
           "fen": "r1bakab2/9/nc2c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/R1N1C4/9/2rAKABR1 w - - 0 9",
           "captured": "B",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 孤车吃底相毫无后续配合反易受困！下步红可随时攻中卒、占骑河线，红方大局好走。\n\n黑孤车深入吃掉红底相，表面得相实则车位陷落敌底、易被反利用；下步红随时可中路打卒或二路车抢占骑河线，大局明显红优，彻底证伪 车4进7。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再退到刚才的原始局面，刚才我们介绍了两路变化，显然是红旗占据主动。那么黑方除了这个禁区之外还可以补，是不是这个棋是什么意思呢？",
-      "source_explanation": "视频 07:08–07:58 逐帧核验，第 7 回合由「炮八进四」分支，完整延伸至第 16 步（车3进1）。",
+      "source_quote": "另外我也可以进炮 炮八进四，你要抓马我就 车九进二 用九路车去保这个马。这个底相是不怕被吃的：你吃掉我的底相，你只有一个车对我构不成什么有效攻击，反而孤子深入容易被利用！下步棋我可以随时打中卒，另外二路车将来随时可以占领你的骑河线。黑方后面车、双马、双炮五个子根本跟不上，吃一相起不到什么作用，发展下去肯定红棋好走。所以 车4进7 和 车4进4 都构不成太大威胁。",
+      "source_explanation": "✅ 红方积极应对法二（孤车吃相反被利用）｜黑 12.车4进7 后，红应对法二：13.炮八进四 → 15.车九进二 弃底相保马",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -1114,7 +1114,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -1123,7 +1123,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -1132,7 +1132,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -1141,7 +1141,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -1150,7 +1150,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -1159,7 +1159,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1168,7 +1168,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1177,7 +1177,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1186,7 +1186,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1195,7 +1195,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1204,7 +1204,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1213,7 +1213,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 先补士固中，意在化解红炮打马带将的先手！让红若急蹬中卒则无暇飞相补强中路。\n\n先补士的深意：提前巩固中路，专防红方 马四进五 后中炮打回带将军——迫使红打马失去将军先手，从而抢不到飞相固中的步数。",
           "provenance": "course_video"
         },
         {
@@ -1222,7 +1222,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1N1p1p/9/6P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 忽视黑已补士仍急于蹬卒，殊不知打马不带将后将失去飞相先手，反给黑抓炮机会。\n\n红方急躁演示：忽视黑已提前补士、打马不带将的关键区别，仍按旧思维立刻蹬中卒，结果丧失中路先手。",
           "provenance": "course_video"
         },
         {
@@ -1231,7 +1231,7 @@
           "fen": "r1b1kab2/3ra4/nc2c4/p1p1n1p1p/9/6P2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 0 8",
           "captured": "N",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 果断以正马兑掉红马，专等红中炮打回后因不带将而立刻反夺先手。\n\n黑方正中下怀，果断以七路正马换掉红马。",
           "provenance": "course_video"
         },
         {
@@ -1240,7 +1240,7 @@
           "fen": "r1b1kab2/3ra4/nc2c4/p1p1C1p1p/9/6P2/P1P1P3P/1CN6/9/R1BAKABR1 b - - 0 8",
           "captured": "n",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 中炮吃回但不再带将军！红失去飞相固中的宝贵步数，五路炮立刻成为黑车反击靶子。\n\n关键转折（不带将军！）：因黑第 12 步已补士，红炮吃回不再叫将，没有时间补相，中路防守立刻出现缺口。",
           "provenance": "course_video"
         },
         {
@@ -1249,7 +1249,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1prC1p1p/9/6P2/P1P1P3P/1CN6/9/R1BAKABR1 w - - 1 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 趁红不带将未飞相立刻进车抓炮！逼红退炮并封死红平边打卒的反击手段。\n\n抓住无将间隙抢先反击！黑四路车进驻卒林直接抓红五路炮；因红没补相，红无法照搬变例 3 走 炮五平一 打边卒，被迫退炮。",
           "provenance": "course_video"
         },
         {
@@ -1258,7 +1258,7 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1pr2p1p/9/4C1P2/P1P1P3P/1CN6/9/R1BAKABR1 b - - 2 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 没补相不敢轻离中路，只得被迫退炮避抓，辛辛苦苦建立的中路压力瞬间泄气。\n\n红中炮无根且中路未补相，被迫退回河界躲避车抓，中路威慑力骤减。",
           "provenance": "course_video"
         },
         {
@@ -1267,12 +1267,12 @@
           "fen": "r1b1kab2/4a4/nc2c4/p1p1r1p1p/9/4C1P2/P1P1P3P/1CN6/9/R1BAKABR1 w - - 3 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顺势平车中线强邀简化！一旦兑开则红七路马暗弱暴露无优，证伪红急蹬中卒。\n\n黑车顺势平中线强行简化兑子！一旦兑开简化，红七路马暗弱暴露，红方毫无优势可言，证明面对黑补士红不可急踩中卒。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "好，我们再稍微的退一下，那么黑方不是红棋，该怎么下呢？红方可以先拱一个七路兵，这是一步好棋。巩七路兵的目的是什么呢？",
-      "source_explanation": "视频 08:05–08:57 逐帧核验，第 6 回合由「士4进5」分支，完整延伸至第 18 步（车4平5）。",
+      "source_quote": "黑方除了进车之外还可以补士（士4进5）。这步棋是什么意思呢？先行巩固中路——如果你现在蹬我中卒，我就给你蹬掉，你炮打我的马不带将军（因为我提前补了一个士），那么这个时候红方就没有时间飞相、中路少补一手棋！黑方就可以利用这一点，走 车4进2 抓炮（或者炮进打炮），把你的中炮逼退，你就失去了 炮五平一 打边卒的机会（因为你没补相）；你的炮一退，黑又随时可以 车4平5 邀兑，一旦简化局面，红方七路马暗弱，红棋就没有什么优势可言了。所以此时红方急蹬中卒显得有点着急。",
+      "source_explanation": "⚠️ 红方急攻误区（打马不带将失先手）｜黑分支 C：12.士4进5 先补士，红急走 13.马四进五 操之过急",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -1300,7 +1300,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -1309,7 +1309,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -1318,7 +1318,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -1327,7 +1327,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -1336,7 +1336,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -1345,7 +1345,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1354,7 +1354,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1363,7 +1363,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1372,7 +1372,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1381,7 +1381,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1390,7 +1390,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1399,7 +1399,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 先补士固中，意在化解红炮打马带将的先手！让红若急蹬中卒则无暇飞相补强中路。\n\n先补士的深意：提前巩固中路，专防红方 马四进五 后中炮打回带将军——迫使红打马失去将军先手，从而抢不到飞相固中的步数。",
           "provenance": "course_video"
         },
         {
@@ -1408,7 +1408,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 应对补士好棋！活通左马兼消抓马先手，河口马以静制动死锁黑四路车巡河与兵林点位。\n\n面对黑补士的好棋正着！一举两得：① 活通左马前路并消除黑 车4进4 抓马后的骚扰先手；② 河口马暂按兵不动，继续牢牢锁死黑四路车的巡河线与红兵林线，令黑无好点可走。",
           "provenance": "course_video"
         },
         {
@@ -1417,7 +1417,7 @@
           "fen": "r1b1kab2/4a4/nc2c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/3r5/R1BAKABR1 w - - 1 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 巡河与兵林皆被封死，黑四路车无好位可去，只得被迫再点红下二路试探。\n\n黑四路车被红河口马锁得无处落脚，被迫故技重施点入红方下二路寻衅。",
           "provenance": "course_video"
         },
         {
@@ -1426,12 +1426,12 @@
           "fen": "r1b1kab2/4a4/nc2c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN3C2/3r5/R1BAKABR1 b - - 2 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 拆炮平三同样好棋（亦可炮八进四）！下步伏补仕、退炮打车，红河口马稳固更具潜力。\n\n红方除 炮八进四 外，此着平三拆开中炮同样工稳有力！下步可从容补仕、退炮反打黑深入车；红河口马稳踞要津、全盘更具发展潜力，黑方难受。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "红方这个合格马的位置非常好，而且阵型也非常工稳，显然红旗更具有潜力。所以这招兵器一黑方是有点难受的。但是黑方他也有一招棋，就是走这个炮平三好，我们再推一下平炮下手卒三进一充足。",
-      "source_explanation": "视频 09:00–09:51 逐帧核验，第 7 回合由「兵七进一」分支，完整延伸至第 15 步（炮五平三）。",
+      "source_quote": "黑方补士，红棋该怎么下呢？红方可以先拱一个七路兵（兵七进一），这是一步好棋！目的是活通马路，同时防止黑方 车4进4 抓马的先手。红河口马不着急攻击，因为位置非常好，死死控制着黑四路车的巡河线和兵林线，让黑四路车没有好的落点。如果黑走 车4进7 点红下二路线，红这时可进炮 炮八进四，或者 炮五平三 拆开也是不错的棋，将来可以补仕、退炮打车。红河口马位置好、阵型工稳，显然红棋更具潜力，黑方有点难受。",
+      "source_explanation": "✅ 红方应对补士正着（稳马锁车）｜黑 12.士4进5 后红正着 13.兵七进一，黑 14.车4进7 被动",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -1459,7 +1459,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -1468,7 +1468,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -1477,7 +1477,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -1486,7 +1486,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -1495,7 +1495,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -1504,7 +1504,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1513,7 +1513,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1522,7 +1522,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1531,7 +1531,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1540,7 +1540,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1549,7 +1549,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1558,7 +1558,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 先补士固中，意在化解红炮打马带将的先手！让红若急蹬中卒则无暇飞相补强中路。\n\n先补士的深意：提前巩固中路，专防红方 马四进五 后中炮打回带将军——迫使红打马失去将军先手，从而抢不到飞相固中的步数。",
           "provenance": "course_video"
         },
         {
@@ -1567,7 +1567,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 应对补士好棋！活通左马兼消抓马先手，河口马以静制动死锁黑四路车巡河与兵林点位。\n\n面对黑补士的好棋正着！一举两得：① 活通左马前路并消除黑 车4进4 抓马后的骚扰先手；② 河口马暂按兵不动，继续牢牢锁死黑四路车的巡河线与红兵林线，令黑无好点可走。",
           "provenance": "course_video"
         },
         {
@@ -1576,7 +1576,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/9/R1BAKABR1 w - - 1 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 改平三路炮谋求出一路车，并企图下步「卒3进1」强冲活通右翼阵线。\n\n黑见四路车被困，改平三路炮兑现边马出车构思，同时准备下步 卒3进1 冲卒打开右翼通道。",
           "provenance": "course_video"
         },
         {
@@ -1585,7 +1585,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p1p1p1p1p/7R1/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 b - - 2 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃占骑河线好棋！居高临下精准控制黑方「卒3进1」，让黑右翼突破计划胎死腹中。\n\n经典控制好棋（骑河车）！红二路直车抢占黑方骑河线，居高临下牢牢扼制黑方 卒3进1 冲卒计划。",
           "provenance": "course_video"
         },
         {
@@ -1594,7 +1594,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p3p1p1p/2p4R1/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 w - - 0 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 无视红骑河车强行挺三卒，指望红吃卒后顶炮再重炮打车反制，却漏算红方反手杀招。\n\n强冲失着演示：黑无视红骑河车压制，强行冲三卒企图借重炮反击红车与七路马。",
           "provenance": "course_video"
         },
         {
@@ -1603,7 +1603,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p3p1p1p/2R6/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 b - - 0 9",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 骑河车果断横杀黑三路卒！笑纳实惠并静候黑方顶炮，早已备好「炮八进五」绝妙反制。\n\n红骑河车毫不客气直接横切吃掉黑三路卒，正面考验黑方后续反击手段。",
           "provenance": "course_video"
         },
         {
@@ -1612,7 +1612,7 @@
           "fen": "r1b1kab2/3ra4/n3c1n2/p1c1p1p1p/2R6/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 w - - 1 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 顶炮腾位！黑常用反击手，准备下步「炮5平3」重炮打红七路车并施压红七路马。\n\n黑方常见战术：三路炮前顶一步腾出三路炮位，准备下步 炮5平3 打红七路车并牵制红七路马。",
           "provenance": "course_video"
         },
         {
@@ -1621,12 +1621,12 @@
           "fen": "r1b1kab2/3ra4/nC2c1n2/p1c1p1p1p/2R6/2P2NP2/P3P3P/2N1C4/9/R1BAKAB2 b - - 2 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 绝妙反杀！进炮直抵黑炮线，既死蹩黑边马马腿，又隔黑中炮瞄打黑七马，黑必亏！\n\n一剑封喉妙手！红八路炮长驱直入黑二路炮线，一招双杀：① 死蹩黑边马马腿；② 借黑五路中炮作炮架直接瞄打黑七路正马！黑面临丢子危局，重炮打车计划破产、白丢三卒吃亏。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "黑方这个皮帽打击的计划是不能实现的，那么黑方这个三路卒就被红旗白白吃掉了，显示要吃亏的。所以红方这招居而进五是一步控制的好棋。",
-      "source_explanation": "视频 09:50–10:43 逐帧核验，第 7 回合由「炮2平3」分支，完整延伸至第 19 步（炮八进五）。",
+      "source_quote": "黑方也有一招 炮2平3，准备下步 卒3进1 冲卒。面临黑方冲三卒手段，红方常用招数是 车二进五 骑河车，目的就是控制黑冲三卒！此时黑若强行 卒3进1，红直接 车二平七 杀掉；黑 炮3进1 顶一步是常用反击，准备下步 炮5平3 重炮打车威胁红七路马；但红可 炮八进五 进炮蹩黑边马马腿、隔炮打黑七路马，黑有丢子危险！黑平炮打车计划落空，三路卒被白白吃掉显然吃亏，可见 车二进五 是步控制好棋。",
+      "source_explanation": "✅ 红骑河车控局典范（炮八进五别腿打马）｜红 13.兵七进一 后黑 14.炮2平3 反击，红 15.车二进五 破强冲三卒",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -1654,7 +1654,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -1663,7 +1663,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -1672,7 +1672,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -1681,7 +1681,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -1690,7 +1690,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -1699,7 +1699,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1708,7 +1708,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1717,7 +1717,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1726,7 +1726,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1735,7 +1735,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1744,7 +1744,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1753,7 +1753,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 先补士固中，意在化解红炮打马带将的先手！让红若急蹬中卒则无暇飞相补强中路。\n\n先补士的深意：提前巩固中路，专防红方 马四进五 后中炮打回带将军——迫使红打马失去将军先手，从而抢不到飞相固中的步数。",
           "provenance": "course_video"
         },
         {
@@ -1762,7 +1762,7 @@
           "fen": "r1b1kab2/3ra4/nc2c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 应对补士好棋！活通左马兼消抓马先手，河口马以静制动死锁黑四路车巡河与兵林点位。\n\n面对黑补士的好棋正着！一举两得：① 活通左马前路并消除黑 车4进4 抓马后的骚扰先手；② 河口马暂按兵不动，继续牢牢锁死黑四路车的巡河线与红兵林线，令黑无好点可走。",
           "provenance": "course_video"
         },
         {
@@ -1771,7 +1771,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p1p1p1p1p/9/2P2NP2/P3P3P/1CN1C4/9/R1BAKABR1 w - - 1 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 改平三路炮谋求出一路车，并企图下步「卒3进1」强冲活通右翼阵线。\n\n黑见四路车被困，改平三路炮兑现边马出车构思，同时准备下步 卒3进1 冲卒打开右翼通道。",
           "provenance": "course_video"
         },
         {
@@ -1780,7 +1780,7 @@
           "fen": "r1b1kab2/3ra4/n1c1c1n2/p1p1p1p1p/7R1/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 b - - 2 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃占骑河线好棋！居高临下精准控制黑方「卒3进1」，让黑右翼突破计划胎死腹中。\n\n经典控制好棋（骑河车）！红二路直车抢占黑方骑河线，居高临下牢牢扼制黑方 卒3进1 冲卒计划。",
           "provenance": "course_video"
         },
         {
@@ -1789,7 +1789,7 @@
           "fen": "1rb1kab2/3ra4/n1c1c1n2/p1p1p1p1p/7R1/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 w - - 3 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 放弃冲卒改直接出一路直车至二路，力图抢出右翼大子摆脱被动。\n\n黑不敢强冲三卒，改直接亮出一路直车至二路，企图加快右侧大子出动。",
           "provenance": "course_video"
         },
         {
@@ -1798,7 +1798,7 @@
           "fen": "1rb1kab2/3ra4/n1c1c1n2/p1p1p1p1p/3R5/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 b - - 4 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 精妙邀兑抢先手！平车强兑黑四路肋车，为后续跃马踩炮、架炮打车布下连环圈套。\n\n先手邀兑妙手！红骑河车直切黑四路强行邀兑黑四路肋车，以兑车为引子开启一连串连环先手打击！",
           "provenance": "course_video"
         },
         {
@@ -1807,7 +1807,7 @@
           "fen": "1rb1kab2/4a4/n1c1c1n2/p1p1p1p1p/3r5/2P2NP2/P3P3P/1CN1C4/9/R1BAKAB2 w - - 0 10",
           "captured": "R",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 黑四路车无处可逃只得被迫兑车，殊不知红马吃回瞬间即带先手捉炮。\n\n黑四路车进退维谷、无处避兑，只得被迫吃掉红车。",
           "provenance": "course_video"
         },
         {
@@ -1816,7 +1816,7 @@
           "fen": "1rb1kab2/4a4/n1c1c1n2/p1p1p1p1p/3N5/2P3P2/P3P3P/1CN1C4/9/R1BAKAB2 b - - 0 10",
           "captured": "r",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 河口马吃回黑车同时先手直踩黑三路炮！既护中轴又把黑方逼入被动应招。\n\n红河口马跃起吃回黑车，落点稳占黑四路河沿并直接踩着黑三路炮，牢牢攫取先手！",
           "provenance": "course_video"
         },
         {
@@ -1825,7 +1825,7 @@
           "fen": "1rb1kab2/4a4/n3c1n2/p1p1p1p1p/3N5/2c3P2/P3P3P/1CN1C4/9/R1BAKAB2 w - - 0 11",
           "captured": "P",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 三路炮被迫逃离并顺手打掉红七兵，却完全无法阻挡红方下步连环马架炮打车。\n\n黑三路炮被踩被迫逃避（此处演示顺手打掉红七路兵），但无论黑炮逃往何处都挡不住红方下一步连环马架炮打车！",
           "provenance": "course_video"
         },
         {
@@ -1834,7 +1834,7 @@
           "fen": "1rb1kab2/4a4/n3c1n2/p1p1p1p1p/3N5/1Nc3P2/P3P3P/1C2C4/9/R1BAKAB2 b - - 1 11",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 绝妙一着！跳马成连环马稳不可吃，顺势给八路炮架起炮台直打黑方二路车！\n\n神来之笔·连环马架炮台！红七路马跃上八路，既与六路马互保形成「连环马」令黑车不敢吃，又恰好在八路线替红八路炮架起炮台直打黑二路车！",
           "provenance": "course_video"
         },
         {
@@ -1843,7 +1843,7 @@
           "fen": "r1b1kab2/4a4/n3c1n2/p1p1p1p1p/3N5/1Nc3P2/P3P3P/1C2C4/9/R1BAKAB2 w - - 2 12",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 刚出动的二路车遭炮轰被迫退回老巢！净亏两步大先手，黑右翼彻底哑火。\n\n黑二路车刚辛苦出动即遭炮打，吃不了连环马又进不得，只得灰溜溜退回原位角落，净亏两步大先！",
           "provenance": "course_video"
         },
         {
@@ -1852,12 +1852,12 @@
           "fen": "r1b1kab2/4a4/n3c1n2/p1p1p1p1p/3N5/1Nc3P2/P3P3P/1C2C4/R8/2BAKAB2 b - - 3 12",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 从容起左横车抢占先机，下步伏「马六进四」扑卧槽马！黑大亏，证伪第12步补士。\n\n红方从容起左横车展开全线总攻，下步紧接 马六进四 扑卧槽马！黑车被赶回角落吃大亏，彻底宣告黑第 12 步补士（士4进5）偏缓不理想。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "所以说黑方不是这招棋，还是有显缓慢的感觉，就是它影响了出子的速度，让红方这个和红马更加的稳固。红方这个和红马一旦稳固住，黑棋这个子力势必受封锁，所以黑方这个不是也不是一种理想的选择。",
-      "source_explanation": "视频 10:44–11:45 逐帧核验，第 8 回合由「车1平2」分支，完整延伸至第 23 步（车九进一）。",
+      "source_quote": "黑方假如直接出车（车1平2），红棋可以 车二平六 平车邀兑，通过对车抢夺先手！黑车不能跑只能兑掉，你兑掉我就 马四进六 蹬掉，还蹬着你的三路炮！黑炮现在无论往哪走或者打兵，红均可 马七进八 利用连环马（给八路炮架炮台）打黑二路车！由此可见平车邀兑的妙处——黑二路车还要被打回角落里（车2平1），红马上 车九进一 出横车，下步可 马六进四 扑卧槽马，黑车出不来被打回去显然吃大亏！所以黑补士偏缓，影响出子速度、让红河口马更稳固，不是理想选择。",
+      "source_explanation": "✅ 红方平车邀兑妙手（连环马架炮打车退角）｜红 15.车二进五 后黑改走 16.车1平2，红 17.车二平六 邀兑大获全胜",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -1885,7 +1885,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -1894,7 +1894,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -1903,7 +1903,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -1912,7 +1912,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -1921,7 +1921,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -1930,7 +1930,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -1939,7 +1939,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -1948,7 +1948,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -1957,7 +1957,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -1966,7 +1966,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -1975,7 +1975,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -1984,7 +1984,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 黑方最正应对！彻底贯彻边马初衷，果断放弃中卒换取抢出一路车的宝贵速度。\n\n当前局面下黑方最常见、最正确的一步棋！彻底贯彻跳边马初衷：果断放弃中卒，立刻腾通一路车通道，以出子速度对抗红方中路攻势！",
           "provenance": "course_video"
         },
         {
@@ -1993,7 +1993,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1N1p1p/9/6P2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 0 7",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 急于踩卒为时过早！红双车未到位、阵型尚虚，强攻中路反给黑方抢先反击机会。\n\n红方操之过急误区：红双车尚未开到进攻要点就迫不及待踩中卒，反而暴露己方中路空虚、九路车未动、七路马受攻等多重隐形弱点！",
           "provenance": "course_video"
         },
         {
@@ -2002,7 +2002,7 @@
           "fen": "r1bakab2/3r5/n1c1c4/p1p1n1p1p/9/6P2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 0 8",
           "captured": "N",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 从容正马吃回交换，轻松拔掉红方封锁力极强的河口马，抢占反先契机。\n\n黑从容以七路正马换掉红马，乐见红方提前消耗掉极具控制力的河口马。",
           "provenance": "course_video"
         },
         {
@@ -2011,7 +2011,7 @@
           "fen": "r1bakab2/3r5/n1c1c4/p1p1C1p1p/9/6P2/P1P1P3P/1CN6/9/R1BAKABR1 b - - 0 8",
           "captured": "n",
           "check": "+",
-          "comment": null,
+          "comment": "[原声] 中炮吃回虽带将军，但红双车皆未就位，孤炮深入缺乏后续子力接应。\n\n红虽借中炮吃回带将，但因九路车未出、二路车仍在底线，后续根本无子力配合强攻。",
           "provenance": "course_video"
         },
         {
@@ -2020,12 +2020,12 @@
           "fen": "r1b1kab2/3ra4/n1c1c4/p1p1C1p1p/9/6P2/P1P1P3P/1CN6/9/R1BAKABR1 w - - 1 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 稳健补士应将！下步黑左伏进车抓中炮、右伏「车1平2」出车抓八炮，红急攻失策。\n\n黑稳健补四路士应将！接下来黑左可 车4进2 进车抓中炮、右可 车1平2 抢出直车反抓红八路炮，红方阵型不稳隐忧重重，证明此时红不可急蹬中卒。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "那么这个时候红方该怎么走呢？红方这个时候可以直接把车出来，把车出来之后，封锁住黑方的一路车。比如说你再走车一平，我就可以抛8进4，强行把你封住，不让你的二路车出来。",
-      "source_explanation": "视频 11:52–12:37 逐帧核验，第 6 回合由「炮2平3」分支，完整延伸至第 16 步（士4进5）。",
+      "source_quote": "黑方除了进车、补士之外，还有一步在当前局面出现最多、最为正确的一步棋，就是 炮2平3 平三路炮——这也是当初黑棋跳边马的意图：快速出车、放弃中卒！这个时候红方蹬中卒（马四进五）为时过早，因为红两个大车还没有到达攻击位置：你现在蹬掉他就蹬掉，你打他一将他补个士，现在红九路车没出来、二路车没抢到点位，加上中路略显空虚、七路马易受攻，隐形弱点较多。下步黑可以进车抓炮，右侧还可以出车抓炮，所以红阵型不稳，现在踩中卒不是好时机。",
+      "source_explanation": "✅ 黑最正应对 → ⚠️ 红急踩中卒误区｜黑分支 D：12.炮2平3（最正应对），红急踩 13.马四进五 为时过早",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -2053,7 +2053,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -2062,7 +2062,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -2071,7 +2071,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -2080,7 +2080,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -2089,7 +2089,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -2098,7 +2098,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -2107,7 +2107,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -2116,7 +2116,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -2125,7 +2125,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -2134,7 +2134,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -2143,7 +2143,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -2152,7 +2152,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 黑方最正应对！彻底贯彻边马初衷，果断放弃中卒换取抢出一路车的宝贵速度。\n\n当前局面下黑方最常见、最正确的一步棋！彻底贯彻跳边马初衷：果断放弃中卒，立刻腾通一路车通道，以出子速度对抗红方中路攻势！",
           "provenance": "course_video"
         },
         {
@@ -2161,7 +2161,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/1RBAKABR1 b - - 4 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 红方最正着法！忍住不急蹬中卒，先出九路直车占八线抢先封锁黑一路车。\n\n本讲最核心红方正着！不急蹬中卒，先迅速出动九路直车占据八路要道，抢先封锁黑方一路车出路！",
           "provenance": "course_video"
         },
         {
@@ -2170,7 +2170,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/1RBAKABR1 w - - 5 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 按计划亮出一路车至二路，图谋下步「车2进6」过河反压红方七路马。\n\n黑按计划亮出一路车至二路，企图下步 车2进6 过河施压红七路马。",
           "provenance": "course_video"
         },
         {
@@ -2179,7 +2179,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 b - - 6 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 一招两用好棋！既强封黑二路车防其「车2进6」压马，又占卒林线瞄准黑中卒。\n\n一招两用强硬封锁好棋！① 顶住卒林死封黑二路车，阻止 车2进6 压马（黑四路车已受红河口马阻隔过不来）；② 占据卒林线隔黑三卒直瞄黑中卒，随时准备发难！",
           "provenance": "course_video"
         },
         {
@@ -2188,7 +2188,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/pC2p1p1p/2p6/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 w - - 0 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 贸然挺三卒自撤卒林屏障！瞬间让红过河炮借黑中卒为架，引爆连环打击。\n\n致命盲动演示：黑在空间受压下贸然挺三卒企图突围，却瞬间移走了阻挡红八路炮的卒林屏障，立刻招致毁灭性组合拳！",
           "provenance": "course_video"
         },
         {
@@ -2197,7 +2197,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/p3p1C1p/2p6/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 b - - 0 9",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 趁黑三卒离位立刻隔中卒打七卒并瞄底象，同时闪出八路直车直劈黑二路车！\n\n顺势借架打卒兼打底象！黑三卒一离位，红炮立刻隔黑中卒打掉黑七路卒并直瞄黑七路底象，同时亮开后方八路直车直指黑二路车！",
           "provenance": "course_video"
         },
         {
@@ -2206,7 +2206,7 @@
           "fen": "1rbaka3/3r5/n1c1c1n1b/p3p1C1p/2p6/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 w - - 1 10",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 底象遭打被迫飞边避让，不仅无暇救车，更把七路底线空门留给红炮伏闷杀。\n\n黑底象遭红炮直瞄被迫飞边避让，却把底线七路空门彻底留给红方三路炮，埋下致命闷杀伏笔！",
           "provenance": "course_video"
         },
         {
@@ -2215,7 +2215,7 @@
           "fen": "1Rbaka3/3r5/n1c1c1n1b/p3p1C1p/2p6/5NP2/P1P1P3P/2N1C4/9/2BAKABR1 b - - 0 10",
           "captured": "r",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 亮出的八路直车长驱直入强行兑杀黑二路车，顺手逼黑边马退回死角！\n\n红八路直车趁炮闪开后长驱直入，直接砍掉黑方刚出动的二路车，彻底瓦解黑方右翼反击力量！",
           "provenance": "course_video"
         },
         {
@@ -2224,7 +2224,7 @@
           "fen": "1nbaka3/3r5/2c1c1n1b/p3p1C1p/2p6/5NP2/P1P1P3P/2N1C4/9/2BAKABR1 w - - 0 11",
           "captured": "R",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 被迫退边马吃回红车，黑马窝居底线角落彻底失去战斗力，中路孤立无援。\n\n黑只得用边马退回二路吃回红车，边马陷入角落彻底废置，右翼大子全线瘫痪。",
           "provenance": "course_video"
         },
         {
@@ -2233,7 +2233,7 @@
           "fen": "1nbaka3/3r5/2c1c1n1b/p3N1C1p/2p6/6P2/P1P1P3P/2N1C4/9/2BAKABR1 b - - 0 11",
           "captured": "p",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 清除外围障碍后发动中路总攻！河口马蹬掉中卒，此时大势已成黑方无力抗衡。\n\n大子就位后的总攻时刻！清障换车削弱黑翼后，红河口马此时再蹬中卒威力百倍——黑若不换，红下步蹬炮打中炮；黑只得被迫换马。",
           "provenance": "course_video"
         },
         {
@@ -2242,7 +2242,7 @@
           "fen": "1nbaka3/3r5/2c1c3b/p3n1C1p/2p6/6P2/P1P1P3P/2N1C4/9/2BAKABR1 w - - 0 12",
           "captured": "N",
           "check": "",
-          "comment": null,
+          "comment": "[原声] 不敢放任红马蹬炮打中，只得被迫以七路正马换掉红马，迎战红中炮将军。\n\n黑不敢放任红马在中路肆虐（否则丢卒又失中炮），被迫用七路正马换掉红马。",
           "provenance": "course_video"
         },
         {
@@ -2251,7 +2251,7 @@
           "fen": "1nbaka3/3r5/2c1c3b/p3C1C1p/2p6/6P2/P1P1P3P/2N6/9/2BAKABR1 b - - 0 12",
           "captured": "n",
           "check": "+",
-          "comment": null,
+          "comment": "[原声] 中炮镇头打回兼叫将！此时黑底象飞边、右翼瘫痪，九宫已暴露在致命杀网下。\n\n红中炮镇头轰回带将军，此时黑底象已飞边、左车未动，九宫防线岌岌可危！",
           "provenance": "course_video"
         },
         {
@@ -2260,7 +2260,7 @@
           "fen": "1nb1ka3/3ra4/2c1c3b/p3C1C1p/2p6/6P2/P1P1P3P/2N6/9/2BAKABR1 w - - 1 13",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 只能补四路士应将！因七路底象已飞走，若误补六路士则红「车二进九」沉底绝杀。\n\n黑只能补四路士应将（绝不敢补六路士，因七路象已飞离底线，补六路士则红 车二进九 直接沉底将军）。",
           "provenance": "course_video"
         },
         {
@@ -2269,12 +2269,12 @@
           "fen": "1nb1ka3/3ra2R1/2c1c3b/p3C1C1p/2p6/6P2/P1P1P3P/2N6/9/2BAKAB2 b - - 2 13",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 点象眼绝杀好棋！封死八横线伏「炮三进三」沉底闷杀，黑将被己车堵死难逃败局！\n\n绝杀名手·点象眼伏闷底炮！红右直车直插黑方象眼线封死八横线，下步伏 炮三进三 沉底隔黑六路士闷杀！黑老将受自家四路车与中士阻挡无路可逃，面临闷杀与抽将绝杀，彻底证伪黑 16.卒3进1！",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "那么这个局面从整体上来看，还是红旗占有这个空间上的优势。毕竟红旗是压着黑旗，黑方这个三路炮和4路车是很难发挥威力的。",
-      "source_explanation": "视频 12:40–14:21 逐帧核验，第 7 回合由「车九平八」分支，完整延伸至第 25 步（车二进八）。",
+      "source_quote": "这个时候红方直接 车九平八 把车出来封锁黑一路车；黑走 车1平2，红就 炮八进四 强行把黑封住，不让黑二路车 车2进6 威胁红七路马——这招进炮一招两用，既攻中卒又防 车2进6。整体看红占空间优势，黑三路炮、四路车难展威力，且三路卒不敢轻拱：黑若拱 卒3进1，红先 炮八平三 打卒打象，象一飞就把车杀回去（车八进九），杀完车再 马四进五 蹬中卒！黑不敢不吃，吃掉我中炮打一将，黑只能补四路士（不能补六路士，底线带将军），补四路士红有一招非常厉害的 车二进八 点象眼伏沉底闷炮——这是个闷杀，黑老将被自己四路车挡住出不去，面临抽将将死！",
+      "source_explanation": "✅ 红方全讲核心正着 → ⚔️ 中路总攻闷杀定局｜黑 12.炮2平3 后红正着 13.车九平八 → 15.炮八进四 封锁，黑强拱三卒遭 25.车二进八 闷杀！",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {
@@ -2302,7 +2302,7 @@
           "fen": "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR b - - 1 1",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 架起当头炮直指黑中卒抢先发难，若黑疏防，下步「炮五进四」即可打卒叫将。\n\n架起当头中炮直指黑中卒，抢先向中路施压；若黑疏于防守，下步「炮五进四」即可直接打卒叫将。",
           "provenance": "course_video"
         },
         {
@@ -2311,7 +2311,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C4/9/RNBAKABNR w - - 2 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 顺手还架同方向当头炮，形成顺手炮对攻定型，谋求加快出车展开对抢。\n\n顺手还架同方向中炮，摆出「顺手炮」激烈对攻架势，力图在右翼与中路抢先出车反击。",
           "provenance": "course_video"
         },
         {
@@ -2320,7 +2320,7 @@
           "fen": "rnbakabnr/9/1c2c4/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R b - - 3 2",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳右正马护中兵，同时腾出二路要道，直接衔接下步「车一平二」亮出直车。\n\n跃起右正马既照应中兵防备黑炮，又给右翼一路车腾开二路通道，衔接下步「车一平二」。",
           "provenance": "course_video"
         },
         {
@@ -2329,7 +2329,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKAB1R w - - 4 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳正马守住中卒化解中炮威胁，并为下步「车9进1」抢起横车让开空间。\n\n跳左正马守护中卒化解红中炮威胁，同时给九路车腾开起横车的空间，衔接下步「车9进1」。",
           "provenance": "course_video"
         },
         {
@@ -2338,7 +2338,7 @@
           "fen": "rnbakab1r/9/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 b - - 5 3",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 抢先亮出右直车占领二路要道，保留过河或骑河出击弹性，摆出顺炮直车架势。\n\n迅速亮出右翼直车占据二路要道，既可随时过河压境或骑河控线，又正式构成「顺炮直车」形态。",
           "provenance": "course_video"
         },
         {
@@ -2347,7 +2347,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1C2C1N2/9/RNBAKABR1 w - - 6 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 起横车避开正面拥堵，准备下步平占四路肋道，构成顺炮直车对横车经典格局。\n\n提前起横车避开直车对撞，准备下步平占四路肋道，正式构成经典的「顺炮直车对横车」格局。",
           "provenance": "course_video"
         },
         {
@@ -2356,7 +2356,7 @@
           "fen": "rnbakab2/8r/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 b - - 7 4",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 跳左正马摆成双正马护中阵型，防范黑横车过河施压，兼顾左翼大子联动。\n\n跳起左正马完成「双正马」稳固中路，防止黑横车平肋后直接抢占兵林，并为左翼出车作好铺垫。",
           "provenance": "course_video"
         },
         {
@@ -2365,7 +2365,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/9/P1P1P1P1P/1CN1C1N2/9/R1BAKABR1 w - - 8 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 兑现横车计划抢占四路肋道，直指红七路马方向，准备后续进车过河施压。\n\n兑现起横车意图，平占四路战略肋道，瞄准下步进车封锁红七路马或过河骚扰红阵。",
           "provenance": "course_video"
         },
         {
@@ -2374,7 +2374,7 @@
           "fen": "rnbakab2/3r5/1c2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 b - - 0 5",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[基础] 挺三兵活通三路马前路，为跃河口马铺路，至此形成顺炮直车对横车进三兵定型。\n\n挺三路兵活通己方三路马前路，为下步跳河口马铺平通道；至此摆出黄老师 00:25 所指的「顺炮直车对横车双正马进三兵」基本阵势（上讲已证黑若走 卒3进1 受红骑河车进攻不利，故黑亟需快出右侧子力）。",
           "provenance": "course_video"
         },
         {
@@ -2383,7 +2383,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/6P2/P1P1P3P/1CN1C1N2/9/R1BAKABR1 w - - 1 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跳边马意在后续「炮2平3」快出一路车压马，但中卒仅剩一马独守，暴露致命弱点。\n\n（视频 00:46–01:44）本讲核心研究阵势「跳边马」！面对右侧车马炮滞后，黑方有 马2进3（正马）与 马2进1（边马）两法。跳边马的意图在于将来走 炮2平3 抢出一路车威胁红七路马；但埋下最大弱点：中卒仅剩一匹七路马防守，一旦中卒丢失被红中炮打穿，黑方当头中炮将彻底失去作用。",
           "provenance": "course_video"
         },
         {
@@ -2392,7 +2392,7 @@
           "fen": "r1bakab2/3r5/nc2c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 b - - 2 6",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 跃河口马直指「马四进五」蹬中卒，更一举锁死黑四路车的巡河线与红兵林线！\n\n（视频 01:44–03:08）红方最直观流行的进攻招法「河口马」！红方除先补仕以静制动外，直接跃河口马瞄准下步 马四进五 蹬黑中卒；更妙的是，此马稳驻河口同时控制黑四路车的巡河线与红兵林线，逼迫黑四路车只剩 车4进4（抓马）与 车4进7（点下二路）两个落点，由此引出黑方四大应招。",
           "provenance": "course_video"
         },
         {
@@ -2401,7 +2401,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/R1BAKABR1 w - - 3 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 黑方最正应对！彻底贯彻边马初衷，果断放弃中卒换取抢出一路车的宝贵速度。\n\n当前局面下黑方最常见、最正确的一步棋！彻底贯彻跳边马初衷：果断放弃中卒，立刻腾通一路车通道，以出子速度对抗红方中路攻势！",
           "provenance": "course_video"
         },
         {
@@ -2410,7 +2410,7 @@
           "fen": "r1bakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/1RBAKABR1 b - - 4 7",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 红方最正着法！忍住不急蹬中卒，先出九路直车占八线抢先封锁黑一路车。\n\n本讲最核心红方正着！不急蹬中卒，先迅速出动九路直车占据八路要道，抢先封锁黑方一路车出路！",
           "provenance": "course_video"
         },
         {
@@ -2419,7 +2419,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/p1p1p1p1p/9/5NP2/P1P1P3P/1CN1C4/9/1RBAKABR1 w - - 5 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 按计划亮出一路车至二路，图谋下步「车2进6」过河反压红方七路马。\n\n黑按计划亮出一路车至二路，企图下步 车2进6 过河施压红七路马。",
           "provenance": "course_video"
         },
         {
@@ -2428,7 +2428,7 @@
           "fen": "1rbakab2/3r5/n1c1c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 b - - 6 8",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 一招两用好棋！既强封黑二路车防其「车2进6」压马，又占卒林线瞄准黑中卒。\n\n一招两用强硬封锁好棋！① 顶住卒林死封黑二路车，阻止 车2进6 压马（黑四路车已受红河口马阻隔过不来）；② 占据卒林线隔黑三卒直瞄黑中卒，随时准备发难！",
           "provenance": "course_video"
         },
         {
@@ -2437,7 +2437,7 @@
           "fen": "1rb1kab2/3ra4/n1c1c1n2/pCp1p1p1p/9/5NP2/P1P1P3P/2N1C4/9/1RBAKABR1 w - - 7 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 既不敢拱三卒又防红「炮八平五」打中卒叫将，黑被迫补士防守，彻底陷入被动。\n\n既不敢拱 卒3进1（会遭变例 12 的 车二进八 闷杀），又面临红 炮八平五 打中卒带将的直接威胁，黑被迫先补四路士防守中路。",
           "provenance": "course_video"
         },
         {
@@ -2446,12 +2446,12 @@
           "fen": "1rb1kab2/3ra4/n1c1c1n2/pCp1p1p1p/7R1/5NP2/P1P1P3P/2N1C4/9/1RBAKAB2 b - - 8 9",
           "captured": null,
           "check": "",
-          "comment": null,
+          "comment": "[原声] 抢占骑河线伏「车二平六」兑车夺先！双车马炮立体压制黑全盘，彻底证伪黑边马。\n\n全盘压制定局好棋！红右直车抢占黑骑河线，下步紧接 车二平六 邀兑黑四路车（衔接变例 10 夺先思路），双车、河口马与过河炮立体合围，黑全盘受压极难应付。至此彻底证伪顺炮黑边马阵势，引出下讲「跳正马」正轨。",
           "provenance": "course_video"
         }
       ],
-      "source_quote": "车二进五点到对方的齐和线下手及车2平6对车，黑方整体被压制非常难下。所以说黑方这个编码阵势，中卒始终是红旗主要的攻击目标。",
-      "source_explanation": "视频 14:26–15:43 逐帧核验，第 8 回合由「士4进5」分支，完整延伸至第 17 步（车二进五）。",
+      "source_quote": "黑方不敢拱三路卒，但红方马上就要打中卒带将军了！如果黑方补士（士4进5），那我再走一招 车二进五 点到对方的骑河线，下步棋 车二平六 对车，黑方整体被压制非常难下。所以说黑方这个边马阵势，中卒始终是红棋主要的攻击目标；大子缓缓开动之后中卒弱点越来越突出，加上红河口马控制力极强，黑方始终处于下风，因此现代顺手炮实战已极少跳边马，最常见的是下节课要讲的 马2进3 跳正马以加强中路防守。",
+      "source_explanation": "🧭 本讲终局定性（黑边马整体下风）｜红封锁后黑被迫 16.士4进5，红 17.车二进五 全盘压制收官",
       "course_endpoint": "video_stop",
       "provenance": "course_video",
       "verification": {

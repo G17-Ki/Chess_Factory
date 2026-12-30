@@ -156,6 +156,8 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     var lesson by mutableStateOf<CourseLesson?>(null); private set
     var lessonVars by mutableStateOf<List<CourseVariation>>(emptyList()); private set
     var currentVar by mutableStateOf<CourseVariation?>(null); private set
+    /** 同讲内跨变例切换回溯栈：(variationId, ply)，切讲或打开非课程棋谱时清空。 */
+    var varBackStack by mutableStateOf<List<Pair<String, Int>>>(emptyList()); private set
     /** 归一编号 → 本地视频。 */
     var videos by mutableStateOf<Map<String, Uri>>(emptyMap()); private set
     /** 编号匹配上、但不是标准视频格式的文件（归一编号）。 */
@@ -231,19 +233,54 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
         lesson = l
         lessonVars = vars
         currentVar = v
+        varBackStack = emptyList()
         seekRequest = null
         if (autoSeek && v != null) seekToVariation(v)
         if (remember) runCatching { graph.settings.update { it.copy(lastLessonId = l.id) } }
     }
 
     /** 切换到本讲的另一条变化；[seek] 为 true 时视频跳到该变化的讲解处。 */
-    fun selectVariation(v: CourseVariation, seek: Boolean = true) {
+    fun selectVariation(v: CourseVariation, seek: Boolean = true, targetPly: Int? = null, pushBackStack: Boolean = true) {
+        selectVariationKeepingPly(
+            v = v,
+            targetPly = targetPly ?: v.branchPly,
+            pushBackStack = pushBackStack,
+            seek = seek,
+        )
+    }
+
+    /** 同讲内切换变例并精确定位到指定步数（支持兄弟变招原地切换与分叉口直入 ply+1）。 */
+    fun selectVariationKeepingPly(
+        v: CourseVariation,
+        targetPly: Int,
+        pushBackStack: Boolean = true,
+        seek: Boolean = false,
+    ) {
         val l = lesson ?: return
+        val prevVar = currentVar
+        if (prevVar?.id == v.id && !branched) {
+            goTo(targetPly)
+            if (seek) seekToVariation(v)
+            return
+        }
+        if (pushBackStack && prevVar != null) {
+            val entry = prevVar.id to ply
+            if (varBackStack.lastOrNull() != entry) {
+                varBackStack = (varBackStack + entry).takeLast(20)
+            }
+        }
         val g = StudyGame.fromCourse(l, v)
-        val startPly = v.branchPly.coerceIn(0, g.moves.size)
-        open(g, startPly, keepLesson = true)
+        open(g, targetPly.coerceIn(0, g.moves.size), keepLesson = true)
         currentVar = v
         if (seek) seekToVariation(v)
+    }
+
+    /** 一键弹回切变前的上一条课程变例与步数。 */
+    fun popVariationBack(seek: Boolean = false) {
+        val last = varBackStack.lastOrNull() ?: return
+        varBackStack = varBackStack.dropLast(1)
+        val target = lessonVars.firstOrNull { it.id == last.first } ?: return
+        selectVariationKeepingPly(target, targetPly = last.second, pushBackStack = false, seek = seek)
     }
 
     fun seekToVariation(v: CourseVariation? = currentVar) {
@@ -413,7 +450,7 @@ class StudyViewModel(private val graph: DataGraph) : ViewModel() {
     }
 
     fun open(g: StudyGame, startPly: Int = 0, keepLesson: Boolean = false) {
-        if (!keepLesson) { lesson = null; lessonVars = emptyList(); currentVar = null; seekRequest = null }
+        if (!keepLesson) { lesson = null; lessonVars = emptyList(); currentVar = null; varBackStack = emptyList(); seekRequest = null }
         stopAnalysis()
         exitGuessInternal()
         coachJob?.cancel(); coachBusy = false; coachThread = emptyList()

@@ -1,8 +1,11 @@
 package com.yijie.xiangqi.ui.screens.openings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,8 +59,16 @@ import com.yijie.xiangqi.training.explain.AnchoredNote
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.CoachTone
 import com.yijie.xiangqi.training.explain.CourseNotesAnchor
+import com.yijie.xiangqi.training.explain.CourseStepNote
 import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
 import com.yijie.xiangqi.training.explain.EngineContext
+import com.yijie.xiangqi.training.explain.StepNoteSource
+import com.yijie.xiangqi.ui.screens.study.CourseBranchOption
+import com.yijie.xiangqi.ui.screens.study.CourseBranchTree
+import com.yijie.xiangqi.ui.screens.study.ForkOptionChip
+import com.yijie.xiangqi.ui.screens.study.PlyBranchSnapshot
+import com.yijie.xiangqi.ui.screens.study.VariationNature
+import com.yijie.xiangqi.ui.screens.study.variationNatureColor
 import com.yijie.xiangqi.training.fsrs.CardKind
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.ArrowKind
@@ -369,6 +380,9 @@ internal fun SprintSession(
     line: BookLine,
     side: Side,
     courseVar: CourseVariation? = null,
+    initialPly: Int = 0,
+    lessonVars: List<CourseVariation> = emptyList(),
+    onSwitchCourseVar: ((CourseVariation, Int) -> Unit)? = null,
     onExit: () -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
 ) {
@@ -382,7 +396,14 @@ internal fun SprintSession(
         value = withContext(Dispatchers.Default) { buildPlyInfos(kb, line, prefs.coachTone, prefs.proMode, courseVar) }
     }
     var phase by remember(line) { mutableStateOf(SprintPhase.LEARN) }
-    var ply by remember(line) { mutableIntStateOf(0) }
+    var ply by remember(line, initialPly) { mutableIntStateOf(initialPly.coerceIn(0, moves.size)) }
+    val branchTree = remember(lessonVars) { CourseBranchTree(lessonVars) }
+    val branchCounts = remember(branchTree, courseVar, phase) {
+        if (phase == SprintPhase.LEARN && courseVar != null) branchTree.branchCountByPly(courseVar) else emptyMap()
+    }
+    val branchSnapshot = remember(branchTree, courseVar, ply, phase) {
+        if (phase == SprintPhase.LEARN && courseVar != null) branchTree.snapshot(courseVar, ply) else null
+    }
     var autoPlay by remember(line) { mutableStateOf(false) }
     val startedAt = remember(line) { System.currentTimeMillis() }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -543,10 +564,31 @@ internal fun SprintSession(
                 labels = record.notation.take(shownPly),
                 currentPly = shownPly,
                 onSelectPly = { if (phase == SprintPhase.LEARN) ply = it },
+                branchCounts = if (phase == SprintPhase.LEARN) branchCounts else emptyMap(),
             )
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (phase) {
-                    SprintPhase.LEARN -> LearnNotes(line, infos, ply, model.system(line.systemId)?.system?.blurb, courseVar, prefs.proMode)
+                    SprintPhase.LEARN -> LearnNotes(
+                        line = line,
+                        infos = infos,
+                        ply = ply,
+                        blurb = model.system(line.systemId)?.system?.blurb,
+                        courseVar = courseVar,
+                        proMode = prefs.proMode,
+                        branchSnapshot = branchSnapshot,
+                        onSwitchSibling = onSwitchCourseVar?.let { cb ->
+                            { opt: CourseBranchOption -> cb(opt.representative, ply) }
+                        },
+                        onSwitchNextBranch = onSwitchCourseVar?.let { cb ->
+                            { opt: CourseBranchOption ->
+                                if (opt.representative.id == courseVar?.id) {
+                                    ply = (ply + 1).coerceAtMost(moves.size)
+                                } else {
+                                    cb(opt.representative, (ply + 1).coerceAtMost(opt.representative.line.moves.size))
+                                }
+                            }
+                        },
+                    )
                     SprintPhase.QUIZ -> QuizNotes(hint, moves.getOrNull(quizPly)?.let { record.notation[quizPly] }, wrongAt.isNotEmpty() && hint)
                     SprintPhase.DONE -> DoneNotes(line, userPlies, wrongAt.toSet(), record, elapsed, saved)
                 }
@@ -593,14 +635,41 @@ private fun LearnNotes(
     blurb: String?,
     courseVar: CourseVariation? = null,
     proMode: Boolean = false,
+    branchSnapshot: PlyBranchSnapshot? = null,
+    onSwitchSibling: ((CourseBranchOption) -> Unit)? = null,
+    onSwitchNextBranch: ((CourseBranchOption) -> Unit)? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
     if (ply == 0) {
-        val intro = courseVar?.explanation?.takeIf { it.isNotBlank() } ?: line.explanation?.takeIf { it.isNotBlank() } ?: blurb?.takeIf { it.isNotBlank() }
-        val header = if (courseVar != null) "课程导读 · 全线 ${sprintPlies(line)} 步（${courseVar.verificationLabel}）" else "导读"
-        NoteBlock(header, intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = OpeningColors.Indigo)
+        val nature = remember(courseVar?.explanation) { VariationNature.parse(courseVar?.explanation) }
+        val courseGist = remember(courseVar?.explanation) { VariationNature.gistText(courseVar?.explanation) }
+        val intro = courseGist.takeIf { it.isNotBlank() } ?: line.explanation?.takeIf { it.isNotBlank() } ?: blurb?.takeIf { it.isNotBlank() }
+        val header = if (courseVar != null) {
+            val natTag = if (nature != VariationNature.UNKNOWN) "${nature.badge} ${nature.shortLabel} · " else ""
+            "${natTag}全线 ${sprintPlies(line)} 步（${courseVar.verificationLabel}）"
+        } else {
+            "导读"
+        }
+        NoteBlock(header, intro ?: "本线共 ${sprintPlies(line)} 个半回合。逐步点「下一步」或「自动」浏览，每着都附战略意图；看完点「开始默写」。", accent = if (nature != VariationNature.UNKNOWN) variationNatureColor(nature) else OpeningColors.Indigo)
+        if (branchSnapshot != null && branchSnapshot.nextBranches.size >= 2 && onSwitchNextBranch != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusPill("开局 ${branchSnapshot.nextBranches.size} 变", color = crimson)
+                branchSnapshot.nextBranches.forEach { opt ->
+                    ForkOptionChip(opt = opt, onClick = { onSwitchNextBranch(opt) })
+                }
+            }
+        }
         courseVar?.quote?.takeIf { it.isNotBlank() }?.let { q ->
             val cleaned = remember(q) { CourseTranscriptSanitizer.sanitize(q) }
-            if (cleaned.isNotBlank()) NoteBlock("黄老师原话", cleaned, accent = redSideAccent())
+            if (cleaned.isNotBlank()) NoteBlock("黄老师原话", cleaned, accent = crimson)
         }
         if (intro != null) NoteBlock(null, "逐步浏览后点「开始默写」：对手着法自动走出，你凭记忆走出己方每一着。", accent = OpeningColors.Pine)
         return
@@ -611,28 +680,114 @@ private fun LearnNotes(
         return
     }
     val palette = LocalBoardPalette.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("${(ply + 1) / 2}. ${if (ply % 2 == 0) "… " else ""}${info.chinese}", fontFamily = BrandKaiFamily, fontSize = 22.sp, color = if (ply % 2 == 1) palette.redInk else MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(10.dp))
-        if (info.pct != null && info.games > 0) StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
-        else if (courseVar != null) StatusPill("课程深谱", color = OpeningColors.Pine)
+    val stepNote = remember(line.id, ply) { CourseStepNote.parse(line.comments.getOrNull(ply - 1)) }
+    val useAuthoritative = courseVar != null && stepNote != null && stepNote.source != StepNoteSource.PLAIN
+    val siblings = branchSnapshot?.siblingsAtPly.orEmpty()
+
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            "${(ply + 1) / 2}. ${if (ply % 2 == 0) "… " else ""}${info.chinese}",
+            fontFamily = BrandKaiFamily,
+            fontSize = 22.sp,
+            color = if (ply % 2 == 1) palette.redInk else scheme.onSurface,
+        )
+        if (useAuthoritative) {
+            val isVoice = stepNote!!.source == StepNoteSource.ORIGINAL_VOICE
+            StatusPill(if (isVoice) "黄丹青原声" else "开局承接", color = if (isVoice) crimson else OpeningColors.Pine)
+        } else if (info.pct != null && info.games > 0) {
+            StatusPill("${OpeningLogic.pctText(info.pct)} · ${OpeningLogic.gamesText(info.games)}", color = OpeningColors.Ochre)
+        } else if (courseVar != null) {
+            StatusPill("课程深谱", color = OpeningColors.Pine)
+        }
+        if (courseVar != null && siblings.size >= 2) {
+            StatusPill("本步 ${siblings.size} 变", color = scheme.primary)
+        }
         if (proMode && info.evalRedAfter != null) {
-            Spacer(Modifier.width(6.dp))
             StatusPill("红${OpeningLogic.evalText(info.evalRedAfter)}", color = OpeningColors.Indigo)
         }
     }
+    if (courseVar != null && siblings.size >= 2 && onSwitchSibling != null) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            siblings.forEach { opt ->
+                ForkOptionChip(opt = opt, onClick = { onSwitchSibling(opt) })
+            }
+        }
+    }
     if (!info.name.isNullOrBlank()) {
-        Text("定式：${info.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
+        Text("定式：${info.name}", fontSize = 12.sp, color = scheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 18.dp))
     }
-    line.comments.getOrNull(ply - 1)?.takeIf { it.isNotBlank() }?.let { comment ->
-        NoteBlock("黄老师注解", comment, accent = redSideAccent())
+    if (useAuthoritative) {
+        val note = stepNote!!
+        val isVoice = note.source == StepNoteSource.ORIGINAL_VOICE
+        val accent = if (isVoice) crimson else OpeningColors.Pine
+        val detail = note.detail?.takeIf { it.isNotBlank() && it != note.summary }
+        var expandDetail by remember(line.id, ply, proMode) { mutableStateOf(proMode) }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(accent.copy(alpha = 0.08f))
+                .border(1.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                if (isVoice) "黄丹青原声精讲" else "开局承接要点",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+            Text(
+                note.summary,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Medium,
+                color = scheme.onSurface,
+            )
+            if (detail != null) {
+                Text(
+                    if (expandDetail) "收起详细棋理与后续步骤 ▴" else "展开详细棋理与后续步骤 ▾",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { expandDetail = !expandDetail }
+                        .padding(vertical = 2.dp),
+                )
+                if (expandDetail) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurface,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
+        }
+    } else {
+        line.comments.getOrNull(ply - 1)?.takeIf { it.isNotBlank() }?.let { comment ->
+            NoteBlock("黄老师注解", comment, accent = crimson)
+        }
+        NoteBlock(info.headline, info.text, accent = OpeningColors.Pine)
+        info.anchoredNote?.let { note ->
+            val noteTitle = if (note.heading.isNotBlank()) "黄老师讲义要点 · ${note.heading}" else "黄老师讲义要点"
+            NoteBlock(noteTitle, note.text, accent = crimson)
+        }
+        if (ply == 1 && !line.explanation.isNullOrBlank()) NoteBlock("布局要旨", line.explanation!!, accent = OpeningColors.Indigo)
     }
-    NoteBlock(info.headline, info.text, accent = OpeningColors.Pine)
-    info.anchoredNote?.let { note ->
-        val noteTitle = if (note.heading.isNotBlank()) "黄老师讲义要点 · ${note.heading}" else "黄老师讲义要点"
-        NoteBlock(noteTitle, note.text, accent = redSideAccent())
-    }
-    if (ply == 1 && !line.explanation.isNullOrBlank()) NoteBlock("布局要旨", line.explanation!!, accent = OpeningColors.Indigo)
 }
 
 @Composable

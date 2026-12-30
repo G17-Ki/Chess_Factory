@@ -178,7 +178,7 @@ object DailyDuelLogic {
      * - 常规大漏在 Pro 模式下显示精确 `亏 X cp`，标准模式下走大白话分档。
      */
     fun revengeLossLabel(cpLoss: Int, proMode: Boolean): String = when {
-        cpLoss >= 1200 -> if (proMode) "中绝杀" else com.yijie.xiangqi.training.explain.CoachNarrator.cpToShortLoss(cpLoss, true)
+        cpLoss >= 1200 -> "中绝杀"
         proMode -> "亏 $cpLoss cp"
         else -> com.yijie.xiangqi.training.explain.CoachNarrator.cpToShortLoss(cpLoss, false)
     }

@@ -1,5 +1,6 @@
 package com.yijie.xiangqi.ui.screens.study
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,27 +15,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -65,18 +70,36 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import com.yijie.xiangqi.ui.theme.redSideAccent
 
+/** 三主题自适应的课程变例性质色标（胡桃木 / 宣纸古韵 / 墨玉夜均保持高对比度）。 */
+@Composable
+internal fun variationNatureColor(nature: VariationNature): Color {
+    val scheme = MaterialTheme.colorScheme
+    val isLight = scheme.surface.luminance() > 0.5f
+    return when (nature) {
+        VariationNature.MAIN -> if (isLight) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
+        VariationNature.SHARP -> redSideAccent()
+        VariationNature.BALANCED -> if (isLight) Color(0xFF2B6CB0) else Color(0xFF6AB0F3)
+        VariationNature.PRINCIPLE -> scheme.tertiary
+        VariationNature.CAUTION -> if (isLight) Color(0xFFB36B00) else Color(0xFFF0B44C)
+        VariationNature.MISTAKE -> scheme.error
+        VariationNature.UNKNOWN -> scheme.onSurfaceVariant
+    }
+}
+
 /**
- * 课程条（固定在打谱台抬头下方）：本讲视频 + 单行紧凑讲次控制（36dp）+ 逐着变化横滑胶囊。
+ * 课程条（固定在打谱台抬头下方）：本讲视频 + 单行紧凑讲次控制 + 单行紧凑变例定位栏（点开分支树抽屉）。
  */
 @Composable
 internal fun CourseBar(
     vm: StudyViewModel,
+    branchTree: CourseBranchTree,
     controller: CourseVideoController?,
     showVideo: Boolean,
     onToggleVideo: () -> Unit,
     folderChosen: Boolean,
     watched: Boolean,
     onPickFolder: () -> Unit,
+    onOpenBranchTree: () -> Unit,
     videoMaxHeight: Dp,
 ) {
     val l = vm.lesson ?: return
@@ -87,7 +110,7 @@ internal fun CourseBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(if (videoExpanded) 30.dp else 36.dp)
+                .height(if (videoExpanded) 28.dp else 34.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -121,39 +144,427 @@ internal fun CourseBar(
                 onClick = { vm.nextLesson(1) },
             )
         }
-        if (vm.lessonVars.isNotEmpty()) {
-            val rowState = rememberLazyListState()
-            val selectedIdx = vm.lessonVars.indexOfFirst { it.id == vm.currentVar?.id }
-            LaunchedEffect(l.id, selectedIdx) {
-                if (selectedIdx >= 0) rowState.animateScrollToItem(selectedIdx)
-            }
-            LazyRow(
-                state = rowState,
-                modifier = Modifier.fillMaxWidth().padding(bottom = if (videoExpanded) 2.dp else 4.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp),
+        val curVar = vm.currentVar
+        if (vm.lessonVars.isNotEmpty() && curVar != null) {
+            val varIndex = branchTree.indexOf(curVar.id).coerceAtLeast(0)
+            val nature = remember(curVar.explanation) { VariationNature.parse(curVar.explanation) }
+            val natColor = variationNatureColor(nature)
+            val shape = RoundedCornerShape(10.dp)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .padding(bottom = if (videoExpanded) 2.dp else 4.dp)
+                    .height(if (videoExpanded) 26.dp else 32.dp)
+                    .clip(shape)
+                    .background(scheme.surfaceContainerHigh.copy(alpha = 0.72f))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), shape)
+                    .clickable(onClick = onOpenBranchTree)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                itemsIndexed(vm.lessonVars, key = { _, v -> v.id }) { i, v ->
-                    val on = vm.currentVar?.id == v.id
-                    val shape = RoundedCornerShape(50)
+                Text(
+                    "${varIndex + 1}/${vm.lessonVars.size}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                )
+                Text(
+                    curVar.title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (nature != VariationNature.UNKNOWN) {
                     Box(
                         Modifier
-                            .height(if (videoExpanded) 24.dp else 32.dp)
-                            .clip(shape)
-                            .background(if (on) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
-                            .border(1.dp, if (on) scheme.primary else scheme.outlineVariant.copy(alpha = 0.6f), shape)
-                            .clickable { vm.selectVariation(v, seek = controller != null) }
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(natColor.copy(alpha = 0.14f))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
                     ) {
                         Text(
-                            "${i + 1}. ${v.title} · ${v.line.moves.size}步" + (v.startSec?.let { " · ${CourseNotes.time(it)}" } ?: ""),
-                            fontSize = 11.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) scheme.primary else scheme.onSurface,
+                            "${nature.badge}${nature.shortLabel}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = natColor,
                             maxLines = 1,
+                            softWrap = false,
                         )
                     }
+                }
+                Text(
+                    "分支树 ▾",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 第二层导航：棋盘下方行内变招分叉条（严格单行 38dp，绝不撑高首屏）。
+ * 四态 4 选 1：分叉口「下步 N 变」/ 分叉着「本步 N 变」/ 连续双分叉互切 / 单线雷达或末步回溯。
+ */
+@Composable
+internal fun CourseForkBar(
+    snapshot: PlyBranchSnapshot,
+    totalVars: Int,
+    canGoBack: Boolean,
+    onPopBack: () -> Unit,
+    onSelectNextBranch: (CourseBranchOption) -> Unit,
+    onSelectSibling: (CourseBranchOption) -> Unit,
+    onJumpToPly: (Int) -> Unit,
+    onOpenBranchTree: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val crimson = redSideAccent()
+    val hasNextFork = snapshot.nextBranches.size >= 2
+    val hasSiblingFork = snapshot.siblingsAtPly.size >= 2
+    val defaultToNext = hasNextFork && (!hasSiblingFork || snapshot.nextBranches.size > snapshot.siblingsAtPly.size)
+    var showNextInDoubleFork by remember(snapshot.ply, snapshot.siblingsAtPly.size, snapshot.nextBranches.size) {
+        mutableStateOf(defaultToNext)
+    }
+    val showingNext = hasNextFork && (!hasSiblingFork || showNextInDoubleFork)
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (canGoBack) {
+            CompactBarPill(
+                text = "↩",
+                selected = false,
+                onClick = onPopBack,
+            )
+        }
+        when {
+            showingNext -> {
+                ForkLeadTag("下步${snapshot.nextBranches.size}变", crimson)
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    snapshot.nextBranches.forEach { opt ->
+                        ForkOptionChip(opt = opt, onClick = { onSelectNextBranch(opt) })
+                    }
+                }
+                if (hasSiblingFork) {
+                    CompactBarPill(
+                        text = "本步${snapshot.siblingsAtPly.size}变⇄",
+                        selected = false,
+                        onClick = { showNextInDoubleFork = false },
+                    )
+                }
+            }
+            hasSiblingFork -> {
+                ForkLeadTag("本步${snapshot.siblingsAtPly.size}变", scheme.primary)
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    snapshot.siblingsAtPly.forEach { opt ->
+                        ForkOptionChip(opt = opt, onClick = { onSelectSibling(opt) })
+                    }
+                }
+                if (hasNextFork) {
+                    CompactBarPill(
+                        text = "下步${snapshot.nextBranches.size}变⇄",
+                        selected = true,
+                        onClick = { showNextInDoubleFork = true },
+                    )
+                }
+            }
+            snapshot.nextForkTargetPly != null -> {
+                Text(
+                    "单线延续 · 第${snapshot.nextForkTargetPly}步有${snapshot.nextForkCount}变",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactBarPill(
+                    text = "跳至分叉 ›",
+                    selected = true,
+                    onClick = { onJumpToPly((snapshot.nextForkTargetPly - 1).coerceAtLeast(0)) },
+                )
+                CompactBarPill(
+                    text = "分支树($totalVars)",
+                    selected = false,
+                    onClick = onOpenBranchTree,
+                )
+            }
+            snapshot.prevForkPly != null -> {
+                Text(
+                    if (snapshot.nextBranches.isEmpty()) "本变已至末步" else "后段单线延续",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactBarPill(
+                    text = "回第${snapshot.prevForkPly}步看他变 ↩",
+                    selected = true,
+                    onClick = { onJumpToPly(snapshot.prevForkPly) },
+                )
+                CompactBarPill(
+                    text = "分支树($totalVars)",
+                    selected = false,
+                    onClick = onOpenBranchTree,
+                )
+            }
+            else -> {
+                Text(
+                    "本讲共 ${totalVars} 条变化 · 当前单线讲解",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                CompactBarPill(
+                    text = "分支树($totalVars)",
+                    selected = false,
+                    onClick = onOpenBranchTree,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForkLeadTag(text: String, accent: Color) {
+    val shape = RoundedCornerShape(7.dp)
+    Box(
+        Modifier
+            .height(26.dp)
+            .clip(shape)
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+internal fun ForkOptionChip(opt: CourseBranchOption, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val natColor = variationNatureColor(opt.nature)
+    val shape = RoundedCornerShape(50)
+    val countSuffix = if (opt.totalLines > 1) "·${opt.totalLines}" else ""
+    val label = "${opt.chinese} ${opt.nature.badge}$countSuffix"
+    Box(
+        Modifier
+            .height(28.dp)
+            .clip(shape)
+            .background(
+                if (opt.isCurrent) scheme.primary.copy(alpha = 0.18f)
+                else scheme.surfaceContainerHigh.copy(alpha = 0.8f),
+            )
+            .border(
+                1.dp,
+                if (opt.isCurrent) scheme.primary else natColor.copy(alpha = 0.45f),
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Serif,
+            fontWeight = if (opt.isCurrent) FontWeight.Bold else FontWeight.Medium,
+            color = if (opt.isCurrent) scheme.primary else scheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** 第三层导航：本讲变例分层分支树抽屉（按真实公共前缀缩进，展示分叉步、性质色标、步数与视频时间戳）。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CourseBranchTreeSheet(
+    lesson: CourseLesson,
+    nodes: List<CourseTreeNode>,
+    currentVarId: String?,
+    onSelectNode: (CourseTreeNode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val listState = rememberLazyListState()
+    val currentRow = remember(nodes, currentVarId) { nodes.indexOfFirst { it.variation.id == currentVarId } }
+    LaunchedEffect(currentRow) {
+        if (currentRow > 2) listState.scrollToItem((currentRow - 2).coerceAtLeast(0))
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "第${lesson.number}讲 · 分支树（${nodes.size} 变）",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${lesson.title} · 点击任意分支直达关键分叉步",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(onClick = onDismiss) { Text("关闭") }
+            }
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 6.dp),
+            ) {
+                items(nodes, key = { it.variation.id }) { node ->
+                    val v = node.variation
+                    val selected = v.id == currentVarId
+                    val natColor = variationNatureColor(node.nature)
+                    val guideColor = scheme.outlineVariant.copy(alpha = 0.85f)
+                    val clampedDepth = node.depth.coerceAtMost(5)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .background(if (selected) scheme.primary.copy(alpha = 0.11f) else Color.Transparent)
+                            .clickable {
+                                onSelectNode(node)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (clampedDepth > 0) {
+                            Canvas(
+                                Modifier
+                                    .width((clampedDepth * 11).dp)
+                                    .fillMaxHeight(),
+                            ) {
+                                val stepW = 11.dp.toPx()
+                                val midY = size.height * 0.45f
+                                val stroke = 1.2.dp.toPx()
+                                // 绘制祖先延续竖线
+                                for (d in 0 until clampedDepth - 1) {
+                                    if (node.ancestorHasNext.getOrNull(d) == true) {
+                                        val x = d * stepW + stepW * 0.5f
+                                        drawLine(guideColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = stroke)
+                                    }
+                                }
+                                // 绘制当前层折线 ├─ 或 └─
+                                val x = (clampedDepth - 1) * stepW + stepW * 0.5f
+                                val endY = if (node.isLastSibling) midY else size.height
+                                drawLine(guideColor, Offset(x, 0f), Offset(x, endY), strokeWidth = stroke)
+                                drawLine(guideColor, Offset(x, midY), Offset(clampedDepth * stepW - 2.dp.toPx(), midY), strokeWidth = stroke)
+                            }
+                        }
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) scheme.primary else natColor),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                val compactLabel = (node.branchMoveLabel?.replace("回合", "回") ?: v.title)
+                                Text(
+                                    "${node.index + 1}. $compactLabel",
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (selected) scheme.primary else scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (node.nature != VariationNature.UNKNOWN) {
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(natColor.copy(alpha = 0.14f))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    ) {
+                                        Text(
+                                            "${node.nature.badge}${node.nature.shortLabel}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = natColor,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    "${v.line.moves.size}步" + (v.startSec?.let { "·${CourseNotes.time(it)}" } ?: ""),
+                                    fontSize = 10.sp,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            Text(
+                                node.gist.ifBlank { v.title },
+                                fontSize = 12.sp,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f), modifier = Modifier.padding(horizontal = 14.dp))
                 }
             }
         }
@@ -171,7 +582,7 @@ private fun CompactBarPill(
     val shape = RoundedCornerShape(50)
     Box(
         Modifier
-            .height(24.dp)
+            .height(26.dp)
             .clip(shape)
             .background(if (selected) scheme.primary.copy(alpha = 0.15f) else scheme.surfaceContainerHigh.copy(alpha = 0.65f))
             .border(1.dp, if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.5f), shape)
@@ -189,11 +600,12 @@ private fun CompactBarPill(
                 else -> scheme.onSurface
             },
             maxLines = 1,
+            softWrap = false,
         )
     }
 }
 
-/** 本条变化的讲解原话 + 本讲讲义（可折叠）。 */
+/** 本条变化的综述原话 + 本讲讲义（移至当前步精讲主卡下方，默认折叠讲义；0 变例原理讲自动展开三大心法）。 */
 @Composable
 internal fun CourseNotesPanel(
     vm: StudyViewModel,
@@ -203,15 +615,18 @@ internal fun CourseNotesPanel(
     val l = vm.lesson ?: return
     val scheme = MaterialTheme.colorScheme
     val ink = redSideAccent()
-    var expanded by rememberSaveable(l.id) { mutableStateOf(false) }
+    val v = vm.currentVar
+    val isPrincipleOnly = v == null && vm.lessonVars.isEmpty()
+    var expanded by rememberSaveable(l.id, isPrincipleOnly) { mutableStateOf(isPrincipleOnly) }
     val blocks = remember(l.id) { CourseNotes.parse(l.notes) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
             .background(scheme.surfaceContainer.copy(alpha = 0.9f)).border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
             .padding(14.dp),
     ) {
-        val v = vm.currentVar
         if (v != null) {
+            val nature = remember(v.explanation) { VariationNature.parse(v.explanation) }
+            val gist = remember(v.explanation) { VariationNature.gistText(v.explanation) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(v.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 if (v.startSec != null) {
@@ -224,8 +639,11 @@ internal fun CourseNotesPanel(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (nature != VariationNature.UNKNOWN) {
+                    StatusPill("${nature.badge} ${nature.shortLabel}", color = variationNatureColor(nature))
+                }
                 StatusPill("全线 ${v.line.moves.size} 步", color = scheme.primary)
-                if (v.branchPly > 0) StatusPill("第 ${v.branchPly} 步分支", color = scheme.tertiary)
+                if (v.branchPly > 0) StatusPill("第 ${v.branchPly + 1} 步分支", color = scheme.tertiary)
                 StatusPill(
                     v.verificationLabel,
                     color = when (v.verification) {
@@ -235,7 +653,7 @@ internal fun CourseNotesPanel(
                     },
                 )
             }
-            v.explanation?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            gist.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (v.verification == "inferred" || v.verification == "review") {
                 Text(
                     "提示：标有【推】/【待核】的局部着法来自转录与棋规补全，可对照视频画面校验。",
@@ -270,18 +688,24 @@ internal fun CourseNotesPanel(
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
             Spacer(Modifier.height(8.dp))
-        } else {
-            Text(
-                "本讲是原理 / 概述课，没有逐着变化：边看视频边在棋盘上自由走子，走出的着法可在“更多”里存入我的棋谱。",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
         }
-        Text("第${l.number}讲讲义", style = MaterialTheme.typography.titleSmall, color = ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (isPrincipleOnly) "第${l.number}讲 · 布局心法精讲" else "第${l.number}讲讲义",
+                style = MaterialTheme.typography.titleSmall,
+                color = ink,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            if (isPrincipleOnly) {
+                StatusPill("原理课 · 自由摆子", color = scheme.tertiary)
+            }
+        }
         Spacer(Modifier.height(4.dp))
-        val shown = if (expanded || blocks.size <= 6) blocks else blocks.take(6)
+        val previewLimit = if (isPrincipleOnly) 8 else 4
+        val shown = if (expanded || blocks.size <= previewLimit) blocks else blocks.take(previewLimit)
         shown.forEach { NoteBlockView(it) }
-        if (blocks.size > 6) {
+        if (blocks.size > previewLimit) {
             TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起讲义" else "展开全部讲义（${blocks.size} 段）") }
         }
     }
@@ -345,7 +769,8 @@ internal fun CourseLibraryPane(
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
-                LinearProgressIndicator(progress = { if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size },
+                LinearProgressIndicator(
+                    progress = { if (lessons.isEmpty()) 0f else done.toFloat() / lessons.size },
                     modifier = Modifier.fillMaxWidth(),
                     color = scheme.primary,
                     trackColor = scheme.onSurface.copy(alpha = 0.12f),
@@ -411,7 +836,7 @@ private fun LessonRow(l: CourseLesson, current: Boolean, watched: Boolean, hasVi
     val ink = LocalBoardPalette.current.redInk
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .background(if (current) scheme.primary.copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color.Transparent)
+            .background(if (current) scheme.primary.copy(alpha = 0.10f) else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

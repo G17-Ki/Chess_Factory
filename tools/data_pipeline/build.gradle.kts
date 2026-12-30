@@ -54,6 +54,21 @@ val buildKnowledgeDb by tasks.registering(JavaExec::class) {
     dependsOn(":engine-uci:buildHostPikafish")
 }
 
+/**
+ * 增量回灌《布局一点通》48 讲原声逐着精讲（零引擎重算、零 Schema 变更）：
+ *   ./tools/dev/gw.sh :tools:data_pipeline:backfillCourseFromDocs
+ * 三层链路：docs/courses/huangdanqing_48_lessons/ → content/huangdanqing-moves/ → core-data/src/main/assets/xiangqi_knowledge.db
+ */
+val backfillCourseFromDocs by tasks.registering(JavaExec::class) {
+    group = "yijie"
+    description = "Backfill 48-lesson Huang Danqing move-by-move notes from docs/courses into JSON & xiangqi_knowledge.db"
+    mainClass.set("com.yijie.xiangqi.pipeline.CourseBackfillKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = repoRoot
+    maxHeapSize = "2g"
+    systemProperty("yijie.repoRoot", repoRoot.absolutePath)
+}
+
 tasks.withType<Test>().configureEach {
     systemProperty("yijie.repoRoot", repoRoot.absolutePath)
     maxHeapSize = "2g"

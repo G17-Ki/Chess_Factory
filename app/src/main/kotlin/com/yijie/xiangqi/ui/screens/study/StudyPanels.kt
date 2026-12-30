@@ -7,8 +7,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +59,11 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.analysis.SideStats
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.explain.CourseNotesAnchor
+import com.yijie.xiangqi.training.explain.CourseStepNote
+import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
 import com.yijie.xiangqi.training.explain.EngineContext
+import com.yijie.xiangqi.training.explain.MotifExplainer
+import com.yijie.xiangqi.training.explain.StepNoteSource
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.board.BadgeStyle
 import com.yijie.xiangqi.ui.board.EvalGraph
@@ -118,45 +126,98 @@ internal fun BadgeChip(badge: MoveBadge, modifier: Modifier = Modifier, count: I
 // ---------------------------------------------------------------------- 当前着法
 
 @Composable
-internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrowsOn: Boolean, onToggleArrows: () -> Unit) {
+internal fun CurrentMovePanel(
+    vm: StudyViewModel,
+    liveLines: List<PvInfo>,
+    arrowsOn: Boolean,
+    onToggleArrows: () -> Unit,
+    expandPv: Boolean,
+    onToggleExpandPv: () -> Unit,
+    branchSnapshot: PlyBranchSnapshot? = null,
+    isDeviatingPly: Boolean = false,
+    atCourseForkMouth: Boolean = false,
+    courseArrowMode: CourseArrowMode = CourseArrowMode.COURSE,
+    onToggleCourseArrowMode: () -> Unit = {},
+) {
     val scheme = MaterialTheme.colorScheme
     val prefs = LocalAppPreferences.current
     val proMode = prefs.proMode
     val tone = prefs.coachTone
     val crimson = redSideAccent()
+    val isLight = scheme.surface.luminance() > 0.5f
+    val basisColor = if (isLight) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
     val r = vm.record
     val ply = vm.ply
     val g = vm.game
     val report = vm.report
     val pa = report?.plies?.getOrNull(ply - 1)
     val ev = vm.evalCurve()
-    var expandPv by rememberSaveable { mutableStateOf(false) }
+    val activeLesson = vm.lesson
+    val activeVar = vm.currentVar
+
+    val rawComment = if (!vm.branched) g?.comments?.get(ply) else null
+    val parsedNote = remember(rawComment) { CourseStepNote.parse(rawComment) }
+    val useAuthoritativeCourseNote = activeLesson != null && !vm.branched && report == null &&
+        ply > 0 && parsedNote != null && parsedNote.source != StepNoteSource.PLAIN
+    val isCourseStartOverview = activeLesson != null && !vm.branched && report == null &&
+        ply == 0 && activeVar != null
 
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp))
-            .background(scheme.surfaceContainer.copy(alpha = 0.9f)).border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
-            .padding(14.dp),
+            .background(scheme.surfaceContainer.copy(alpha = 0.92f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 顶部主标题行：步序招法 + 来源胶囊 + 性质胶囊（仅分叉拐点步或开局） + 局势简标
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                if (ply == 0) "开局局面" else r.label(ply),
-                style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+                when {
+                    isCourseStartOverview -> activeVar?.title ?: "开局局面"
+                    ply == 0 -> "开局局面"
+                    else -> r.label(ply)
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            pa?.let { BadgeChip(it.badge); Spacer(Modifier.width(6.dp)) }
+            if (useAuthoritativeCourseNote) {
+                val isVoice = parsedNote!!.source == StepNoteSource.ORIGINAL_VOICE
+                StatusPill(
+                    if (isVoice) "黄丹青原声" else "开局承接",
+                    color = if (isVoice) crimson else basisColor,
+                )
+                if (isDeviatingPly && activeVar != null) {
+                    val nat = remember(activeVar.explanation) { VariationNature.parse(activeVar.explanation) }
+                    if (nat != VariationNature.UNKNOWN) {
+                        StatusPill("${nat.badge}${nat.shortLabel}", color = variationNatureColor(nat))
+                    }
+                }
+            } else if (isCourseStartOverview) {
+                val nat = remember(activeVar!!.explanation) { VariationNature.parse(activeVar.explanation) }
+                if (nat != VariationNature.UNKNOWN) {
+                    StatusPill("${nat.badge} ${nat.shortLabel}", color = variationNatureColor(nat))
+                }
+            }
+            pa?.let { BadgeChip(it.badge) }
             val redCp = ev.getOrNull(ply)
             val evalLabel = if (proMode) {
                 evalText(redCp)
             } else {
                 when {
-                    redCp == null -> "—"
-                    abs(redCp) >= 1200 -> if (redCp > 0) "红方胜势" else "黑方胜势"
-                    abs(redCp) >= 250 -> if (redCp > 0) "红方大优" else "黑方大优"
-                    abs(redCp) >= 80 -> if (redCp > 0) "红方占先" else "黑方占先"
-                    else -> "双方均势"
+                    redCp == null -> null
+                    abs(redCp) >= 1200 -> if (redCp > 0) "红胜势" else "黑胜势"
+                    abs(redCp) >= 250 -> if (redCp > 0) "红大优" else "黑大优"
+                    abs(redCp) >= 80 -> if (redCp > 0) "红占先" else "黑占先"
+                    else -> "均势"
                 }
             }
-            Text(evalLabel, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+            if (evalLabel != null && (proMode || !useAuthoritativeCourseNote)) {
+                Text(evalLabel, style = MaterialTheme.typography.labelLarge, color = scheme.primary, maxLines = 1)
+            }
         }
+
         if (pa != null && proMode) {
             val before = r.positionAt(ply - 1)
             val best = pa.bestMove?.takeIf { it != pa.move && before.isLegal(it) }
@@ -170,120 +231,279 @@ internal fun CurrentMovePanel(vm: StudyViewModel, liveLines: List<PvInfo>, arrow
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
             )
         }
-        g?.comments?.get(ply)?.let { c ->
-            Spacer(Modifier.height(6.dp))
-            Text("棋谱注释：$c", style = MaterialTheme.typography.bodyMedium)
-        }
-        // 课程讲义按步零幻觉锚定（仅主线浏览《布局一点通》讲次时生效）
-        val activeLesson = vm.lesson
-        val anchoredNotes = remember(activeLesson?.id, r.notation, vm.currentVar?.branchPly, vm.branched) {
-            if (activeLesson != null && !vm.branched) {
-                CourseNotesAnchor.anchor(
-                    notes = activeLesson.notes,
-                    chineseMoves = r.notation,
-                    branchPly = vm.currentVar?.branchPly ?: 0,
-                    startSide = r.start.sideToMove,
-                )
-            } else {
-                emptyMap()
-            }
-        }
-        val anchoredNote = anchoredNotes[ply]
-        var expandNote by remember(activeLesson?.id, ply) { mutableStateOf(false) }
 
-        // 结果优先的离线私教解说（透传后续着法计划与步序，根治开局复读与大漏“先夸后骂”）
-        val coach = remember(r, ply, report, tone, proMode, anchoredNote?.text) {
-            when {
-                ply <= 0 || ply > r.size -> null
-                report != null && ply <= report.plies.size -> CoachNarrator.narratePly(report, ply - 1, tone, proMode)
-                else -> runCatching {
-                    val planned = r.moves.drop(ply).take(5)
-                    CoachNarrator.narrateMove(
-                        before = r.positionAt(ply - 1),
-                        move = r.moves[ply - 1],
-                        badge = null,
-                        ctx = EngineContext(
-                            plannedMoves = planned,
-                            ply = ply,
-                            anchoredNote = anchoredNote?.text,
-                        ),
-                        tone = tone,
-                        proMode = proMode,
-                    )
-                }.getOrNull()
-            }
-        }
-        if (coach != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                coach.headline,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (coach.isAlert || coach.isHighlight) crimson else scheme.tertiary,
-            )
-            if (coach.body.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(coach.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, lineHeight = 21.sp)
-            }
-            if (coach.motifs.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    coach.motifs.take(4).forEach { StatusPill(it.motif.label, color = if (coach.isAlert) crimson else scheme.tertiary) }
-                }
-            }
-            if (anchoredNote != null) {
-                Spacer(Modifier.height(8.dp))
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(crimson.copy(alpha = 0.07f))
-                        .border(1.dp, crimson.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
-                        .clickable { expandNote = !expandNote }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+        when {
+            // 场景 A：课程主线步命中回灌双层精讲（单一权威解说，严禁与 CoachNarrator / CourseNotesAnchor 叠床架屋）
+            useAuthoritativeCourseNote -> {
+                val note = parsedNote!!
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    note.summary,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                )
+                val detail = note.detail?.takeIf { it.isNotBlank() && it != note.summary }
+                if (detail != null) {
+                    var expandDetail by remember(vm.game?.key, ply, proMode) { mutableStateOf(proMode) }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(scheme.primary.copy(alpha = 0.09f))
+                            .clickable { expandDetail = !expandDetail }
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            if (anchoredNote.heading.isNotBlank()) "黄老师讲义要点 · ${anchoredNote.heading}" else "黄老师讲义要点",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = crimson,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            if (expandDetail) "收起详细棋理与后续步骤 ▴" else "展开详细棋理与后续步骤 ▾",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.primary,
                         )
-                        if (anchoredNote.text.length > 52) {
+                    }
+                    if (expandDetail) {
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(scheme.surfaceContainerHigh.copy(alpha = 0.65f))
+                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
                             Text(
-                                if (expandNote) "收起" else "展开",
-                                fontSize = 11.sp,
-                                color = scheme.onSurfaceVariant,
+                                detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurface,
+                                lineHeight = 20.sp,
                             )
                         }
                     }
+                }
+                val lightMotifs = remember(r, ply) {
+                    runCatching {
+                        MotifExplainer.explain(
+                            r.positionAt(ply - 1),
+                            r.moves[ply - 1],
+                            EngineContext(plannedMoves = r.moves.drop(ply).take(4), ply = ply),
+                        ).motifs.take(3)
+                    }.getOrDefault(emptyList())
+                }
+                if (lightMotifs.isNotEmpty()) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        lightMotifs.forEach { StatusPill(it.motif.label, color = scheme.tertiary) }
+                    }
+                }
+            }
+
+            // 场景 B：课程开局局面（ply == 0）直接亮出本变性质要旨 + 精校版黄老师原话 + 开局分叉提示
+            isCourseStartOverview -> {
+                val v = activeVar!!
+                val gist = remember(v.explanation) { VariationNature.gistText(v.explanation) }
+                if (gist.isNotBlank() && gist != v.title.trim()) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        anchoredNote.text,
-                        style = MaterialTheme.typography.bodySmall,
+                        gist,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium,
                         color = scheme.onSurface,
-                        lineHeight = 19.sp,
-                        maxLines = if (expandNote) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val cleanedQuote = remember(v.quote) { v.quote?.let(CourseTranscriptSanitizer::sanitize).orEmpty() }
+                if (cleanedQuote.isNotBlank()) {
+                    var expandQuote by remember(v.id, proMode) { mutableStateOf(proMode) }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .clickable { expandQuote = !expandQuote },
+                    ) {
+                        Box(Modifier.width(3.dp).fillMaxHeight().background(crimson.copy(alpha = 0.72f)))
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "黄老师原话：$cleanedQuote",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                color = scheme.onSurfaceVariant,
+                                lineHeight = 19.sp,
+                                maxLines = if (expandQuote) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (cleanedQuote.length > 72) {
+                                Text(
+                                    if (expandQuote) "收起原话 ▴" else "展开原话 ▾",
+                                    fontSize = 11.sp,
+                                    color = scheme.primary,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                val openForkCnt = branchSnapshot?.nextBranches?.size ?: 0
+                if (openForkCnt >= 2) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "开局有 $openForkCnt 种课程变招，点上方变招胶囊或棋盘箭头即刻步入学习。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary,
                     )
                 }
             }
-        } else if (ply == 0) {
-            Text(
-                "左右滑动棋盘、按音量键或拖动底部时间轴翻步；在任意一步落子即可开辟变着研究。",
-                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-            )
-        }
-        // 引擎多 PV：Pro 模式默认展开，标准模式折叠为「展开引擎多变」保持视觉清爽
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (proMode) "引擎多变" else "引擎辅助", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            if (!proMode) {
-                FilterChip(selected = expandPv, onClick = { expandPv = !expandPv }, label = { Text(if (expandPv) "收起多变" else "展开引擎多变") })
+
+            // 场景 C：自由变着 / 非课程棋局 / 已跑全盘复盘 → 沿用 CoachNarrator + OpeningIntentExplainer
+            else -> {
+                if (parsedNote != null && parsedNote.source == StepNoteSource.PLAIN) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("棋谱注释：${parsedNote.summary}", style = MaterialTheme.typography.bodyMedium)
+                }
+                val anchoredNotes = remember(activeLesson?.id, r.notation, activeVar?.branchPly, vm.branched) {
+                    if (activeLesson != null && !vm.branched && report == null) {
+                        CourseNotesAnchor.anchor(
+                            notes = activeLesson.notes,
+                            chineseMoves = r.notation,
+                            branchPly = activeVar?.branchPly ?: 0,
+                            startSide = r.start.sideToMove,
+                        )
+                    } else {
+                        emptyMap()
+                    }
+                }
+                val anchoredNote = anchoredNotes[ply]
+                var expandNote by remember(activeLesson?.id, ply) { mutableStateOf(false) }
+
+                val coach = remember(r, ply, report, tone, proMode, anchoredNote?.text) {
+                    when {
+                        ply <= 0 || ply > r.size -> null
+                        report != null && ply <= report.plies.size -> CoachNarrator.narratePly(report, ply - 1, tone, proMode)
+                        else -> runCatching {
+                            val planned = r.moves.drop(ply).take(5)
+                            CoachNarrator.narrateMove(
+                                before = r.positionAt(ply - 1),
+                                move = r.moves[ply - 1],
+                                badge = null,
+                                ctx = EngineContext(
+                                    plannedMoves = planned,
+                                    ply = ply,
+                                    anchoredNote = anchoredNote?.text,
+                                ),
+                                tone = tone,
+                                proMode = proMode,
+                            )
+                        }.getOrNull()
+                    }
+                }
+                if (coach != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        coach.headline,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (coach.isAlert || coach.isHighlight) crimson else scheme.tertiary,
+                    )
+                    if (coach.body.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(coach.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, lineHeight = 21.sp)
+                    }
+                    if (coach.motifs.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            coach.motifs.take(4).forEach { StatusPill(it.motif.label, color = if (coach.isAlert) crimson else scheme.tertiary) }
+                        }
+                    }
+                    if (anchoredNote != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(crimson.copy(alpha = 0.07f))
+                                .border(1.dp, crimson.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
+                                .clickable { expandNote = !expandNote }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (anchoredNote.heading.isNotBlank()) "黄老师讲义要点 · ${anchoredNote.heading}" else "黄老师讲义要点",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = crimson,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (anchoredNote.text.length > 52) {
+                                    Text(
+                                        if (expandNote) "收起" else "展开",
+                                        fontSize = 11.sp,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Text(
+                                anchoredNote.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurface,
+                                lineHeight = 19.sp,
+                                maxLines = if (expandNote) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else if (ply == 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "左右滑动棋盘、按音量键或拖动底部时间轴翻步；在任意一步落子即可开辟变着研究。",
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                    )
+                }
             }
-            FilterChip(selected = arrowsOn, onClick = onToggleArrows, label = { Text(if (arrowsOn) "箭头 开" else "箭头 关") })
+        }
+
+        // 引擎辅助栏：Pro 模式默认展开多变，标准模式折叠；在课程分叉口 + (Pro/展开多变) 时提供 课程箭头｜引擎箭头 切换
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                if (proMode) "引擎多变" else "引擎辅助",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+            )
+            if (atCourseForkMouth && (proMode || expandPv) && arrowsOn) {
+                FilterChip(
+                    selected = courseArrowMode == CourseArrowMode.COURSE,
+                    onClick = onToggleCourseArrowMode,
+                    label = {
+                        Text(
+                            if (courseArrowMode == CourseArrowMode.COURSE) "课程箭头" else "引擎箭头",
+                            fontSize = 11.sp,
+                        )
+                    },
+                )
+            }
+            if (!proMode) {
+                FilterChip(
+                    selected = expandPv,
+                    onClick = onToggleExpandPv,
+                    label = { Text(if (expandPv) "收起多变" else "展开引擎多变", fontSize = 11.sp) },
+                )
+            }
+            FilterChip(
+                selected = arrowsOn,
+                onClick = onToggleArrows,
+                label = { Text(if (arrowsOn) "箭头 开" else "箭头 关", fontSize = 11.sp) },
+            )
         }
         if (proMode || expandPv) {
             val pos = r.positionAt(ply)
@@ -786,7 +1006,12 @@ internal fun GuessPanel(vm: StudyViewModel) {
                 Spacer(Modifier.width(8.dp))
                 Text("引擎比对“你 vs 大师 vs 引擎一选”…", style = MaterialTheme.typography.bodyMedium)
             }
-            is GuessPhase.Result -> GuessResult(ph.outcome)
+            is GuessPhase.Result -> {
+                val revealReason = remember(vm.game?.key, ph.outcome.ply, vm.lesson?.id) {
+                    if (vm.lesson != null) CourseStepNote.parse(vm.game?.comments?.get(ph.outcome.ply))?.summary else null
+                }
+                GuessResult(ph.outcome, revealReason)
+            }
         }
     }
 }
@@ -804,7 +1029,7 @@ private fun ScoreCell(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun GuessResult(o: GuessOutcome) {
+private fun GuessResult(o: GuessOutcome, revealReason: String? = null) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalBoardPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -822,6 +1047,15 @@ private fun GuessResult(o: GuessOutcome) {
     }
     Spacer(Modifier.height(6.dp))
     Text(o.comment, style = MaterialTheme.typography.bodyMedium)
+    if (!revealReason.isNullOrBlank()) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "大师走此着原因：$revealReason",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = scheme.primary,
+        )
+    }
     Text("棋盘箭头：绿 = 大师 · 蓝 = 引擎 · 红 = 你", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
 }
 

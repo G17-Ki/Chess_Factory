@@ -5,6 +5,8 @@ import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.testutil.JdbcSqlDb
 import com.yijie.xiangqi.training.Rank
+import com.yijie.xiangqi.training.explain.CourseStepNote
+import com.yijie.xiangqi.training.explain.StepNoteSource
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -220,5 +222,82 @@ class RealKnowledgeDbTest {
         assertNotNull("systems.shijiao 必须存在", shijiaoSys)
         assertFalse("仕角炮简介不得包含错误着法 炮八进四", shijiaoSys!!.blurb.contains("炮八进四"))
         assertTrue("仕角炮简介应写明炮二平四", shijiaoSys.blurb.contains("炮二平四"))
+    }
+
+    @Test fun cycle3cFullCourseBackfillGate() {
+        val kb = kb!!
+        // 1. Schema 与构建时间戳门禁 + 非课程表零改动门禁
+        assertEquals(1, kb.meta.schemaVersion)
+        val builtAt = kb.meta.builtAt
+        assertNotNull("meta.built_at 必须非空", builtAt)
+        assertTrue("meta.built_at 应已刷新: $builtAt", builtAt!! >= "2026-12-29")
+
+        val stats = kb.stats()
+        assertEquals(27_659, stats.positions)
+        assertEquals(29_218, stats.edges)
+        assertEquals(321, stats.traps)
+        assertEquals(1_183, stats.puzzles)
+        assertEquals(400, stats.endgames)
+        assertEquals(2_400, stats.games)
+        assertEquals(1_595, stats.lines)
+        assertEquals(8, kb.systems().size)
+        assertEquals(48, kb.courseLessons().size)
+
+        // 2. 全量 655 变例 × 11,178 步逐着精讲、性质标签与原话完整性 + 零裸 Markdown + 零脏词
+        val allVars = kb.allCourseVariations()
+        assertEquals(655, allVars.size)
+        val dirtyWords = listOf("视角炮", "反攻马", "足邻居", "两桶水", "窝心帽", "逐帧核验")
+        val validNaturePrefixes = listOf("✅", "⚔", "⚖", "🧭", "⚠", "❌")
+        var totalMoves = 0
+        var voiceCount = 0
+        var basisCount = 0
+
+        for (v in allVars) {
+            val moves = v.line.moves
+            val comments = v.line.comments
+            assertEquals("${v.id} comments 长度必须等于着法步数", moves.size, comments.size)
+            totalMoves += moves.size
+
+            val quote = v.quote.orEmpty()
+            val expl = v.explanation.orEmpty()
+            assertTrue("${v.id} quote 必须非空", quote.isNotBlank())
+            assertTrue("${v.id} explanation 必须非空", expl.isNotBlank())
+            assertTrue("${v.id} explanation 必须带规范性质色标: $expl", validNaturePrefixes.any { expl.startsWith(it) })
+            assertFalse("${v.id} quote 不得含裸 Markdown", "**" in quote || "`" in quote)
+            assertFalse("${v.id} explanation 不得含裸 Markdown", "**" in expl || "`" in expl)
+            for (dw in dirtyWords) {
+                assertFalse("${v.id} quote 不得含脏词 $dw", dw in quote)
+                assertFalse("${v.id} explanation 不得含脏词 $dw", dw in expl)
+            }
+
+            for ((idx, raw) in comments.withIndex()) {
+                assertFalse("${v.id} 第 ${idx + 1} 步逐着文案不得为空", raw.isNullOrBlank())
+                val text = raw!!
+                assertFalse("${v.id} 第 ${idx + 1} 步不得含裸 Markdown", "**" in text || "`" in text)
+                for (dw in dirtyWords) {
+                    assertFalse("${v.id} 第 ${idx + 1} 步不得含脏词 $dw", dw in text)
+                }
+                val parsed = CourseStepNote.parse(text)
+                assertNotNull("${v.id} 第 ${idx + 1} 步必须通过 CourseStepNote 解析", parsed)
+                assertTrue("${v.id} 第 ${idx + 1} 步 summary 必须非空", parsed!!.summary.isNotBlank())
+                when (parsed.source) {
+                    StepNoteSource.ORIGINAL_VOICE -> voiceCount++
+                    StepNoteSource.OPENING_BASIS -> basisCount++
+                    StepNoteSource.PLAIN -> error("${v.id} 第 ${idx + 1} 步缺失 [原声]/[基础] 标记")
+                }
+            }
+        }
+        assertEquals(11_178, totalMoves)
+        assertEquals(totalMoves, voiceCount + basisCount)
+        assertTrue("原声精讲应占主体（实为 $voiceCount）", voiceCount >= 8_000)
+
+        // 3. C02 原理讲三大原则已回灌且无裸 Markdown 表格或反引号
+        val c02 = kb.courseLesson("C02")!!
+        assertEquals(0, c02.variationCount)
+        assertTrue("C02 应包含原则一", c02.notes.contains("快速出动大子"))
+        assertTrue("C02 应包含原则二", c02.notes.contains("占据有利地形"))
+        assertTrue("C02 应包含原则三", c02.notes.contains("活通子力"))
+        assertFalse("C02 讲义不得含裸 Markdown 竖线表格", c02.notes.contains("|---"))
+        assertFalse("C02 讲义不得含裸反引号", c02.notes.contains("`"))
     }
 }

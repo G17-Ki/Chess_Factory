@@ -57,6 +57,12 @@ private enum class CourseDepthFilter(val label: String) {
 
 private const val BATCH_CONFIRM_THRESHOLD = 20
 
+private data class ActiveSprint(
+    val line: BookLine,
+    val courseVar: CourseVariation?,
+    val initialPly: Int = 0,
+)
+
 /**
  * 统一的「学谱与速背」二级页：顶部两段切换《布局一点通》与《通用骨架》，
  * 默认落在《布局一点通》，彻底消灭重复入口与列表页双底栏。
@@ -79,7 +85,7 @@ internal fun LearnPane(
     var mode by remember(page) { mutableStateOf(page.mode) }
     var systemId by remember(page) { mutableStateOf(page.systemId) }
     var side by remember(page) { mutableStateOf(page.side) }
-    var active by remember(page) { mutableStateOf<Pair<BookLine, CourseVariation?>?>(null) }
+    var active by remember(page) { mutableStateOf<ActiveSprint?>(null) }
     var consumedInitial by remember(page) { mutableStateOf(false) }
 
     LaunchedEffect(page.initialCourseVarId, model.courseVars) {
@@ -91,19 +97,27 @@ internal fun LearnPane(
                 mode = LearnMode.COURSE
                 systemId = found.line.systemId
                 side = found.line.userSide
-                active = found.line to found
+                active = ActiveSprint(found.line, found, initialPly = 0)
             }
         }
     }
 
     val running = active
     if (running != null) {
+        val lessonVars = remember(model.courseVars, running.courseVar?.lessonId) {
+            running.courseVar?.let { cv -> model.courseVars.filter { it.lessonId == cv.lessonId } }.orEmpty()
+        }
         SprintSession(
             model = model,
             kb = kb,
-            line = running.first,
+            line = running.line,
             side = side,
-            courseVar = running.second,
+            courseVar = running.courseVar,
+            initialPly = running.initialPly,
+            lessonVars = lessonVars,
+            onSwitchCourseVar = { newVar, keepPly ->
+                active = ActiveSprint(newVar.line, newVar, initialPly = keepPly)
+            },
             onExit = { active = null },
             onOpenTree = onOpenTree,
         )
@@ -148,7 +162,7 @@ internal fun LearnPane(
                 onSideChange = { side = it },
                 collecting = collecting,
                 onCollectingChange = { collecting = it },
-                onStartSprint = { active = it.line to it },
+                onStartSprint = { active = ActiveSprint(it.line, it) },
                 onOpenTree = onOpenTree,
                 modifier = Modifier.weight(1f),
             )
@@ -159,7 +173,7 @@ internal fun LearnPane(
                 onSystemChange = { systemId = it },
                 side = side,
                 onSideChange = { side = it },
-                onStartSprint = { line, cv -> active = line to cv },
+                onStartSprint = { line, cv -> active = ActiveSprint(line, cv) },
                 onOpenTree = onOpenTree,
                 modifier = Modifier.weight(1f),
             )
