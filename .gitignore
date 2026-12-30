@@ -21,3 +21,6 @@ tools/board_ocr/**/__pycache__/
 tools/board_ocr/**/*.pt
 tools/board_ocr/**/*.pth
 tools/board_ocr/**/*.onnx
+*.jks
+*.keystore
+signing.properties

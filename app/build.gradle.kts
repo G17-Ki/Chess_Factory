@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -21,6 +22,24 @@ val ocrCppDir = file("src/main/cpp/board_ocr")
 val ocrJniOut = layout.buildDirectory.dir("generated/boardocr/jniLibs")
 val ocrHostLibFile = layout.buildDirectory.file("generated/boardocr-host/libboardocr_host.so")
 
+val releaseSigningProps = Properties().apply {
+    val propsFile = File(System.getProperty("user.home"), ".yijie_signing/signing.properties")
+    if (propsFile.isFile) propsFile.inputStream().use { load(it) }
+}
+val releaseStorePath = System.getenv("YIJIE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    ?: releaseSigningProps.getProperty("storeFile")?.takeIf { it.isNotBlank() }
+val releaseStorePassword = System.getenv("YIJIE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: releaseSigningProps.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = System.getenv("YIJIE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    ?: releaseSigningProps.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = System.getenv("YIJIE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: releaseSigningProps.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+val releaseStoreFile = releaseStorePath?.let { File(it) }?.takeIf { it.isFile }
+val hasReleaseSigning = releaseStoreFile != null &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.yijie.xiangqi"
     compileSdk = 35
@@ -29,14 +48,36 @@ android {
         applicationId = "com.yijie.xiangqi"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
