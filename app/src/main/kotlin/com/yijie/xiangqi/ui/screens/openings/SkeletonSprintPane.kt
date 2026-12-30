@@ -89,6 +89,7 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.screens.courses.CourseProgressLogic
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -544,7 +545,13 @@ internal fun SprintSession(
         val boardMax = maxHeight * 0.45f
         Column(Modifier.fillMaxSize()) {
             PaneHeader(
-                courseVar?.title ?: line.name,
+                CourseProgressLogic.formatSprintHeaderTitle(
+                    isQuiz = phase == SprintPhase.QUIZ,
+                    courseVar = courseVar,
+                    lessonVars = lessonVars,
+                    lineName = line.name,
+                    side = side,
+                ),
                 when (phase) {
                     SprintPhase.LEARN -> "导读 ${ply}/${moves.size} · ${courseVar?.let { "第${it.lessonId.removePrefix("C")}讲" } ?: kindLabel(line.kind)} · 我执${if (side == Side.RED) "红" else "黑"}"
                     SprintPhase.QUIZ -> "默写 · 第 ${userPlies.count { it < quizPly } + 1}/${userPlies.size} 着 · 错 ${wrongAt.size}"

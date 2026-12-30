@@ -1,5 +1,6 @@
 package com.yijie.xiangqi.ui.screens.courses
 
+import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.settings.Settings
@@ -52,6 +53,65 @@ object CourseProgressLogic {
 
     /** 3C-P3-1：统一猜招标题格式（如 `第08讲 · 猜招打谱`，绝不再出现 `第C08讲`）。 */
     fun formatGuessTitle(lesson: CourseLesson): String = "第${lesson.number}讲 · 猜招打谱"
+
+    /**
+     * 4A-P2-1：课程棋盘研习页顶栏副标题（猜招态严格零剧透，绝不泄露变例招法名；退出猜招后恢复变例名）。
+     */
+    fun formatCourseStudySubtitle(
+        guessOn: Boolean,
+        loading: String?,
+        lesson: CourseLesson?,
+        curVar: CourseVariation?,
+        varIndex: Int,
+        totalVars: Int,
+    ): String = when {
+        loading != null -> loading
+        guessOn -> when {
+            lesson != null && varIndex >= 0 && totalVars > 0 ->
+                "第${lesson.number}讲 · 变例 ${varIndex + 1}/$totalVars（猜招隐藏招法名）"
+            lesson != null -> "${lesson.chapter} · ${lesson.title}"
+            else -> "猜招打谱（隐藏招法名）"
+        }
+        curVar != null && totalVars > 0 ->
+            "变例 ${varIndex.coerceAtLeast(0) + 1}/$totalVars · ${curVar.title}"
+        lesson != null -> "${lesson.chapter} · 原理精讲"
+        else -> "名师课程逐着研习"
+    }
+
+    /** 4A-P2-1：打谱台顶栏副标题（猜招态隐藏可能含变例招法名的副标题）。 */
+    fun formatStudySubtitle(
+        guessOn: Boolean,
+        loading: String?,
+        lesson: CourseLesson?,
+        gameSubtitle: String?,
+    ): String = when {
+        loading != null -> loading
+        guessOn -> lesson?.let { "${it.chapter} · 猜招隐藏招法名" } ?: "猜招打谱 · 隐藏招法名"
+        else -> gameSubtitle ?: "我的棋谱 · 名局库 · 复盘分析"
+    }
+
+    /**
+     * 4A-P2-1：速背/本变默写顶栏主标题（默写 QUIZ 阶段严格隐藏变例招法名与骨架线名，离开 QUIZ 自动恢复原名）。
+     */
+    fun formatSprintHeaderTitle(
+        isQuiz: Boolean,
+        courseVar: CourseVariation?,
+        lessonVars: List<CourseVariation>,
+        lineName: String,
+        side: Side,
+    ): String {
+        if (!isQuiz) return courseVar?.title ?: lineName
+        if (courseVar != null) {
+            val num = courseVar.lessonId.removePrefix("C")
+            val idx = lessonVars.indexOfFirst { it.id == courseVar.id }
+            return if (idx >= 0 && lessonVars.isNotEmpty()) {
+                "第${num}讲 · 变例 ${idx + 1}/${lessonVars.size} 默写"
+            } else {
+                "第${num}讲 · 单变默写"
+            }
+        }
+        return "骨架默写 · 执${if (side == Side.RED) "红" else "黑"}"
+    }
 
     fun lessonProgress(
         lesson: CourseLesson,

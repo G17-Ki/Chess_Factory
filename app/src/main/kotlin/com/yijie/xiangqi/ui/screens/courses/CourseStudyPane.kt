@@ -328,7 +328,7 @@ internal fun CourseStudyPane(
         lesson?.let { CourseProgressLogic.nextLesson(seriesLessons, it.id) }
     }
 
-    val videoOpen = lesson != null && controller != null && showVideo
+    val videoOpen = lesson != null && controller != null && showVideo && !guessOn
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (videoOpen) {
@@ -370,15 +370,15 @@ internal fun CourseStudyPane(
                     lesson != null -> "第${lesson.number}讲 · ${lesson.title}"
                     else -> "课程研习"
                 }
-                val headerSub = when {
-                    vm.loading != null -> vm.loading
-                    curVar != null && vm.lessonVars.isNotEmpty() -> {
-                        val idx = branchTree.indexOf(curVar.id).coerceAtLeast(0)
-                        "变例 ${idx + 1}/${vm.lessonVars.size} · ${curVar.title}"
-                    }
-                    lesson != null -> "${lesson.chapter} · 原理精讲"
-                    else -> "名师课程逐着研习"
-                }
+                val curVarIdx = curVar?.let { branchTree.indexOf(it.id) } ?: -1
+                val headerSub = CourseProgressLogic.formatCourseStudySubtitle(
+                    guessOn = guessOn,
+                    loading = vm.loading,
+                    lesson = lesson,
+                    curVar = curVar,
+                    varIndex = curVarIdx,
+                    totalVars = vm.lessonVars.size,
+                )
                 ScreenHeader(
                     title = headerTitle,
                     subtitle = headerSub,
@@ -417,10 +417,11 @@ internal fun CourseStudyPane(
 
             BoxWithConstraints(Modifier.weight(1f)) {
                 val viewport = maxHeight
-                // 3C-P3-2：猜招态略微收紧棋盘高度上限，让「大师走此着原因」在首屏零滚屏完整呈现
+                // 3C-P3-2 & 4A-P3-5：猜招态与末步连学条浮现态略收紧棋盘高度上限，保证解说至少完整展示 2~3 行不被压底边
                 val boardHeight = when {
                     videoOpen -> (viewport - 2.dp).coerceAtLeast(180.dp)
                     guessOn -> (viewport * 0.44f).coerceIn(206.dp, 272.dp)
+                    atEndOfVariation -> (viewport * 0.43f).coerceIn(208.dp, 264.dp)
                     lesson != null -> (viewport * 0.52f).coerceIn(236.dp, 316.dp)
                     else -> (viewport - 52.dp).coerceAtLeast(260.dp)
                 }

@@ -133,7 +133,7 @@ fun SparScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
         val sp = vm.sparring
         val (subtitle, pill) = when (vm.section) {
-            0 -> "定式断点实战陪练 · 拟人化业5~业9" to
+            0 -> "定式断点陪练 · 拟人化业5~业9" to
                 if (sp.setup.isExam && sp.phase != SparringModel.Phase.SETUP) "考核局 · ${sp.setup.rank.label}" else sp.setup.rank.label + " · " + sp.setup.style.label
             1 -> if (vm.puzzleSubMode == 1) {
                 "连杀排雷生存赛 · ${vm.survival.state.preset.label}" to "最佳 ${vm.survival.bestForCurrent} 题"

@@ -134,7 +134,7 @@ internal fun CourseBar(
                 else -> Text("无本讲视频", fontSize = 11.sp, color = scheme.onSurfaceVariant)
             }
             CompactBarPill(
-                text = if (watched) "已学 ✓" else "标记已学",
+                text = if (watched) "整讲已学 ✓" else "整讲已学",
                 selected = watched,
                 onClick = { vm.setWatched(l.id, !watched) },
             )

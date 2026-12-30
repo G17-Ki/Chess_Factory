@@ -483,7 +483,7 @@ private fun PrincipleLessonDetail(
                         fontFamily = BrandKaiFamily,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = LocalBoardPalette.current.redInk,
+                        color = crimson,
                     )
                     HorizontalDivider(
                         color = scheme.outlineVariant.copy(alpha = 0.45f),

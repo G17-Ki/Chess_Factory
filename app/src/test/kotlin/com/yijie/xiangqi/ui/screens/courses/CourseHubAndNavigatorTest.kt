@@ -2,6 +2,7 @@ package com.yijie.xiangqi.ui.screens.courses
 
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
+import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.BookLine
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseSeriesCatalog
@@ -221,6 +222,88 @@ class CourseHubAndNavigatorTest {
         assertEquals("第08讲 · 猜招打谱", CourseProgressLogic.formatGuessTitle(c08))
         assertFalse(CourseProgressLogic.formatGuessTitle(c08).contains("第C"))
         assertEquals("第22.2讲 · 猜招打谱", CourseProgressLogic.formatGuessTitle(c22b))
+    }
+
+    @Test fun guessAndSprintQuizHeadersNeverLeakVariationMoves() {
+        val c08 = sampleLesson("C08", 7, "中炮对屏风马", "急进中兵定势剖析", 2)
+        val v1 = sampleVar("HDQ-C08-01", "C08", "主线 · 炮二平五 马8进7（18步）", 18, 1)
+        val v2 = sampleVar("HDQ-C08-02", "C08", "第8回合 炮7平5（马八进七）", 23, 2)
+        val vars = listOf(v1, v2)
+
+        // 1. 猜招态副标题绝不包含变例招法名（如 炮7平5 / 马八进七）
+        val guessSub = CourseProgressLogic.formatCourseStudySubtitle(
+            guessOn = true,
+            loading = null,
+            lesson = c08,
+            curVar = v2,
+            varIndex = 1,
+            totalVars = vars.size,
+        )
+        assertEquals("第08讲 · 变例 2/2（猜招隐藏招法名）", guessSub)
+        assertFalse(guessSub.contains("炮7平5"))
+        assertFalse(guessSub.contains("马八进七"))
+
+        // 退出猜招后恢复变例完整标题
+        val normalSub = CourseProgressLogic.formatCourseStudySubtitle(
+            guessOn = false,
+            loading = null,
+            lesson = c08,
+            curVar = v2,
+            varIndex = 1,
+            totalVars = vars.size,
+        )
+        assertEquals("变例 2/2 · 第8回合 炮7平5（马八进七）", normalSub)
+
+        // 打谱台猜招态副标题同样不泄露
+        val studyGuessSub = CourseProgressLogic.formatStudySubtitle(
+            guessOn = true,
+            loading = null,
+            lesson = c08,
+            gameSubtitle = "第8回合 炮7平5（马八进七）",
+        )
+        assertFalse(studyGuessSub.contains("炮7平5"))
+
+        // 2. 本变默写 QUIZ 态顶栏主标题绝不包含变例招法名，离开 QUIZ 自动恢复
+        val quizCourseTitle = CourseProgressLogic.formatSprintHeaderTitle(
+            isQuiz = true,
+            courseVar = v2,
+            lessonVars = vars,
+            lineName = v2.line.name,
+            side = Side.BLACK,
+        )
+        assertEquals("第08讲 · 变例 2/2 默写", quizCourseTitle)
+        assertFalse(quizCourseTitle.contains("炮7平5"))
+        assertFalse(quizCourseTitle.contains("马八进七"))
+
+        val learnCourseTitle = CourseProgressLogic.formatSprintHeaderTitle(
+            isQuiz = false,
+            courseVar = v2,
+            lessonVars = vars,
+            lineName = v2.line.name,
+            side = Side.BLACK,
+        )
+        assertEquals(v2.title, learnCourseTitle)
+
+        // 通用骨架默写 QUIZ 态同样隐藏招法线名
+        val quizSkeletonTitle = CourseProgressLogic.formatSprintHeaderTitle(
+            isQuiz = true,
+            courseVar = null,
+            lessonVars = emptyList(),
+            lineName = "顺炮直车对横车 炮二平五 炮8平5",
+            side = Side.RED,
+        )
+        assertEquals("骨架默写 · 执红", quizSkeletonTitle)
+        assertFalse(quizSkeletonTitle.contains("炮二平五"))
+        assertEquals(
+            "顺炮直车对横车 炮二平五 炮8平5",
+            CourseProgressLogic.formatSprintHeaderTitle(
+                isQuiz = false,
+                courseVar = null,
+                lessonVars = emptyList(),
+                lineName = "顺炮直车对横车 炮二平五 炮8平5",
+                side = Side.RED,
+            ),
+        )
     }
 
     @Test fun lessonSearchAndChapterFilterNeverHideCompleteCourse() {

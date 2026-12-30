@@ -65,7 +65,7 @@ internal fun CourseCatalogPane(
     onBack: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val ink = LocalBoardPalette.current.redInk
+    val chapterAccent = redSideAccent()
     val emerald = if (scheme.surface.luminance() > 0.5f) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
     val lessons = vm.lessonsFor(series.id)
     val allVars = vm.varsForSeries(series.id)
@@ -193,7 +193,7 @@ internal fun CourseCatalogPane(
                         Text(
                             "第${chapterIndex + 1}卷 · $chapter",
                             style = MaterialTheme.typography.labelLarge,
-                            color = ink,
+                            color = chapterAccent,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f),
                         )

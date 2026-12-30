@@ -285,7 +285,7 @@ fun StudyScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val videoOpen = lesson != null && controller != null && showVideo
+    val videoOpen = lesson != null && controller != null && showVideo && !guessOn
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
             if (videoOpen) {
@@ -321,7 +321,12 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                 }
                 ScreenHeader(
                     title = headerTitle,
-                    subtitle = vm.loading ?: vm.game?.subtitle ?: "我的棋谱 · 名局库 · 复盘分析",
+                    subtitle = CourseProgressLogic.formatStudySubtitle(
+                        guessOn = guessOn,
+                        loading = vm.loading,
+                        lesson = lesson,
+                        gameSubtitle = vm.game?.subtitle,
+                    ),
                     modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
                 ) {
                     StatusPill(

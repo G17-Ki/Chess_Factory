@@ -234,7 +234,7 @@ private fun LecturerSeriesCard(
                         modifier = Modifier.weight(1f),
                     )
                     StatusPill(
-                        text = if (series.isAvailable) "完全体 · 已上线" else "筹备中 · 即将上线",
+                        text = if (series.isAvailable) "完全体 · 已上线" else "即将上线",
                         color = if (series.isAvailable) emerald else amber,
                     )
                 }

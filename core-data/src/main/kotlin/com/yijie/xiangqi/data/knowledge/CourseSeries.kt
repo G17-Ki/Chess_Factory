@@ -45,7 +45,7 @@ object CourseSeriesCatalog {
         CourseSeries(
             id = DAJING_ID,
             lecturer = "大境象棋",
-            lecturerTitle = "大局与实战体系",
+            lecturerTitle = "大局实战体系",
             title = "大境象棋体系课",
             subtitle = "筹备中 · 即将上线",
             tagline = "围绕象棋大局观建构、中盘运子逻辑与实战典型阵型展开系统精讲，后续将与《布局一点通》同级上线并完整开放全部变招。",
