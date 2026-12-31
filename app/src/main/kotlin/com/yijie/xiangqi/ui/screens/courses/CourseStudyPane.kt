@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,9 +29,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -132,6 +135,7 @@ internal fun CourseStudyPane(
     vm: StudyViewModel,
     settings: Settings,
     onPickVideoFolder: () -> Unit,
+    onStartTreeQuiz: (lessonId: String, side: Side) -> Unit,
     onStartSprint: (CourseVariation) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -184,6 +188,7 @@ internal fun CourseStudyPane(
     var expandPv by rememberSaveable { mutableStateOf(false) }
     var courseArrowMode by rememberSaveable { mutableStateOf(CourseArrowMode.COURSE) }
     var showBranchTree by rememberSaveable { mutableStateOf(false) }
+    var showQuizModePicker by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var pickGuess by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -624,9 +629,16 @@ internal fun CourseStudyPane(
                     YiJieIcons.Blind, "默写",
                     onClick = {
                         playing = false
-                        curVar?.let(onStartSprint)
+                        if (lesson != null && vm.lessonVars.size > 1) {
+                            showQuizModePicker = true
+                        } else {
+                            curVar?.let(onStartSprint)
+                        }
                     },
-                    enabled = curVar != null && curVar.line.moves.size >= 2 && !guessOn,
+                    enabled = !guessOn && (
+                        (lesson != null && vm.lessonVars.isNotEmpty()) ||
+                            (curVar != null && curVar.line.moves.size >= 2)
+                        ),
                 )
                 ToolButton(
                     YiJieIcons.Hint, if (guessOn) "退出猜招" else "猜招",
@@ -697,6 +709,113 @@ internal fun CourseStudyPane(
             onDismiss = { showBranchTree = false },
         )
     }
+    if (showQuizModePicker && lesson != null && vm.lessonVars.isNotEmpty()) {
+        val scheme = MaterialTheme.colorScheme
+        val isLight = scheme.surface.luminance() > 0.5f
+        val crimson = redSideAccent()
+        val indigo = if (isLight) Color(0xFF215B91) else Color(0xFF2F69A3)
+        val (redTestable, redSkipped) = remember(vm.lessonVars) { LessonTreeQuizEngine.countTestable(vm.lessonVars, Side.RED) }
+        val (blackTestable, blackSkipped) = remember(vm.lessonVars) { LessonTreeQuizEngine.countTestable(vm.lessonVars, Side.BLACK) }
+        AlertDialog(
+            onDismissRequest = { showQuizModePicker = false },
+            title = { Text("选择默写方式 · 第${lesson.number}讲") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(indigo.copy(alpha = 0.10f))
+                            .border(1.dp, indigo.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "全讲全局默写 · 全 ${vm.lessonVars.size} 变",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatusPill("推荐", color = indigo)
+                        }
+                        Text(
+                            "按整讲变招树自由默写：你走哪路变招自动跟哪路，对手自动轮考未默应法。",
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    showQuizModePicker = false
+                                    onStartTreeQuiz(lesson.id, Side.RED)
+                                },
+                                enabled = redTestable > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = Color.White),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("执红开考 ($redTestable 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            Button(
+                                onClick = {
+                                    showQuizModePicker = false
+                                    onStartTreeQuiz(lesson.id, Side.BLACK)
+                                },
+                                enabled = blackTestable > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("执黑开考 ($blackTestable 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                        if (redSkipped > 0 || blackSkipped > 0) {
+                            Text(
+                                buildString {
+                                    if (blackSkipped > 0) append("执黑自动跳过 $blackSkipped 条红方单步演示")
+                                    if (redSkipped > 0) {
+                                        if (isNotEmpty()) append("；")
+                                        append("执红自动跳过 $redSkipped 条单步演示")
+                                    }
+                                },
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (curVar != null && curVar.line.moves.size >= 2) {
+                        OutlinedButton(
+                            onClick = {
+                                showQuizModePicker = false
+                                onStartSprint(curVar)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "仅默当前单变：${curVar.title}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showQuizModePicker = false }) { Text("取消") }
+            },
+        )
+    }
+
     if (pickGuess) {
         GuessSidePicker(
             onPick = { s ->

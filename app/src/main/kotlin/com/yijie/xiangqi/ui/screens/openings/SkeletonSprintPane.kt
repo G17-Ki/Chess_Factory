@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,6 +92,7 @@ import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.NavRequest
 import com.yijie.xiangqi.ui.screens.courses.CourseProgressLogic
+import com.yijie.xiangqi.ui.screens.courses.LessonTreeQuizEngine
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -388,6 +391,7 @@ internal fun SprintSession(
     initialPly: Int = 0,
     lessonVars: List<CourseVariation> = emptyList(),
     onSwitchCourseVar: ((CourseVariation, Int) -> Unit)? = null,
+    onOpenTreeQuiz: ((Side) -> Unit)? = null,
     onQuizCompleted: (() -> Unit)? = null,
     onExit: () -> Unit,
     onOpenTree: (OpeningsPage.Tree) -> Unit,
@@ -402,6 +406,7 @@ internal fun SprintSession(
     lessonVars = lessonVars,
     blurb = model.system(line.systemId)?.system?.blurb,
     onSwitchCourseVar = onSwitchCourseVar,
+    onOpenTreeQuiz = onOpenTreeQuiz,
     onQuizCompleted = onQuizCompleted,
     onToast = model::toast,
     onExit = onExit,
@@ -421,6 +426,7 @@ internal fun SprintSession(
     lessonVars: List<CourseVariation> = emptyList(),
     blurb: String? = null,
     onSwitchCourseVar: ((CourseVariation, Int) -> Unit)? = null,
+    onOpenTreeQuiz: ((Side) -> Unit)? = null,
     onQuizCompleted: (() -> Unit)? = null,
     onToast: (String) -> Unit = {},
     onExit: () -> Unit,
@@ -463,6 +469,7 @@ internal fun SprintSession(
     val latency = remember(line) { HashMap<Int, Long>() }
     var readyAt by remember(line) { mutableLongStateOf(0L) }
     var hint by remember(line) { mutableStateOf(false) }
+    var siblingMatchChinese by remember(line) { mutableStateOf<String?>(null) }
     var lastGood by remember(line) { mutableStateOf<Int?>(null) }
     var finishedMs by remember(line) { mutableLongStateOf(0L) }
     var saved by remember(line) { mutableStateOf<String?>(null) }
@@ -494,6 +501,7 @@ internal fun SprintSession(
         } else {
             readyAt = System.currentTimeMillis()
             hint = false
+            siblingMatchChinese = null
         }
     }
     // 完成后写入 FSRS（建卡 + 逐卡判分），据此推进掌握度与解锁，同时回调课程变例进度同步
@@ -595,19 +603,33 @@ internal fun SprintSession(
                     onMove = { mv ->
                         val expect = moves[quizPly]
                         val i = quizPly
-                        if (i !in firstPlayed) firstPlayed[i] = mv
                         if (mv == expect) {
+                            if (i !in firstPlayed) firstPlayed[i] = mv
+                            siblingMatchChinese = null
                             feedback.move(pos, mv)
                             feedback.success()
                             latency[i] = System.currentTimeMillis() - readyAt
                             lastGood = i
                             quizPly++
                         } else {
-                            feedback.error()
-                            retries[i] = (retries[i] ?: 0) + 1
-                            if (i !in wrongAt) wrongAt += i
-                            hint = true
-                            hinted += i
+                            val sibling = LessonTreeQuizEngine.findSiblingVariationMatch(
+                                currentVar = courseVar,
+                                lessonVars = lessonVars,
+                                playedPrefix = moves.take(quizPly),
+                                attemptedMove = mv,
+                            )
+                            if (sibling != null) {
+                                // Cycle 4B（DEC-015）：单变默写命中同讲另一路有效兄弟变招，绝不判错、不计重试、不污染 FSRS
+                                siblingMatchChinese = Notation.toChinese(pos, mv)
+                            } else {
+                                if (i !in firstPlayed) firstPlayed[i] = mv
+                                siblingMatchChinese = null
+                                feedback.error()
+                                retries[i] = (retries[i] ?: 0) + 1
+                                if (i !in wrongAt) wrongAt += i
+                                hint = true
+                                hinted += i
+                            }
                         }
                     },
                 )
@@ -641,7 +663,13 @@ internal fun SprintSession(
                             }
                         },
                     )
-                    SprintPhase.QUIZ -> QuizNotes(hint, moves.getOrNull(quizPly)?.let { record.notation[quizPly] }, wrongAt.isNotEmpty() && hint)
+                    SprintPhase.QUIZ -> QuizNotes(
+                        hint = hint,
+                        expected = moves.getOrNull(quizPly)?.let { record.notation[quizPly] },
+                        wrong = wrongAt.isNotEmpty() && hint,
+                        siblingMatchChinese = siblingMatchChinese,
+                        onOpenTreeQuiz = onOpenTreeQuiz?.let { cb -> { cb(side) } },
+                    )
                     SprintPhase.DONE -> DoneNotes(line, userPlies, wrongAt.toSet(), record, elapsed, saved)
                 }
             }
@@ -658,16 +686,20 @@ internal fun SprintSession(
                     }
                     SprintPhase.QUIZ -> {
                         ToolButton(YiJieIcons.Hint, "提示", onClick = {
-                            if (quizPly < moves.size && record.positionAt(quizPly).sideToMove == side) { hint = true; hinted += quizPly }
+                            if (quizPly < moves.size && record.positionAt(quizPly).sideToMove == side) {
+                                siblingMatchChinese = null
+                                hint = true
+                                hinted += quizPly
+                            }
                         })
                         ToolButton(YiJieIcons.Restart, "重新默写", onClick = {
-                            quizPly = 0; wrongAt.clear(); firstPlayed.clear(); retries.clear(); hinted.clear(); latency.clear(); lastGood = null
+                            quizPly = 0; wrongAt.clear(); firstPlayed.clear(); retries.clear(); hinted.clear(); latency.clear(); lastGood = null; siblingMatchChinese = null; hint = false
                         })
-                        ToolButton(OpeningIcons.Skeleton, "回看导读", onClick = { phase = SprintPhase.LEARN; ply = quizPly })
+                        ToolButton(OpeningIcons.Skeleton, "回看导读", onClick = { phase = SprintPhase.LEARN; ply = quizPly; siblingMatchChinese = null })
                     }
                     SprintPhase.DONE -> {
                         ToolButton(YiJieIcons.Restart, "再默一遍", onClick = {
-                            quizPly = 0; wrongAt.clear(); firstPlayed.clear(); retries.clear(); hinted.clear(); latency.clear(); lastGood = null
+                            quizPly = 0; wrongAt.clear(); firstPlayed.clear(); retries.clear(); hinted.clear(); latency.clear(); lastGood = null; siblingMatchChinese = null; hint = false
                             saved = null; phase = SprintPhase.QUIZ
                         })
                         ToolButton(OpeningIcons.Tree, "星图细看", onClick = { onOpenTree(OpeningsPage.Tree(line.startFen, moves, preferMirror = true, orientation = side)) })
@@ -843,9 +875,51 @@ private fun LearnNotes(
 }
 
 @Composable
-private fun QuizNotes(hint: Boolean, expected: String?, wrong: Boolean) {
+private fun QuizNotes(
+    hint: Boolean,
+    expected: String?,
+    wrong: Boolean,
+    siblingMatchChinese: String? = null,
+    onOpenTreeQuiz: (() -> Unit)? = null,
+) {
     when {
         expected == null -> Unit
+        siblingMatchChinese != null -> {
+            val scheme = MaterialTheme.colorScheme
+            val accent = OpeningColors.Indigo
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(accent.copy(alpha = 0.11f))
+                    .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "有效兄弟变招（不计错）",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                )
+                Text(
+                    "「$siblingMatchChinese」也是本讲另一路有效变招，不计错！当前为单变默写，可继续走出当前变招，或一键切换全讲全局默写自由应答。",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = scheme.onSurface,
+                )
+                if (onOpenTreeQuiz != null) {
+                    OutlinedButton(
+                        onClick = onOpenTreeQuiz,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Text("切换全讲全局默写 →", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
         wrong -> NoteBlock("走错了", "正着是「$expected」（棋盘上的箭头）。请走出正着继续。", accent = redSideAccent())
         hint -> NoteBlock("提示", "箭头所示即本线着法「$expected」。用过提示的步会以「困难」记分。", accent = OpeningColors.Ochre)
         else -> NoteBlock("默写", "凭记忆走出本线的己方着法；对手着法会自动走出。", accent = OpeningColors.Indigo)

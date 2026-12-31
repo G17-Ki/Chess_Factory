@@ -104,6 +104,7 @@ fun CoursesScreen(modifier: Modifier = Modifier) {
                     is CoursePage.Catalog -> "cat:${p.seriesId}"
                     is CoursePage.LessonDetail -> "lesson:${p.seriesId}:${p.lessonId}"
                     is CoursePage.StudyBoard -> "study:${p.seriesId}"
+                    is CoursePage.TreeQuiz -> "treequiz:${p.lessonId}:${p.side}:${p.launchToken}"
                     is CoursePage.SprintQuiz -> "sprint:${p.variation.id}"
                 }
             },
@@ -158,6 +159,9 @@ fun CoursesScreen(modifier: Modifier = Modifier) {
                                     openVideo = openVideo,
                                 )
                             },
+                            onStartTreeQuiz = { side ->
+                                vm.openTreeQuiz(series.id, lesson.id, side)
+                            },
                             onOpenNextLesson = { nl -> vm.openLessonDetail(series.id, nl.id) },
                             onBack = { vm.pop() },
                         )
@@ -180,11 +184,40 @@ fun CoursesScreen(modifier: Modifier = Modifier) {
                     vm = studyVm,
                     settings = settings,
                     onPickVideoFolder = pickVideoFolder,
+                    onStartTreeQuiz = { lessonId, side ->
+                        vm.openTreeQuiz(p.seriesId, lessonId, side)
+                    },
                     onStartSprint = { variation ->
                         vm.openSprintQuiz(p.seriesId, variation.lessonId, variation, side = variation.line.userSide)
                     },
                     onBack = { vm.pop() },
                 )
+                is CoursePage.TreeQuiz -> {
+                    val lesson = vm.lessonById(p.seriesId, p.lessonId)
+                    val lessonVars = vm.varsForLesson(p.lessonId)
+                    if (lesson != null && lessonVars.isNotEmpty()) {
+                        CourseTreeQuizPane(
+                            lesson = lesson,
+                            lessonVars = lessonVars,
+                            userSide = p.side,
+                            launchToken = p.launchToken,
+                            coursesVm = vm,
+                            onSwitchSide = { newSide -> vm.switchTreeQuizSide(newSide) },
+                            onOpenVariationStudy = { v ->
+                                vm.openStudyBoard(
+                                    seriesId = p.seriesId,
+                                    lessonId = lesson.id,
+                                    variationId = v.id,
+                                    autoSeek = false,
+                                    openVideo = false,
+                                )
+                            },
+                            onExit = { vm.pop() },
+                        )
+                    } else {
+                        vm.pop()
+                    }
+                }
                 is CoursePage.SprintQuiz -> {
                     val kb = vm.kb
                     if (kb != null) {
@@ -200,6 +233,7 @@ fun CoursesScreen(modifier: Modifier = Modifier) {
                             initialPly = p.initialPly,
                             lessonVars = lessonVars,
                             onSwitchCourseVar = { newVar, keepPly -> vm.switchSprintVariation(newVar, keepPly) },
+                            onOpenTreeQuiz = { side -> vm.openTreeQuiz(p.seriesId, p.lessonId, side) },
                             onQuizCompleted = {
                                 if (lesson != null) vm.markVariationLearned(lesson, lessonVars, p.variation.id)
                             },

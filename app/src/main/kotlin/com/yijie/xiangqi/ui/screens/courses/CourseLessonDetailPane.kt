@@ -79,12 +79,15 @@ internal fun CourseLessonDetailPane(
     settings: Settings,
     onPickVideoFolder: () -> Unit,
     onOpenStudy: (variation: CourseVariation?, autoSeek: Boolean, openVideo: Boolean) -> Unit,
+    onStartTreeQuiz: (Side) -> Unit,
     onOpenNextLesson: (CourseLesson) -> Unit,
     onBack: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val isLight = scheme.surface.luminance() > 0.5f
     val crimson = redSideAccent()
-    val emerald = if (scheme.surface.luminance() > 0.5f) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
+    val emerald = if (isLight) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
+    val indigo = if (isLight) Color(0xFF215B91) else Color(0xFF2F69A3)
     val vars = vm.varsForLesson(lesson.id)
     val lessons = vm.lessonsFor(series.id)
     val nextLesson = remember(lessons, lesson.id) { CourseProgressLogic.nextLesson(lessons, lesson.id) }
@@ -113,8 +116,12 @@ internal fun CourseLessonDetailPane(
     }
     val blocks = remember(lesson.id) { CourseNotes.parse(lesson.notes) }
     var notesExpanded by rememberSaveable(lesson.id) { mutableStateOf(false) }
+    var showTreeQuizSideDialog by remember { mutableStateOf(false) }
     var showCollectSideDialog by remember { mutableStateOf(false) }
     var pendingConfirmSide by remember { mutableStateOf<Side?>(null) }
+    val (redTestable, redSkipped) = remember(vars) { LessonTreeQuizEngine.countTestable(vars, Side.RED) }
+    val (blackTestable, blackSkipped) = remember(vars) { LessonTreeQuizEngine.countTestable(vars, Side.BLACK) }
+    val defaultQuizSide = remember(vars) { LessonTreeQuizEngine.defaultQuizSide(vars) }
     val btnFg = if (crimson.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
 
     Column(Modifier.fillMaxSize()) {
@@ -239,6 +246,25 @@ internal fun CourseLessonDetailPane(
                         Text(ctaText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
+                    // Cycle 4B 核心主入口：全讲变招树全局默写（DEC-015）
+                    Button(
+                        onClick = { showTreeQuizSideDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(YiJieIcons.Blind, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "全讲全局默写 · 全 ${vars.size} 变",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
                     // 辅助行：全讲收录盲背 + 下一讲直达
                     Row(
                         Modifier.fillMaxWidth(),
@@ -310,6 +336,49 @@ internal fun CourseLessonDetailPane(
                 )
             }
         }
+    }
+
+    if (showTreeQuizSideDialog) {
+        AlertDialog(
+            onDismissRequest = { showTreeQuizSideDialog = false },
+            title = { Text("全讲全局默写 · 第${lesson.number}讲") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "按本讲完整变招树自由默写：走到分叉口，你走哪路变招就自动跟哪路；对手自动轮考未默应法，走完一路一键直跳下一未默分叉口。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    QuizSideChoiceCard(
+                        title = "执红全局默写（考 $redTestable 变）",
+                        subtitle = if (redSkipped > 0) "已略 $redSkipped 条单步演示 · 执红视角开考" else "本讲全部 $redTestable 条变招完整开考",
+                        recommended = defaultQuizSide == Side.RED,
+                        accent = crimson,
+                        enabled = redTestable > 0,
+                        onClick = {
+                            showTreeQuizSideDialog = false
+                            onStartTreeQuiz(Side.RED)
+                        },
+                    )
+                    QuizSideChoiceCard(
+                        title = "执黑全局默写（考 $blackTestable 变）",
+                        subtitle = if (blackSkipped > 0) "已略 $blackSkipped 条红方单步演示 · 执黑视角开考" else "本讲全部 $blackTestable 条变招完整开考",
+                        recommended = defaultQuizSide == Side.BLACK,
+                        accent = indigo,
+                        enabled = blackTestable > 0,
+                        onClick = {
+                            showTreeQuizSideDialog = false
+                            onStartTreeQuiz(Side.BLACK)
+                        },
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showTreeQuizSideDialog = false }) { Text("取消") }
+            },
+        )
     }
 
     if (showCollectSideDialog) {
@@ -630,5 +699,53 @@ private fun LessonVariationCard(
         }
         Spacer(Modifier.width(6.dp))
         Text("›", fontSize = 16.sp, color = scheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun QuizSideChoiceCard(
+    title: String,
+    subtitle: String,
+    recommended: Boolean,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (enabled) accent.copy(alpha = if (recommended) 0.14f else 0.08f) else scheme.surfaceVariant.copy(alpha = 0.35f))
+            .border(
+                width = if (recommended && enabled) 1.5.dp else 1.dp,
+                color = if (enabled) accent.copy(alpha = if (recommended) 0.55f else 0.32f) else scheme.outlineVariant.copy(alpha = 0.4f),
+                shape = shape,
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant,
+                )
+                if (recommended && enabled) {
+                    StatusPill("推荐", color = accent)
+                }
+            }
+            Text(
+                subtitle,
+                fontSize = 12.sp,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Text("›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (enabled) accent else scheme.onSurfaceVariant)
     }
 }

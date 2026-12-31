@@ -13,15 +13,20 @@ import com.yijie.xiangqi.data.knowledge.CourseSeries
 import com.yijie.xiangqi.data.knowledge.CourseSeriesCatalog
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.data.user.CardSources
+import com.yijie.xiangqi.data.user.ReviewItem
+import com.yijie.xiangqi.training.fsrs.CardKind
+import com.yijie.xiangqi.ui.screens.openings.OpeningLogic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** `[课程]` 顶层 Tab 内 4 层主路径 + 课内单变默写栈节点（切换底部 Tab 完整保留）。 */
+/** `[课程]` 顶层 Tab 内 4 层主路径 + 课内全讲全局默写 / 单变默写栈节点（切换底部 Tab 完整保留）。 */
 sealed interface CoursePage {
     data object Hub : CoursePage
     data class Catalog(val seriesId: String) : CoursePage
@@ -32,6 +37,12 @@ sealed interface CoursePage {
         val variationId: String? = null,
         val autoSeek: Boolean = false,
         val openVideo: Boolean = false,
+        val launchToken: Int = 0,
+    ) : CoursePage
+    data class TreeQuiz(
+        val seriesId: String,
+        val lessonId: String,
+        val side: Side = Side.RED,
         val launchToken: Int = 0,
     ) : CoursePage
     data class SprintQuiz(
@@ -202,6 +213,24 @@ class CoursesViewModel(val graph: DataGraph) : ViewModel() {
         rememberCurrentPosition(lessonId, variationId)
     }
 
+    fun openTreeQuiz(
+        seriesId: String,
+        lessonId: String,
+        side: Side,
+    ) {
+        // 若当前已在单变默写，原地替换为全讲全局默写，避免返回时重新落回旧单变
+        if (stack.lastOrNull() is CoursePage.SprintQuiz) {
+            stack[stack.lastIndex] = CoursePage.TreeQuiz(seriesId, lessonId, side, launchToken = ++launchSeq)
+        } else {
+            stack.add(CoursePage.TreeQuiz(seriesId, lessonId, side, launchToken = ++launchSeq))
+        }
+    }
+
+    fun switchTreeQuizSide(newSide: Side) {
+        val top = stack.lastOrNull() as? CoursePage.TreeQuiz ?: return
+        stack[stack.lastIndex] = top.copy(side = newSide, launchToken = ++launchSeq)
+    }
+
     fun openSprintQuiz(
         seriesId: String,
         lessonId: String,
@@ -292,6 +321,66 @@ class CoursesViewModel(val graph: DataGraph) : ViewModel() {
                     )
                 }
             }.onFailure { showToast("保存失败：${it.message}") }
+        }
+    }
+
+    /**
+     * 非污染 FSRS 策略（`SPEC-CYCLE4B-TREE-QUIZ`）：
+     * 若本变招对应的 `line.id` 已在武器库存在开局卡，则静默回写复盘记录；绝不自动新建 26 变卡片污染每日队列。
+     */
+    fun silentSyncExistingRepertoireCards(
+        variation: CourseVariation,
+        side: Side,
+        hadMistake: Boolean,
+        usedHint: Boolean,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val sideStr = OpeningLogic.sideValue(side)
+                val existing = graph.training.observeCardsOfKind(CardKind.OPENING).first()
+                    .filter { it.source == CardSources.LINE && it.sourceId == variation.line.id && it.userSide == sideStr && !it.mirrored }
+                if (existing.isEmpty()) return@runCatching
+                for (card in existing) {
+                    val expected = card.expectedMove
+                    graph.training.submit(
+                        ReviewItem(card, card.fen, card.acceptedMoves, false, 0.0),
+                        playedMove = expected,
+                        latencyMs = 1200L,
+                        retries = if (hadMistake) 1 else 0,
+                        usedHint = usedHint,
+                        timedOut = false,
+                        cpLoss = null,
+                        engineAccepted = false,
+                    )
+                }
+            }
+        }
+    }
+
+    /** 全讲全局默写通关后，由用户主动点击收入 FSRS 的精选变招（默认仅错步变招，或全讲巩固）。 */
+    fun collectVariationsToFsrs(lesson: CourseLesson, vars: List<CourseVariation>, side: Side, label: String) {
+        if (collecting || vars.isEmpty()) return
+        viewModelScope.launch {
+            collecting = true
+            try {
+                val settings = graph.settings.current()
+                val added = withContext(Dispatchers.IO) {
+                    var n = 0
+                    for (v in vars) n += graph.training.addLine(v.line, side, settings.trainingRank, withMirror = false)
+                    n
+                }
+                val sideLabel = if (side == Side.RED) "红" else "黑"
+                showToast(
+                    if (added > 0) "已将第${lesson.number}讲 ${vars.size} 条$label（执$sideLabel）收入 FSRS，+$added 卡"
+                    else "第${lesson.number}讲选定$label（执$sideLabel）已全部在武器库中",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showToast("收录失败：${e.message}")
+            } finally {
+                collecting = false
+            }
         }
     }
 
