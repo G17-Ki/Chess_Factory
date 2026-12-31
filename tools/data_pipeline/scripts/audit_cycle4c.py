@@ -47,12 +47,12 @@ TAG_PREFIX_RE = re.compile(r"^\[(原声|基础)(?:\|([^\]]+))?\]\s*")
 LEADING_EMOJI_RE = re.compile(r"^(?:✅|⚔️?|⚖️?|🧭|⚠️?|❌|🔥)\s*")
 
 # Hypothetical / parenthetical stripping to avoid false warning matches on good moves
-PAREN_HYP_RE = re.compile(r"（(?:若|如|如果|否则|以免|防止|演示|若误)[^）]*）")
+PAREN_ANY_RE = re.compile(r"（(?!(?:误区|反例|失着|败着|大忌|中计|失策|陷阱))[^）]*）")
 CLAUSE_HYP_RE = re.compile(
     r"[；;，,]\s*(?:若|如|如果|否则|以免|防止|避免|暗设|暗藏|暗伏|预伏|并暗设|防红|防黑|既防|同时防|下步可|若黑|若红|如黑|如红|切忌|初学不宜|不宜双线|红方若|黑方若).*$"
 )
 NEG_EXEMPT_RE = re.compile(
-    r"(?:绝非闲退|并非缓手|并非误区|毫不吃亏|绝不吃亏|不会吃亏|不必担心|不怕|不惧|免遭|避开[^，。！？；]*?(?:陷阱|死车|误区|大忌|失先)|化解[^，。！？；]*?(?:陷阱|死车|之危)|破[^，。！？；]*?陷阱|拆解[^，。！？；]*?陷阱|忍住不|不再|伏[^，。！？；]*?(?:陷阱|打死车)|设下[^，。！？；]*?陷阱|暗设[^，。！？；]*?陷阱|为[^，。！？；]*?设伏|防[^，。！？；]*?打死车|防打死车|不死车|就算[红黑][^，。！？；]*)"
+    r"(?:绝非闲退|并非缓手|并非误区|毫不吃亏|绝不吃亏|不会吃亏|不必担心|不失先手|不失先|不贪[^，。！？；]*|不必[^，。！？；]*|无需[^，。！？；]*|毫不惧[^，。！？；]*|丝毫不惧[^，。！？；]*|无惧[^，。！？；]*|不怕[^，。！？；]*|不惧[^，。！？；]*|免遭[^，。！？；]*|避开[^，。！？；]*|化解[^，。！？；]*?(?:陷阱|死车|之危|攻势|威胁)|破[^，。！？；]*?陷阱|拆解[^，。！？；]*?陷阱|忍住不[^，。！？；]*|不再[^，。！？；]*|伏[^，。！？；]*?(?:陷阱|打死车)|设下[^，。！？；]*?陷阱|暗设[^，。！？；]*?陷阱|为[^，。！？；]*?设伏|防[^，。！？；]*?(?:打死车|丢|失|陷阱)|防打死车|不死车|顾忌[^，。！？；]*?(?:陷阱|打死车)|笑纳白送[^，。！？；]*|就算[红黑][^，。！？；]*)"
 )
 
 SEVERE_VOICE_PATTERNS = [
@@ -67,26 +67,52 @@ SEVERE_VOICE_PATTERNS = [
 SEVERE_VOICE_RE = re.compile("|".join(SEVERE_VOICE_PATTERNS))
 
 MILD_VOICE_PATTERNS = [
-    r"误区|缓手|缓着|偏缓|过缓|软招|太软弱|偏软|软弱|失策|失着|失算|吃亏|欠妥|不灵活|不划算|无意义|不当|无效|不妥|欠佳|乏力",
-    r"次序(?:错|失误|欠妥|不当)|时机不当|同样不行|白亏先手|失先|丢先|主导权交给|中路空虚|立招.*猛攻",
-    r"贸然|随手|盲目|照搬|硬吃|强行|过早|轻率|惨痛|漏算",
-    r"不宜|忌走|不可(?:急|轻|强|随意|盲目|贪)",
-    r"自撤|自堵|自陷|堵死|挤成一团|反成.*炮架|反给.*送上|反将.*请到|送上门|撞进.*陷阱|步入.*陷阱|撞上.*(?:双吃|陷阱|妙手|牵制)|扎进.*死角|落入下风|埋下.*祸根",
-    r"却暴露|暴露.*(?:中炮|底线|弱点)|失去保护|送出.*先手|化解攻势|攻势瓦解",
-    r"一子多动|孤车深入|孤车吃|忽视.*威胁|忽视.*牵制|顾不上|漏打|露破绽|反露破绽|反击无力",
+    r"误区|缓手|缓着|偏缓|过缓|软招|太软弱|偏软|软弱|失策|失着|失算|吃亏|欠妥|不灵活|不划算|无意义|不当|无效|不妥|欠佳|乏力|失当|不理想|很不合算",
+    r"次序(?:错|失误|欠妥|不当)|时机不当|同样不行|白亏先手|失先|丢先|主导权交给|中路空虚|立招.*猛攻|为时已晚|为时过早|缺乏直接威胁|重蹈.*覆辙|攻势偏弱|攻势落空",
+    r"贸然|冒然|随手|盲目|照搬|硬吃|过早|轻率|惨痛|漏算|太急|急躁|急功近利",
+    r"不宜|忌走|切忌(?!急攻[^，。！？；]{0,6}(?:先|稳|待))|不可(?:急|轻|强|随意|盲目|贪)",
+    r"自撤|自堵|自陷|自别|堵死|挤成一团|反成.*炮架|反给.*送上|反将.*请到|送上门|撞进.*陷阱|步入.*陷阱|撞上.*(?:双吃|陷阱|妙手|牵制|铜墙铁壁|反击)|扎进.*死角|落入下风|埋下.*祸根",
+    r"却暴露|暴露.*(?:中炮|底线|弱点)|失去保护|送出.*先手|攻势瓦解|失去威力|失去封锁|难以弥补",
+    r"一子多动|孤车深入|孤车吃|孤军深入|忽视.*(?:威胁|牵制|软肋|补士|未动)|低估|顾不上|漏打|露破绽|反露破绽|反击无力",
+    r"(?:不顾[^，。！？；]{0,10}|孤马|冒险|硬着头皮|执意|仍按惯性)强(?:行|冲|跳|保|拆)|强(?:行|跳)[^，。！？；]{0,12}(?:却|反遭|反给|反让|撞上|中计|落空|失策|吃亏|不成立|企图)",
 ]
 MILD_VOICE_RE = re.compile("|".join(MILD_VOICE_PATTERNS))
 
 SHARP_VOICE_PATTERNS = [
     r"弃马|弃车|弃炮|弃兵|弃卒|弃子|弃相|弃象|果断放弃",
-    r"飞刀|对攻|激斗|强攻|猛攻|总攻|闪击|绝杀|闷杀|妙手|绝妙|奇兵|奇袭|突袭|急进中兵|凶悍|连环杀|名手",
+    r"飞刀|对攻|激斗|强攻|猛攻|总攻|闪击|绝杀|闷杀|妙手|妙着|绝妙|奇兵|奇袭|突袭|急进中兵|凶悍|连环杀|名手|一招封喉",
 ]
 SHARP_VOICE_RE = re.compile("|".join(SHARP_VOICE_PATTERNS))
 
 POSITIVE_VOICE_PATTERNS = [
-    r"正着|正解|好棋|妙手|绝妙|名手|必走|必应|最正|精妙|巧手|精准|准确|核心|推荐|主流|果断|极灵活|一招两用|一举两得|抢先|反杀",
+    r"正着|正解|好棋|妙手|妙着|绝妙|名手|必走|必应|最正|精妙|巧手|精准|准确|核心|推荐|主流|果断|极灵活|一招两用|一举两得|一举三瞄|一石二鸟|一招封喉|抢先|反杀|零压力|稳健|占优|大占主动|流行强攻变|精彩反制",
 ]
 POSITIVE_VOICE_RE = re.compile("|".join(POSITIVE_VOICE_PATTERNS))
+
+FIRST_CLAUSE_PRAISE_RE = re.compile(
+    r"正着|正解|妙手|妙着|绝妙|名手|巧手|好棋|零压力|稳健|占优|大占主动|流行强攻变|一招封喉|一石二鸟|精彩反制|"
+    r"精准次序|精准|重点推荐|从容|果断|轻巧|冷静|针锋相对|毫不含糊|毫不避让|笑纳|见退即塞|本讲主角|兑现.*计划|"
+    r"一举三瞄|一举两得|一招两用|关键飞象|关键.*正着|白赚.*后|顺势.*直捉|顺势平.*狠打|亮.*捉死|借先手|直踩.*反捉|"
+    r"横移河沿避打|先拆中炮|拱起七兵活通|跃马盘河抢占|第\s*\d+\s*步.*见效|毫不惧|无惧|畅通|完胜"
+)
+EXPLICIT_MASTER_CORRECT_RE = re.compile(
+    r"正着|正解|妙手|妙着|绝妙|名手|好棋|流行强攻变|一招封喉|一石二鸟|精彩反制|重点推荐|核心正着"
+)
+MOVER_PIVOT_CRITIQUE_RE = re.compile(
+    r"却|实则|殊不知|反遭|反给|反成|反露|反将|反令|反让|反而中计|反失先|正中.*下怀|撞上|步入.*陷阱|中陷阱|中计|"
+    r"忽视|低估|漏算|大漏|不合时宜|过早|失策|失着|失误|失算|欠妥|欠佳|吃亏|太急|太软弱|软弱|缓手|缓着|偏缓|过缓|"
+    r"无意义|自堵|自陷|自撤|自别|暴露.*(?:弱点|隐患|中炮|底线)|失去保护|白亏先手|落入下风|主导权交给|埋下.*(?:祸根|隐患)|"
+    r"极易遭|易遭|不理想|不可(?:急|轻|强|随意|盲目|贪)|不宜|忌走|切忌|大忌|败着|反例|误区|重蹈.*覆辙|缺乏直接威胁|"
+    r"为时已晚|为时过早|很不合算|攻势偏弱|攻势落空|难以弥补|立招.*猛攻|立遭|太慢|陷入两难|陷入被动|扑空|自找别扭|孤军深入"
+)
+
+NEG_HEADER_RE = re.compile(
+    r"不当|误区|反证|更亏|吃亏|陷阱|大忌|失策|失着|失先|失误|败着|丢子|破产|崩盘|偏缓|过缓|软弱|欠妥|欠佳|无效|次选|不理想|不可|中计|受攻|被塞死|反例|大漏|不成立|失当|不推荐|缓出|冒进"
+)
+POS_HEADER_RE = re.compile(
+    r"正着|正解|妙手|好棋|推荐|占优|主动|强攻|妙解|核心|稳持|定型|完胜|大优"
+)
+TARGET_OPP_PREFIX_RE = re.compile(r"(?:破|攻|打|克|克制|反击|针对|对付|应对|捉|杀|吃|压|封|困|逼|诱|证|反证|证伪)")
 
 BALANCED_VOICE_PATTERNS = [
     r"稳健|均势|平衡|平稳|稳固|固中|守中|抗衡|互缠|定式|稳妥|保守",
@@ -391,32 +417,95 @@ def encode_step_comment(source: str, quality: str, summary: str, detail: str | N
 
 
 def sanitize_mover_summary(summary: str, side: str) -> str:
-    """Strip hypothetical clauses and opponent-suffering phrases so we only judge THIS move."""
-    s = PAREN_HYP_RE.sub("", summary)
-    s = CLAUSE_HYP_RE.sub("", s)
-    # Remove clauses explicitly describing the OPPONENT suffering from our good move
+    """Strip hypothetical clauses, rejected alternatives, and opponent-suffering clauses so we only judge THIS move."""
+    s = PAREN_ANY_RE.sub("", summary)
     opp = "黑" if side == "R" else "红"
-    opp_clauses = re.compile(
-        rf"(?:[，,；;]\s*)?(?:令|使|让|逼|致|把|将|破|克制|直指|打死|吃死|困死|卡死|封死|压制|击溃|惩罚|教训){opp}[^，。！？；]*"
-    )
-    s = opp_clauses.sub("", s)
-    # Remove trailing outcome clauses about opponent losing (e.g. "，红必丢子" when Black moved)
-    opp_loss = re.compile(rf"[，,；;]\s*{opp}(?:方)?(?:必丢|必败|必损|难逃|无力|大亏|丢子|受困|受制|崩盘|落入下风|不成立)[^，。！？；]*")
-    s = opp_loss.sub("", s)
-    # Remove "趁红横车偏缓..." / "趁黑..." (exploiting opponent's flaw is a GOOD move!)
-    opp_exploit = re.compile(rf"趁{opp}[^，。！？；]{{0,14}}?(?=立刻|马上|顺势|果断|迅速|直接|抢先|一举|反)")
-    s = opp_exploit.sub("", s)
-    # Remove explicit "彻底证明/反证/印证..." concluding clauses about opponent's earlier mistake
-    opp_prove = re.compile(r"(?:[，,；;。！]\s*)?(?:彻底)?(?:证明|反证|印证|凸显|说明)[^，。！？；]*")
-    s = opp_prove.sub("", s)
-    conclude_opp = re.compile(rf"[，,；;]\s*故{opp}[^，。！？；]*")
-    s = conclude_opp.sub("", s)
-    # Remove clauses starting with opponent subject suffering (e.g. "红左翼车马仍要被...钉死")
-    opp_subj_suffer = re.compile(rf"[，,；;]\s*{opp}(?:方)?[^，。！？；]{{0,12}}(?:被|遭|沦为|陷入|失|亏|困|钉死|瓦解|无力|难受|瘫痪|吃紧)[^，。！？；]*")
-    s = opp_subj_suffer.sub("", s)
-    # Remove "防/解除/化解/破 + 陷阱"
+    mover = "红" if side == "R" else "黑"
+
+    # Strip explicit exempt phrases first
     s = NEG_EXEMPT_RE.sub("", s)
-    return s.strip()
+
+    # Split sentence-by-sentence, then clause-by-clause, filtering opponent/alternative clauses cleanly
+    kept_sentences: list[str] = []
+    for sent in re.split(r"(?<=[。！？])", s):
+        sent = sent.strip()
+        if not sent:
+            continue
+        clauses = re.split(r"[，,；;、]", sent)
+        kept_clauses: list[str] = []
+        opp_context = False
+        hyp_context = False
+        for c_raw in clauses:
+            c = c_raw.strip()
+            if not c:
+                continue
+            # Once a hypothetical branch starts in a sentence ("若此刻..."), drop remaining hypothetical consequences
+            if re.match(r"^(?:若|如|如果|否则|以免|防止|避免|暗设|暗藏|暗伏|预伏|并暗设|既防|同时防|下步可)", c):
+                hyp_context = True
+                continue
+            if hyp_context:
+                continue
+
+            # Check if this clause switches back to criticizing the mover
+            is_mover_pivot = bool(re.match(r"^(?:却|但|实则|殊不知|反遭|反给|反让|反令|反成|反露|反将|忽视|低估)", c))
+            if is_mover_pivot and not re.match(rf"^(?:却|但)[^，。！？；]{{0,8}}(?:堵死|封死|卡死|困死|捉死|打死|根除|化解){opp}", c):
+                opp_context = False
+
+            # Drop rejected-alternative / proof-about-other-move / opponent-targeting clauses
+            if re.match(
+                r"^(?:初学不宜|不宜双线|既然|既知|放弃|避开|免遭|拆解|忍住不|"
+                r"(?:彻底|直接|充分|再次)?(?:证伪|证明|反证|印证|凸显|说明|证[红黑])|坐看|专打|"
+                rf"(?:彻底)?暴露{opp}|趁{opp}|抓{opp}|诱使?{opp}|刻意诱使?{opp}|故意[^，。！？；]*诱{opp}|算准{opp}|针对{opp}|迎接{opp}|从容迎接{opp})",
+                c,
+            ):
+                if re.search(rf"(?:诱使?|故意.*诱|坐看|专打|算准|抓){opp}", c):
+                    opp_context = True
+                continue
+
+            # Drop "同样中招！" when the full commentary praises mover's punishment (e.g. C23-09)
+            if re.match(r"^同样中招[！!。]?$", c) and re.search(r"顺手吃|证伪|反击|捉死|打死|吃死|白赚|占优", summary):
+                continue
+
+            # Check if clause starts with opponent subject
+            opp_punishes_mover = bool(re.search(rf"^{opp}(?:方)?[^，。！？；]{{0,12}}(?:反击|反杀|精准|妙手|巧手|反扑|抓死|捉死|打死|吃死|连环|反制|直抓|强兑|趁机)", c))
+            if re.match(rf"^{opp}", c) and not opp_punishes_mover:
+                opp_context = True
+                continue
+
+            # Trailing conclusion about opponent's earlier mistake (e.g. "，故九路车不可急出" / "，故不宜单车急进")
+            if re.match(r"^(?:故|因此|由此|等于)", c) and (opp_context or re.search(rf"{opp}", c)):
+                continue
+
+            # Continuation of an opponent-subject clause (e.g. "黑炮还得逃走，白亏一先！", "黑巡河车反复受攻、严重失先")
+            if opp_context and not is_mover_pivot and not re.match(rf"^{mover}", c):
+                if re.search(r"白亏|白丢|失先|受攻|不理想|毫无意义|一头扎进|落入下风|必败|必丢|吃亏|受制|乏力|破产|崩盘|无力|痛苦|难受|徒劳|出不来|不敢|自别", c):
+                    continue
+
+            # Strip inline opponent-targeting / opponent-suffering fragments inside a mover clause
+            c2 = re.sub(
+                rf"(?:令|使|让|逼|致|把|将|破|克制|直指|打死|吃死|困死|卡死|封死|堵死|压制|击溃|惩罚|教训|诱使|诱|专打|针对|迎接|从容迎接|捉死|逼退|(?:彻底)?暴露){opp}[^，。！？；]*",
+                "",
+                c,
+            )
+            c2 = re.sub(
+                rf"{opp}(?:方)?[^，。！？；]{{0,10}}(?:必丢|必败|必损|难逃|无力|大亏|吃亏|丢子|受困|受制|崩盘|破产|落入下风|并不成立|不成立|乏力|失策|欠佳|极痛苦|极难受|泄气|白亏|白丢|致命弱点|徒劳无功|无援)[^，。！？；]*",
+                "",
+                c2,
+            )
+            c2 = re.sub(rf"白送{opp}[^，。！？；]*", "", c2)
+            # If clause targeted opponent (e.g., "令黑方..."), mark opp_context for immediate trailing clause
+            if re.search(rf"(?:令|使|让|逼|诱使|诱|把|将){opp}", c):
+                opp_context = True
+
+            c2 = c2.strip()
+            if c2:
+                kept_clauses.append(c2)
+        if kept_clauses:
+            kept_sentences.append("，".join(kept_clauses))
+
+    res = "。".join(kept_sentences)
+    res = CLAUSE_HYP_RE.sub("", res)
+    return res.strip()
 
 
 def move_engine_metrics(
@@ -471,6 +560,7 @@ def classify_variation_steps(
 
         end_eval_s = end_eval_red if side == "R" else -end_eval_red
         direct = sanitize_mover_summary(summary, side)
+        first_clause = re.split(r"[，,；;。！？]", direct, maxsplit=1)[0].strip()
 
         voice_severe = bool(SEVERE_VOICE_RE.search(direct))
         voice_mild = bool(MILD_VOICE_RE.search(direct))
@@ -480,14 +570,19 @@ def classify_variation_steps(
         voice_princ = bool(PRINCIPLE_VOICE_RE.search(direct))
         is_forced_text = bool(FORCED_DEFENSE_RE.search(direct))
 
-        # Guard: if commentary praises THIS move ("正着", "好棋", "妙手", "必走", "巧手")
-        # (and NOT praising opponent's counterattack like "遭黑方精准连环强兑")
-        # and has no severe mistake tag, do not mis-trigger mild warning on words like "强行"
         opp_name = "黑" if side == "R" else "红"
         pos_about_opp = bool(re.search(rf"(?:遭|给|令|让|正中){opp_name}[^，。！？；]{{0,8}}(?:精准|巧手|妙手|好棋|正着|反击)", direct))
-        if voice_pos and not pos_about_opp and not voice_severe and loss <= 45 and ea >= -60:
-            explicit_warn = bool(re.search(r"误区|缓手|缓着|偏缓|软弱|同样不行|吃亏|次序(?:错|失误|欠妥)|中陷阱|撞进.*陷阱|不宜|不可(?:急|轻|强)|大忌|失策|失算|不成立|软招|随手|贸然|漏洞|反例|却暴露|主导权交给|白亏先手", direct))
-            if not explicit_warn:
+        first_clause_praise = bool(FIRST_CLAUSE_PRAISE_RE.search(first_clause)) and not pos_about_opp
+        explicit_master_correct = bool(EXPLICIT_MASTER_CORRECT_RE.search(first_clause)) and not pos_about_opp
+        mover_pivot_critique = bool(MOVER_PIVOT_CRITIQUE_RE.search(direct))
+
+        # Guard: if first clause clearly praises THIS move and there is no critical turn against mover,
+        # and engine does not judge mover lost (ea > -60), never text-misfire ⚠️/❌.
+        if first_clause_praise and not mover_pivot_critique and ea > -60:
+            voice_severe = False
+            voice_mild = False
+        elif voice_pos and not pos_about_opp and not voice_severe and loss <= 45 and ea >= -60:
+            if not mover_pivot_critique:
                 voice_mild = False
 
         # Forced defense in already busted position (evalBefore <= -300, commentary says "只能/被迫/无奈")
@@ -513,58 +608,65 @@ def classify_variation_steps(
             and not voice_severe
             and not voice_mild
             and ea >= -120
-            and loss <= 100
+            and loss <= 140
         )
 
-        # Evaluate ❌ (Mistake / Blunder)
+        has_voice_warn = voice_severe or voice_mild
+
+        # Evaluate ❌ / ⚠️ strictly separating Dual-Source (voice warns mover) vs Engine-Only (voice did NOT warn mover)
         if not is_protected_sharp and not still_completely_winning and not is_forced_in_lost:
-            if (loss >= 180 and ea <= -120) or (ea <= -260 and loss >= 120):
-                quality = "❌"
-                if voice_severe or voice_mild:
+            if has_voice_warn:
+                if (
+                    (loss >= 180 and ea <= -120)
+                    or (ea <= -260 and loss >= 120)
+                    or (voice_severe and (loss >= 100 or ea <= -180 or (not is_best and loss >= 35 and end_eval_s <= -200)))
+                ):
+                    quality = "❌"
                     reason = f"双源确认败着(loss={loss}, ea={ea:+d})"
-                else:
-                    reason = f"引擎纠偏败着(loss={loss}, ea={ea:+d})"
-                    engine_downgrade = True
-            elif voice_severe and (loss >= 100 or ea <= -180 or (not is_best and loss >= 35 and end_eval_s <= -200)):
-                quality = "❌"
-                reason = f"原声致命陷阱+引擎证实(loss={loss}, ea={ea:+d}, end={end_eval_s:+d})"
-            # Evaluate ⚠️ (Caution / Inaccuracy)
-            elif (80 <= loss < 180 and ea < 250) or (ea <= -120 and loss >= 65):
-                quality = "⚠️"
-                if voice_severe or voice_mild:
+                elif (ea <= -60 and loss >= 80) or (ea <= -120 and loss >= 65):
+                    quality = "⚠️"
                     reason = f"双源确认疑着(loss={loss}, ea={ea:+d})"
-                else:
-                    reason = f"引擎纠偏疑着(loss={loss}, ea={ea:+d})"
-                    if loss >= 150 and ea <= -180:
+                elif source == "原声" and (
+                    not is_best
+                    or ea <= -40
+                    or end_eval_s <= -120
+                    or (var_is_caution_header and idx >= max(1, branch_ply))
+                ):
+                    quality = "⚠️"
+                    reason = f"原声战略警告保真(loss={loss}, ea={ea:+d})"
+            else:
+                # Engine-only downgrade: NEVER downgrade moves that remain winning/equal (ea >= 0),
+                # or master-praised moves with ea >= -55 (or explicit 正着/正解/妙手 unless severe blunder).
+                engine_blocked = (
+                    ea >= 0
+                    or (first_clause_praise and ea >= -55)
+                    or (explicit_master_correct and not (loss >= 150 and ea <= -150))
+                )
+                if not engine_blocked:
+                    if (ea <= -180 and loss >= 120) or (loss >= 220 and ea <= -80):
+                        quality = "❌"
+                        reason = f"引擎纠偏败着(loss={loss}, ea={ea:+d})"
                         engine_downgrade = True
-            elif source == "原声" and (voice_severe or voice_mild) and (
-                not is_best
-                or ea <= -40
-                or end_eval_s <= -120
-                or (var_is_caution_header and idx >= max(1, branch_ply))
-            ):
-                quality = "⚠️"
-                reason = f"原声战略警告保真(loss={loss}, ea={ea:+d})"
-            elif loss >= 180 and ea < 250:
-                # Large drop even if still slightly negative/equal (e.g., +200 -> -20)
-                quality = "⚠️"
-                reason = f"引擎显著失机(loss={loss}, ea={ea:+d})"
+                    elif (ea <= -60 and loss >= 80) or (not first_clause_praise and loss >= 180 and ea < 0):
+                        quality = "⚠️"
+                        reason = f"引擎纠偏疑着(loss={loss}, ea={ea:+d})"
+                        engine_downgrade = True
 
         # If not warning, classify positive 4-tier quality
         if quality not in WARNING_QUALITIES:
             if (course_id == "C03" and len(moves) == 1) or (voice_princ and not voice_pos and loss <= 70):
                 quality = "🧭"
                 reason = f"棋理导览(loss={loss})"
-            elif is_protected_sharp or (voice_sharp and loss <= 85 and not re.search(r"不急于[^，。！？；]{0,6}强攻", direct)):
+            elif is_protected_sharp or (voice_sharp and not re.search(r"不急于[^，。！？；]{0,6}强攻", direct)):
                 quality = "⚔️"
                 reason = f"激斗变招(loss={loss}, ea={ea:+d})"
             elif source == "基础" and loss <= 70:
                 quality = "🧭"
                 reason = f"公共开局骨架(loss={loss})"
-            elif voice_bal and not voice_sharp and abs(ea) <= 100 and loss <= 70 and not re.search(r"正着|妙手|绝妙|名手|巧手|反杀|必走|必应|最正|推荐|好棋", direct):
+            elif voice_bal and not voice_sharp and abs(ea) <= 100 and loss <= 70 and not re.search(r"正着|正解|妙手|妙着|绝妙|名手|巧手|反杀|必走|必应|最正|推荐|好棋", direct):
                 quality = "⚖️"
                 reason = f"均势定式(loss={loss}, ea={ea:+d})"
-            elif loss <= 45:
+            elif loss <= 45 or explicit_master_correct:
                 quality = "✅"
                 reason = f"正着(loss={loss}, ea={ea:+d})"
             elif abs(ea) <= 100 and loss <= 70:
@@ -641,16 +743,40 @@ def side_worst_quality(audits: list[StepAudit], side: str) -> str | None:
     return "🧭"
 
 
+def detect_header_subjects(body: str) -> tuple[bool, bool]:
+    """Return (has_red_subject, has_black_subject), ignoring target objects like '破黑巡河炮' / '攻红'."""
+    cleaned = TARGET_OPP_PREFIX_RE.sub(lambda m: m.group(0), body)
+    # Remove target mentions like '破黑' / '打黑' / '防黑' / '反击红' when checking grammatical subject
+    masked = re.sub(r"(?:破|攻|打|克|克制|反击|针对|对付|应对|捉|杀|吃|压|封|困|逼|诱|防|避)[红黑]", "", cleaned)
+    return ("红" in masked, "黑" in masked)
+
+
+def split_dual_header_segments(head: str) -> list[str]:
+    """Split only on genuine dual-sided separator ' / ' (never word-internal '/' like '无效/不当').
+    Also flatten embedded '→ ⚠️/❌' sub-clauses into clean segments so warnings can move to the front.
+    """
+    raw_segs = [s.strip() for s in re.split(r"\s+/\s+", head) if s.strip()]
+    out: list[str] = []
+    for seg in raw_segs:
+        # If segment contains '→' followed by an explicit warning/quality icon, split cleanly
+        if "→" in seg and re.search(r"→\s*(?:⚠️?|❌|✅|⚔️?|⚖️?|🧭)", seg):
+            parts = [p.strip() for p in re.split(r"\s*→\s*", seg) if p.strip()]
+            out.extend(parts)
+        else:
+            out.append(seg)
+    return out
+
+
 def disambiguate_explanation(
     var: dict[str, Any],
     audits: list[StepAudit],
 ) -> tuple[str, bool, str]:
     """
     Disambiguate source_explanation per SPEC-CYCLE4C A.3:
-    - Never lead with single-sided ✅ when a variation's core risk/trap is ⚠️ or ❌;
-    - Dual-sided variations explicitly name 红... / 黑... subjects and put risk/warning
-      segment first (or cleanly prefixed with ⚠️/❌) when a side walks into a trap/blunder;
-    - Single-sided variations whose header icon disagrees with audited step qualities are updated.
+    - Never split word-internal '/' (e.g., 无效/不当);
+    - Never attach ✅ to a warning/mistake clause (不当/误区/反证/更亏/吃亏/陷阱/大忌...);
+    - Never slap ⚠️/❌ onto a pure positive clause (正着/正解/妙手...) without specifying the warning side;
+    - Dual-sided variations put warning segment first and name explicit 红/黑 subjects.
     Returns (new_explanation, changed, change_reason).
     """
     old_expl = var["source_explanation"].strip()
@@ -665,44 +791,83 @@ def disambiguate_explanation(
     worst_overall = "❌" if (red_worst == "❌" or black_worst == "❌") else ("⚠️" if any_bad else None)
 
     def join_out(new_head: str) -> str:
-        # Clean stray 🔥 if any
         nh = new_head.replace("🔥", "⚔️").strip()
         return f"{nh}｜{gist}" if gist else nh
 
-    # Case 1: Dual header with '/'
-    if "/" in head:
-        segs = [s.strip() for s in head.split("/") if s.strip()]
-        # Normalize each segment icon + ensure explicit 红/黑 subject where unambiguous
-        norm_segs: list[tuple[str, str, bool, bool]] = []  # (icon, text, has_red, has_black)
-        for seg in segs:
-            ic = extract_leading_icon(seg)
-            body = strip_emoji(seg)
-            # Handle embedded arrow like "✅ 五九炮定型 → 🧭 红攻法一"
-            if "→" in body and ic != "•":
-                # Keep full text with leading icon
-                seg_full = f"{ic} {body}"
-            else:
-                if ic == "•":
-                    ic = "⚔️" if "🔥" in seg else "✅"
-                    body = strip_emoji(seg.replace("🔥", ""))
-                seg_full = f"{ic} {body}"
-            has_r = "红" in body
-            has_b = "黑" in body
-            # Upgrade segment icon if that side's audited worst is ❌ and segment said ⚠️
-            if has_r and not has_b and red_worst == "❌" and ic == "⚠️":
-                ic = "❌"
-                seg_full = f"❌ {body}"
-            elif has_b and not has_r and black_worst == "❌" and ic == "⚠️":
-                ic = "❌"
-                seg_full = f"❌ {body}"
-            norm_segs.append((ic, seg_full, has_r, has_b))
+    def infer_missing_icon(body: str, fallback_good: str) -> str:
+        hr, hb = detect_header_subjects(body)
+        if NEG_HEADER_RE.search(body):
+            if hr and not hb and red_worst == "❌":
+                return "❌"
+            if hb and not hr and black_worst == "❌":
+                return "❌"
+            return worst_overall or "⚠️"
+        if "🔥" in body:
+            return "⚔️"
+        if POS_HEADER_RE.search(body):
+            return fallback_good if fallback_good not in WARNING_QUALITIES else "✅"
+        return fallback_good
 
-        # Check if any segment is ⚠️/❌ while the first segment starts with ✅/⚖️/🧭/⚔️
-        warn_segs = [x for x in norm_segs if x[0] in WARNING_QUALITIES]
-        good_segs = [x for x in norm_segs if x[0] not in WARNING_QUALITIES]
-        if warn_segs and norm_segs[0][0] not in WARNING_QUALITIES:
-            # Move warning segment(s) first so single-icon readers NEVER misread a trap as ✅!
-            # Also ensure explicit 红/黑 subject on any unlabeled segment when the other side is clear
+    has_dual_sep = bool(re.search(r"\s+/\s+", head))
+    has_embedded_arrow_warn = bool("→" in head and re.search(r"→\s*(?:⚠️?|❌)", head))
+
+    # Case 1: Dual header with ' / ' (or embedded '→ ⚠️/❌')
+    if has_dual_sep or has_embedded_arrow_warn:
+        segs = split_dual_header_segments(head)
+        norm_segs: list[tuple[str, str, bool, bool]] = []  # (icon, full_text, has_red_subj, has_black_subj)
+        for idx_seg, seg in enumerate(segs):
+            ic = extract_leading_icon(seg)
+            body = strip_emoji(seg.replace("🔥", ""))
+            hr, hb = detect_header_subjects(body)
+            is_neg_text = bool(NEG_HEADER_RE.search(body))
+            is_pos_text = bool(POS_HEADER_RE.search(body)) and not is_neg_text
+
+            if ic == "•":
+                # Infer cleanly: NEVER slap ✅ onto negative clause!
+                ic = infer_missing_icon(body, "✅" if not is_neg_text else (worst_overall or "⚠️"))
+            elif ic in WARNING_QUALITIES and not is_neg_text:
+                # Never leave ⚠️/❌ on a non-negative clause whose side has NO audited warning
+                # (e.g., "⚠️ 红强硬直跳 / 黑误区反证" where Red is clean and Black has the trap!)
+                if (hr and not hb and not red_bad) or (hb and not hr and not black_bad):
+                    ic = "✅"
+            elif ic not in WARNING_QUALITIES and is_neg_text:
+                ic = "❌" if ((hr and not hb and red_worst == "❌") or (hb and not hr and black_worst == "❌")) else "⚠️"
+
+            # Upgrade ⚠️ -> ❌ if that side's audited worst is ❌
+            if ic == "⚠️":
+                if hr and not hb and red_worst == "❌":
+                    ic = "❌"
+                elif hb and not hr and black_worst == "❌":
+                    ic = "❌"
+                elif not hr and not hb and worst_overall == "❌" and is_neg_text:
+                    ic = "❌"
+
+            # If a single-side header segment is positive/neutral (not NEG_HEADER_RE) and has no explicit warn,
+            # check if that segment describes a side whose audited steps actually have a warning
+            # (only when NO other segment already carries a warning for that side!)
+            seg_full = f"{ic} {body}"
+            norm_segs.append((ic, seg_full, hr, hb))
+
+        # Check if a segment with NO icon was just a same-side positive subtitle (e.g., C24-16: "✅ 红方全讲收官正解 / 阵型占优握主动")
+        if not any_bad and all(x[0] not in WARNING_QUALITIES for x in norm_segs):
+            # Preserve clean positive header without adding noisy duplicate icons if unchanged
+            if old_expl == join_out(head) and not any(NEG_HEADER_RE.search(strip_emoji(s)) for s in segs):
+                return old_expl, False, ""
+
+        # If one side has audited warning yet NO segment in norm_segs warns about that side, add warning tag
+        warn_red_covered = any(x[0] in WARNING_QUALITIES and (x[2] or not x[3]) for x in norm_segs)
+        warn_black_covered = any(x[0] in WARNING_QUALITIES and (x[3] or not x[2]) for x in norm_segs)
+        extra_warns: list[tuple[str, str, bool, bool]] = []
+        if red_bad and not warn_red_covered:
+            extra_warns.append((red_worst, f"{red_worst} 红方失着警示", True, False))
+        if black_bad and not warn_black_covered:
+            extra_warns.append((black_worst, f"{black_worst} 黑方失着警示", False, True))
+
+        all_segs = extra_warns + norm_segs
+        warn_segs = [x for x in all_segs if x[0] in WARNING_QUALITIES]
+        good_segs = [x for x in all_segs if x[0] not in WARNING_QUALITIES]
+
+        if warn_segs:
             reordered = warn_segs + good_segs
             warn_mentions_red = any(x[2] and not x[3] for x in warn_segs)
             warn_mentions_black = any(x[3] and not x[2] for x in warn_segs)
@@ -728,86 +893,82 @@ def disambiguate_explanation(
             new_expl = join_out(" / ".join(final_texts))
             return new_expl, (new_expl != old_expl), "双面变招风险前置消歧"
 
-        # If header had '/' with NO warning icon at all, yet one side actually blundered badly (❌)
-        if not warn_segs and any_bad:
-            new_segs = []
-            for ic, txt, hr, hb in norm_segs:
-                body = strip_emoji(txt)
-                if hr and not hb and red_bad:
-                    ic = red_worst
-                    txt = f"{ic} {body}"
-                elif hb and not hr and black_bad:
-                    ic = black_worst
-                    txt = f"{ic} {body}"
-                new_segs.append((ic, txt))
-            w2 = [x for x in new_segs if x[0] in WARNING_QUALITIES]
-            g2 = [x for x in new_segs if x[0] not in WARNING_QUALITIES]
-            if w2:
-                new_expl = join_out(" / ".join(x[1] for x in (w2 + g2)))
-                return new_expl, (new_expl != old_expl), "双面变招补标风险并前置"
-
         new_expl = join_out(" / ".join(x[1] for x in norm_segs))
         return new_expl, (new_expl != old_expl), ("升级风险档位" if new_expl != old_expl else "")
 
-    # Case 2: Header uses '→' or '·' containing an embedded ⚠️ or ❌ after a leading ✅
+    # Case 2: Single-segment header with embedded '· ⚠️/❌'
     if ("⚠️" in head or "⚠" in head or "❌" in head) and old_icon not in WARNING_QUALITIES:
-        # e.g., "✅ 主线正着演进 → ⚠️ 第 12 回合红贪打边卒失策"
-        # Convert to clean dual-sided "⚠️ 红... / ✅ ..." format so parseForSide & single-icon both work!
-        for sep in ("→", "·"):
-            if sep in head:
-                parts = [p.strip() for p in head.split(sep, 1)]
-                left_body = strip_emoji(parts[0])
-                right_ic = extract_leading_icon(parts[1])
-                right_body = strip_emoji(parts[1])
-                if right_ic in WARNING_QUALITIES:
-                    # Upgrade ⚠️ -> ❌ if audited worst is ❌
-                    if worst_overall == "❌" and right_ic == "⚠️":
-                        right_ic = "❌"
-                    # Prefix explicit side on left if unambiguous
-                    if "红" not in left_body and "黑" not in left_body:
-                        if red_bad and not black_bad:
-                            left_body = f"黑{left_body}"
-                        elif black_bad and not red_bad:
-                            left_body = f"红{left_body}"
-                    if "红" not in right_body and "黑" not in right_body:
-                        if red_bad and not black_bad:
-                            right_body = f"红{right_body}"
-                        elif black_bad and not red_bad:
-                            right_body = f"黑{right_body}"
-                    new_expl = join_out(f"{right_ic} {right_body} / {old_icon} {left_body}")
-                    return new_expl, (new_expl != old_expl), "内嵌警示转为双面风险前置"
+        if "·" in head:
+            parts = [p.strip() for p in head.split("·", 1)]
+            left_body = strip_emoji(parts[0])
+            right_ic = extract_leading_icon(parts[1])
+            right_body = strip_emoji(parts[1])
+            if right_ic in WARNING_QUALITIES:
+                if worst_overall == "❌" and right_ic == "⚠️":
+                    right_ic = "❌"
+                lhr, lhb = detect_header_subjects(left_body)
+                rhr, rhb = detect_header_subjects(right_body)
+                if not lhr and not lhb:
+                    if red_bad and not black_bad:
+                        left_body = f"黑{left_body}"
+                    elif black_bad and not red_bad:
+                        left_body = f"红{left_body}"
+                if not rhr and not rhb:
+                    if red_bad and not black_bad:
+                        right_body = f"红{right_body}"
+                    elif black_bad and not red_bad:
+                        right_body = f"黑{right_body}"
+                new_expl = join_out(f"{right_ic} {right_body} / {old_icon} {left_body}")
+                return new_expl, (new_expl != old_expl), "内嵌警示转为双面风险前置"
 
     # Case 3: Single-segment header leading with ✅/⚖️/🧭/⚔️, yet one side has verified ❌ or ⚠️
     if old_icon not in WARNING_QUALITIES and any_bad:
         body = strip_emoji(head)
+        hr, hb = detect_header_subjects(body)
+
+        # Sub-case 3a: Header explicitly contains BOTH a bad-side clause and a good-side clause
+        # separated by '，' or '·' or '→' (e.g., "黑躲兑更亏，红先换中炮再压右翼大优" or "红方正着破局 · 黑早冲卒吃亏")
+        sub_parts = [p.strip() for p in re.split(r"[，,·→]", body) if p.strip()]
+        if len(sub_parts) == 2:
+            p0, p1 = sub_parts
+            p0_neg, p1_neg = bool(NEG_HEADER_RE.search(p0)), bool(NEG_HEADER_RE.search(p1))
+            if p0_neg != p1_neg:
+                neg_p, pos_p = (p0, p1) if p0_neg else (p1, p0)
+                nhr, nhb = detect_header_subjects(neg_p)
+                w_ic = "❌" if ((nhr and not nhb and red_worst == "❌") or (nhb and not nhr and black_worst == "❌") or (not nhr and not nhb and worst_overall == "❌")) else (worst_overall or "⚠️")
+                pos_ic = old_icon if old_icon not in WARNING_QUALITIES else "✅"
+                new_expl = join_out(f"{w_ic} {neg_p} / {pos_ic} {pos_p}")
+                return new_expl, True, "单句双面拆分风险前置"
+
+        is_pos_body = bool(POS_HEADER_RE.search(body)) and not bool(NEG_HEADER_RE.search(body))
+
         if red_bad and not black_bad:
-            # Red blundered, Black played well!
-            warn_tag = f"{red_worst} 红方失着警示"
-            good_tag = f"{old_icon} {body if '黑' in body else ('黑' + body if '红' not in body else body)}"
-            if "红" in body and "黑" not in body:
-                # Header itself was describing Red, e.g. "✅ 红方强攻" -> downgrade!
+            if hr and not hb and not is_pos_body:
                 new_expl = join_out(f"{red_worst} {body}")
                 return new_expl, True, f"执红存在{red_worst}降级纠偏"
-            new_expl = join_out(f"{warn_tag} / {good_tag}")
+            warn_tag = f"{red_worst} 红方失着警示"
+            good_body = body if hb else (f"黑{body}" if not hr else body)
+            new_expl = join_out(f"{warn_tag} / {old_icon} {good_body}")
             return new_expl, True, f"补充红方{red_worst}双面消歧"
         elif black_bad and not red_bad:
-            warn_tag = f"{black_worst} 黑方失着警示"
-            if "黑" in body and "红" not in body:
+            if hb and not hr and not is_pos_body:
                 new_expl = join_out(f"{black_worst} {body}")
                 return new_expl, True, f"执黑存在{black_worst}降级纠偏"
-            good_tag = f"{old_icon} {body if '红' in body else ('红' + body)}"
-            new_expl = join_out(f"{warn_tag} / {good_tag}")
+            warn_tag = f"{black_worst} 黑弃空头反例" if var.get("course_id") == "C33" else f"{black_worst} 黑方失着警示"
+            good_body = body if hr else (f"红{body}" if not hb else body)
+            new_expl = join_out(f"{warn_tag} / {old_icon} {good_body}")
             return new_expl, True, f"补充黑方{black_worst}双面消歧"
         else:
-            # Both sides had a warning step: clearly mark both without slapping ❌ onto a positive side label
-            new_expl = join_out(f"{red_worst} 红方失着警示 / {black_worst} 黑方失着警示（{body}）")
+            # Both sides had a verified warning step
+            if is_pos_body:
+                new_expl = join_out(f"{red_worst} 红方失着警示 / {black_worst} 黑方失着警示（{body}）")
+            else:
+                new_expl = join_out(f"{red_worst} 红方失着警示 / {black_worst} 黑方失着警示 · {body}")
             return new_expl, True, f"双方含{worst_overall}双面警示消歧"
 
-    # Case 4: Header started with ⚠️/❌, check if ALL steps of both sides are actually clean (false alarm?)
-    # Per Rule 4: keep ⚠️ if header explicitly teaches caution unless upgrade ⚠️ -> ❌
+    # Case 4: Header started with ⚠️/❌
     if old_icon == "⚠️" and worst_overall == "❌":
         body = strip_emoji(head)
-        # Only upgrade ⚠️ -> ❌ if a move actually has >= 180 cp loss or severe voice blunder
         has_severe = any(a.quality == "❌" for a in audits)
         if has_severe:
             new_expl = join_out(f"❌ {body}")

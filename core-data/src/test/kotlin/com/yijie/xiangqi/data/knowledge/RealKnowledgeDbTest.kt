@@ -363,17 +363,44 @@ class RealKnowledgeDbTest {
         assertTrue("全库警示步应覆盖全部反例与引擎兜底（实为 $warningPlies）", warningPlies >= 600)
 
         // 3. 标杆案 HDQ-C08-10（红贪打中卒陷阱 / 黑现代好棋）精准执方定性
-        val c08_10 = allVars.first { it.id == "HDQ-C08-10" }
+        val varsById = allVars.associateBy { it.id }
+        fun stepQualityAt(varId: String, ply1Based: Int): StepQuality {
+            val v = varsById[varId] ?: error("缺少变例 $varId")
+            return CourseStepNote.parse(v.line.comments[ply1Based - 1])?.quality
+                ?: error("$varId 第 $ply1Based 步缺少 StepQuality")
+        }
+
+        val c08_10 = varsById.getValue("HDQ-C08-10")
         val expl = c08_10.explanation.orEmpty()
         assertTrue("HDQ-C08-10 变例头必须反映红陷阱/黑好棋双面定性: $expl", expl.contains("红") && expl.contains("黑") && expl.contains("/"))
-        val ply23Red = CourseStepNote.parse(c08_10.line.comments[22])!! // 第 23 步红炮五进三
-        assertTrue("HDQ-C08-10 第23步红炮五进三必须标为警示(⚠️/❌)，实为 ${ply23Red.quality}", ply23Red.quality!!.isWarning)
+        assertEquals("HDQ-C08-10 第23步红炮五进三必须标为 ❌", StepQuality.MISTAKE, stepQualityAt("HDQ-C08-10", 23))
         for (blackIdx in listOf(21, 23, 25, 27, 29)) {
             val q = CourseStepNote.parse(c08_10.line.comments[blackIdx])!!.quality!!
             assertFalse("HDQ-C08-10 第${blackIdx + 1}步黑方反击正着不得标为警示，实为 $q", q.isWarning)
         }
 
-        // 4. 全库 47 讲共享前缀边 StepQuality 一致性门禁：同一讲同一前缀着法绝不同时出现警示与非警示
+        // 4. 审计精度回归门禁：锁定典型正着/好棋零误杀 + 典型真陷阱精准标警
+        assertEquals("HDQ-C06-12 第6步黑车9进1（避开误区正着）必须为 ✅", StepQuality.GOOD, stepQualityAt("HDQ-C06-12", 6))
+        assertEquals("HDQ-C08-08 第25步红兵五平六（流行强攻变）必须为 ⚔️", StepQuality.SHARP, stepQualityAt("HDQ-C08-08", 25))
+        assertFalse("HDQ-C18-05 第25步红炮五平四（妙手拆中炮且+184大优）不得标为警示", stepQualityAt("HDQ-C18-05", 25).isWarning)
+        assertEquals("HDQ-C24-16 第19步红炮五平四（第10回合正解）必须为 ✅", StepQuality.GOOD, stepQualityAt("HDQ-C24-16", 19))
+        assertFalse("HDQ-C46-05 第15步红兵一进一（妙手送边兵诱黑中计）不得标为警示", stepQualityAt("HDQ-C46-05", 15).isWarning)
+        assertTrue("HDQ-C08-03 第19步红兵三进一（贪吃七卒中计）必须标为警示", stepQualityAt("HDQ-C08-03", 19).isWarning)
+        assertTrue("HDQ-C08-03 第21步红马三进五（忽视三路线牵制）必须标为警示", stepQualityAt("HDQ-C08-03", 21).isWarning)
+
+        // 5. 变例总标头零失真门禁：严禁对「不当/误区/反证/更亏」子段错误冠以 ✅
+        val distortedHeaderRegex = Regex("✅[^/]*(不当|误区|反证|更亏)")
+        val distortedHeaders = allVars.filter { v ->
+            val head = v.explanation.orEmpty().substringBefore("｜")
+            distortedHeaderRegex.containsMatchIn(head)
+        }
+        assertTrue(
+            "全库不得存在 ✅+(不当|误区|反证|更亏) 失真变例头，发现 ${distortedHeaders.size} 条: " +
+                distortedHeaders.take(5).map { "${it.id}: ${it.explanation?.substringBefore("｜")}" },
+            distortedHeaders.isEmpty(),
+        )
+
+        // 6. 全库 47 讲共享前缀边 StepQuality 一致性门禁：同一讲同一前缀着法绝不同时出现警示与非警示
         val edgeQualities = LinkedHashMap<String, MutableSet<Boolean>>()
         for (v in allVars) {
             val pref = StringBuilder("${v.lessonId}:${v.line.startFen}:")
