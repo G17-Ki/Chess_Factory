@@ -58,7 +58,7 @@ class SoundEngine(context: Context, private val settings: FeedbackSettings) {
         if (id !in loaded) return
         val priority = when (sfx) {
             Sfx.MATE, Sfx.CHECK, Sfx.STRIKE -> 3
-            Sfx.CAPTURE, Sfx.ERROR, Sfx.SUCCESS -> 2
+            Sfx.CAPTURE, Sfx.ERROR, Sfx.SUCCESS, Sfx.WARNING -> 2
             Sfx.MOVE -> 1
         }
         pool.play(id, gain, gain, priority, 0, rate.coerceIn(0.85f, 1.45f))

@@ -79,7 +79,7 @@ internal fun CourseLessonDetailPane(
     settings: Settings,
     onPickVideoFolder: () -> Unit,
     onOpenStudy: (variation: CourseVariation?, autoSeek: Boolean, openVideo: Boolean) -> Unit,
-    onStartTreeQuiz: (Side) -> Unit,
+    onStartTreeQuiz: (Side, TreeQuizMode) -> Unit,
     onOpenNextLesson: (CourseLesson) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -121,7 +121,10 @@ internal fun CourseLessonDetailPane(
     var pendingConfirmSide by remember { mutableStateOf<Side?>(null) }
     val (redTestable, redSkipped) = remember(vars) { LessonTreeQuizEngine.countTestable(vars, Side.RED) }
     val (blackTestable, blackSkipped) = remember(vars) { LessonTreeQuizEngine.countTestable(vars, Side.BLACK) }
+    val redGoodOnly = remember(vars) { LessonTreeQuizEngine.countGoodOnly(vars, Side.RED) }
+    val blackGoodOnly = remember(vars) { LessonTreeQuizEngine.countGoodOnly(vars, Side.BLACK) }
     val defaultQuizSide = remember(vars) { LessonTreeQuizEngine.defaultQuizSide(vars) }
+    var selectedQuizMode by remember(lesson.id) { mutableStateOf(TreeQuizMode.ALL) }
     val btnFg = if (crimson.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
 
     Column(Modifier.fillMaxSize()) {
@@ -248,7 +251,10 @@ internal fun CourseLessonDetailPane(
 
                     // Cycle 4B 核心主入口：全讲变招树全局默写（DEC-015）
                     Button(
-                        onClick = { showTreeQuizSideDialog = true },
+                        onClick = {
+                            selectedQuizMode = TreeQuizMode.ALL
+                            showTreeQuizSideDialog = true
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
@@ -339,37 +345,72 @@ internal fun CourseLessonDetailPane(
     }
 
     if (showTreeQuizSideDialog) {
+        val isGoodOnly = selectedQuizMode == TreeQuizMode.USER_GOOD_ONLY
+        val redCount = if (isGoodOnly) redGoodOnly else redTestable
+        val blackCount = if (isGoodOnly) blackGoodOnly else blackTestable
         AlertDialog(
             onDismissRequest = { showTreeQuizSideDialog = false },
             title = { Text("全讲全局默写 · 第${lesson.number}讲") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Cycle 4C 模式切换胶囊：默认「全讲全量（含反例）」，可选「只考我方正着」
+                    val pillIndigo = if (isLight) Color(0xFF215B91) else Color(0xFF6AB0F3)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QuizModeTogglePill(
+                            label = "全讲全量（含反例）",
+                            selected = !isGoodOnly,
+                            accent = pillIndigo,
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedQuizMode = TreeQuizMode.ALL },
+                        )
+                        QuizModeTogglePill(
+                            label = "只考我方正着",
+                            selected = isGoodOnly,
+                            accent = emerald,
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedQuizMode = TreeQuizMode.USER_GOOD_ONLY },
+                        )
+                    }
                     Text(
-                        "按本讲完整变招树自由默写：走到分叉口，你走哪路变招就自动跟哪路；对手自动轮考未默应法，走完一路一键直跳下一未默分叉口。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        if (!isGoodOnly) {
+                            "按本讲完整变招树自由默写：走到分叉口，你走哪路变招就自动跟哪路；对手自动轮考未默应法，走完一路一键直跳下一未默分叉口。"
+                        } else {
+                            "只考我方正着（100% 保留对手踩陷阱、我方精准反杀的实战必考线），自动剔除需我方主动踩陷阱/反例的演示线。"
+                        },
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
                         color = scheme.onSurfaceVariant,
                     )
                     QuizSideChoiceCard(
-                        title = "执红全局默写（考 $redTestable 变）",
-                        subtitle = if (redSkipped > 0) "已略 $redSkipped 条单步演示 · 执红视角开考" else "本讲全部 $redTestable 条变招完整开考",
+                        title = if (isGoodOnly) "执红只考正着（$redCount/$redTestable 变）" else "执红全局默写（$redCount 变）",
+                        subtitle = when {
+                            isGoodOnly && redCount == 0 -> "本讲该方均为反例警示，请用全量模式"
+                            isGoodOnly -> "已滤去 ${redTestable - redCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
+                            redSkipped > 0 -> "已略 $redSkipped 条单步演示 · 执红视角开考"
+                            else -> "本讲全部 $redCount 条变招完整开考"
+                        },
                         recommended = defaultQuizSide == Side.RED,
                         accent = crimson,
-                        enabled = redTestable > 0,
+                        enabled = redCount > 0,
                         onClick = {
                             showTreeQuizSideDialog = false
-                            onStartTreeQuiz(Side.RED)
+                            onStartTreeQuiz(Side.RED, selectedQuizMode)
                         },
                     )
                     QuizSideChoiceCard(
-                        title = "执黑全局默写（考 $blackTestable 变）",
-                        subtitle = if (blackSkipped > 0) "已略 $blackSkipped 条红方单步演示 · 执黑视角开考" else "本讲全部 $blackTestable 条变招完整开考",
+                        title = if (isGoodOnly) "执黑只考正着（$blackCount/$blackTestable 变）" else "执黑全局默写（$blackCount 变）",
+                        subtitle = when {
+                            isGoodOnly && blackCount == 0 -> "本讲该方均为反例警示，请用全量模式"
+                            isGoodOnly -> "已滤去 ${blackTestable - blackCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
+                            blackSkipped > 0 -> "已略 $blackSkipped 条红方单步演示 · 执黑视角开考"
+                            else -> "本讲全部 $blackCount 条变招完整开考"
+                        },
                         recommended = defaultQuizSide == Side.BLACK,
                         accent = indigo,
-                        enabled = blackTestable > 0,
+                        enabled = blackCount > 0,
                         onClick = {
                             showTreeQuizSideDialog = false
-                            onStartTreeQuiz(Side.BLACK)
+                            onStartTreeQuiz(Side.BLACK, selectedQuizMode)
                         },
                     )
                 }
@@ -735,6 +776,9 @@ private fun QuizSideChoiceCard(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (recommended && enabled) {
                     StatusPill("推荐", color = accent)
@@ -747,5 +791,39 @@ private fun QuizSideChoiceCard(
             )
         }
         Text("›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (enabled) accent else scheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun QuizModeTogglePill(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) accent.copy(alpha = 0.16f) else scheme.surfaceVariant.copy(alpha = 0.42f))
+            .border(
+                width = if (selected) 1.4.dp else 1.dp,
+                color = if (selected) accent else scheme.outlineVariant.copy(alpha = 0.45f),
+                shape = shape,
+            )
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) accent else scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

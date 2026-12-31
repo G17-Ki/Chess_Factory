@@ -32,6 +32,8 @@ interface GameFeedback {
     fun event(event: MoveEvent)
     fun error()
     fun success()
+    /** 疑着 / 陷阱 / 反例温和提示音（绝不复用成功音或刺耳错误音）。 */
+    fun warning() = Unit
     /** 高光时刻（妙手 / 飞刀命中 / 绝杀破冰）：清脆金鸣 + 触觉脉冲。 */
     fun strike() = success()
     /** 连击加时奖励：古磬清鸣 + 轻量成功触感。 */
@@ -42,6 +44,7 @@ interface GameFeedback {
         override fun event(event: MoveEvent) = Unit
         override fun error() = Unit
         override fun success() = Unit
+        override fun warning() = Unit
         override fun strike() = Unit
         override fun timeBonus() = Unit
     }
@@ -68,6 +71,11 @@ class SoundHapticFeedback(private val sound: SoundEngine, private val haptics: H
     override fun success() {
         sound.play(Sfx.SUCCESS)
         haptics.perform(HapticLevel.SUCCESS)
+    }
+
+    override fun warning() {
+        sound.play(Sfx.WARNING)
+        haptics.perform(HapticLevel.MEDIUM)
     }
 
     override fun strike() {

@@ -69,6 +69,21 @@ val backfillCourseFromDocs by tasks.registering(JavaExec::class) {
     systemProperty("yijie.repoRoot", repoRoot.absolutePath)
 }
 
+/**
+ * Cycle 4C 原子同步已审计的 47 份课程 JSON（含 11,178 步单步 StepQuality 与消歧变例头）至 xiangqi_knowledge.db：
+ *   ./tools/dev/gw.sh :tools:data_pipeline:syncCourseJsonToDb
+ */
+val syncCourseJsonToDb by tasks.registering(JavaExec::class) {
+    group = "yijie"
+    description = "Atomically sync audited huangdanqing-moves JSONs into xiangqi_knowledge.db and refresh meta.built_at"
+    mainClass.set("com.yijie.xiangqi.pipeline.CourseBackfillKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = repoRoot
+    maxHeapSize = "2g"
+    systemProperty("yijie.repoRoot", repoRoot.absolutePath)
+    args("--json-to-db")
+}
+
 tasks.withType<Test>().configureEach {
     systemProperty("yijie.repoRoot", repoRoot.absolutePath)
     maxHeapSize = "2g"

@@ -142,6 +142,49 @@ object CourseBackfill {
         )
     }
 
+    /**
+     * Cycle 4C 原子同步入口：直接以已审计的 `content/huangdanqing-moves/C03.json..C47.json` 为权威源，
+     * 校验全部 655 变 / 11,178 步单步 [com.yijie.xiangqi.training.explain.StepQuality] 完整性与 FEN 连续性，
+     * 复用 [SeedContent] + [KnowledgeGate] 原子更新 `xiangqi_knowledge.db` 并刷新 `meta.built_at`。
+     */
+    fun syncJsonToKnowledgeDb(repoRoot: File): BackfillSummary {
+        val contentDir = File(repoRoot, "content")
+        val dbFile = File(repoRoot, "core-data/src/main/assets/xiangqi_knowledge.db")
+        require(dbFile.isFile) { "知识库文件不存在: ${dbFile.absolutePath}" }
+
+        val stats = Stats()
+        val seed = SeedContent(contentDir, stats)
+        val seedLines = seed.lines()
+        require(seed.courseVars.size == 655) { "SeedContent 加载课程变化数应为 655，实际 ${seed.courseVars.size}" }
+        var totalMoves = 0
+        for (cv in seed.courseVars) {
+            val line = seedLines[cv.seedIndex]
+            require(line.comments.size == line.moves.size) { "${cv.id} comments 与 moves 长度不一致" }
+            require(!cv.quote.isNullOrBlank()) { "${cv.id} 缺少 source_quote" }
+            require(!cv.explanation.isNullOrBlank()) { "${cv.id} 缺少 source_explanation" }
+            for ((idx, raw) in line.comments.withIndex()) {
+                val note = CourseStepNote.parse(raw)
+                    ?: error("${cv.id} 第 ${idx + 1} 步无法通过 CourseStepNote 解析: $raw")
+                require(note.isStructuredCourseNote) { "${cv.id} 第 ${idx + 1} 步缺少 [原声]/[基础] 标记" }
+                require(note.quality != null) { "${cv.id} 第 ${idx + 1} 步缺少单步 StepQuality 编码: $raw" }
+                require(note.summary.isNotBlank()) { "${cv.id} 第 ${idx + 1} 步摘要为空" }
+                totalMoves++
+            }
+        }
+        require(totalMoves == 11_178) { "同步总步数必须为 11178，实际 $totalMoves" }
+
+        val builtAt = LocalDateTime.now().toString()
+        val gateChecked = updateKnowledgeDbAtomically(dbFile, seed, seedLines, c02Notes = null, builtAt = builtAt)
+        return BackfillSummary(
+            lessonsUpdated = 47,
+            variationsUpdated = seed.courseVars.size,
+            movesUpdated = totalMoves,
+            c02NotesLength = 0,
+            builtAt = builtAt,
+            gateChecked = gateChecked,
+        )
+    }
+
     internal fun backfillLessonJson(courseId: String, mdFile: File, jsonFile: File): Pair<Int, Int> {
         val mdText = mdFile.readText()
         val parts = VAR_SECTION_SPLIT.split(mdText)
@@ -454,7 +497,7 @@ object CourseBackfill {
         dbFile: File,
         seed: SeedContent,
         seedLines: List<SeedLine>,
-        c02Notes: String,
+        c02Notes: String?,
         builtAt: String,
     ): Int {
         val tmpDb = File(dbFile.parentFile, "${dbFile.name}.backfill.tmp")
@@ -513,9 +556,11 @@ object CourseBackfill {
                         }
                     }
 
-                    conn.prepareStatement("UPDATE course_lessons SET notes = ? WHERE id = 'C02'").use { ps ->
-                        ps.setString(1, c02Notes)
-                        require(ps.executeUpdate() == 1) { "更新 C02 讲义失败" }
+                    if (c02Notes != null) {
+                        conn.prepareStatement("UPDATE course_lessons SET notes = ? WHERE id = 'C02'").use { ps ->
+                            ps.setString(1, c02Notes)
+                            require(ps.executeUpdate() == 1) { "更新 C02 讲义失败" }
+                        }
                     }
 
                     conn.prepareStatement("UPDATE meta SET value = ? WHERE key = 'built_at'").use { ps ->
@@ -599,10 +644,14 @@ object CourseBackfill {
     private fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 }
 
-fun main() {
+fun main(args: Array<String>) {
     val rootProp = System.getProperty("yijie.repoRoot")
     val repoRoot = if (rootProp != null) File(rootProp) else File(".").canonicalFile
-    val s = CourseBackfill.run(repoRoot)
+    val s = if ("--json-to-db" in args) {
+        CourseBackfill.syncJsonToKnowledgeDb(repoRoot)
+    } else {
+        CourseBackfill.run(repoRoot)
+    }
     println(
         "CourseBackfill 完成: lessons=${s.lessonsUpdated}, variations=${s.variationsUpdated}, " +
             "moves=${s.movesUpdated}, c02Notes=${s.c02NotesLength} chars, built_at=${s.builtAt}, " +

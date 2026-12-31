@@ -43,6 +43,8 @@ sealed interface CoursePage {
         val seriesId: String,
         val lessonId: String,
         val side: Side = Side.RED,
+        val mode: TreeQuizMode = TreeQuizMode.ALL,
+        val initialPathUci: List<String> = emptyList(),
         val launchToken: Int = 0,
     ) : CoursePage
     data class SprintQuiz(
@@ -217,18 +219,67 @@ class CoursesViewModel(val graph: DataGraph) : ViewModel() {
         seriesId: String,
         lessonId: String,
         side: Side,
+        mode: TreeQuizMode = TreeQuizMode.ALL,
+        initialPathUci: List<String> = emptyList(),
     ) {
+        val lessonVars = varsForLesson(lessonId)
+        val effectiveMode = if (mode == TreeQuizMode.USER_GOOD_ONLY && LessonTreeQuizEngine.countGoodOnly(lessonVars, side) == 0) {
+            showToast("该方均为反例警示，已自动切回全讲全量模式")
+            TreeQuizMode.ALL
+        } else {
+            mode
+        }
+        val page = CoursePage.TreeQuiz(
+            seriesId = seriesId,
+            lessonId = lessonId,
+            side = side,
+            mode = effectiveMode,
+            initialPathUci = initialPathUci,
+            launchToken = ++launchSeq,
+        )
         // 若当前已在单变默写，原地替换为全讲全局默写，避免返回时重新落回旧单变
         if (stack.lastOrNull() is CoursePage.SprintQuiz) {
-            stack[stack.lastIndex] = CoursePage.TreeQuiz(seriesId, lessonId, side, launchToken = ++launchSeq)
+            stack[stack.lastIndex] = page
         } else {
-            stack.add(CoursePage.TreeQuiz(seriesId, lessonId, side, launchToken = ++launchSeq))
+            stack.add(page)
         }
     }
 
     fun switchTreeQuizSide(newSide: Side) {
         val top = stack.lastOrNull() as? CoursePage.TreeQuiz ?: return
-        stack[stack.lastIndex] = top.copy(side = newSide, launchToken = ++launchSeq)
+        val lessonVars = varsForLesson(top.lessonId)
+        val nextMode = if (top.mode == TreeQuizMode.USER_GOOD_ONLY && LessonTreeQuizEngine.countGoodOnly(lessonVars, newSide) == 0) {
+            showToast("该方均为反例警示，已自动切回全讲全量模式")
+            TreeQuizMode.ALL
+        } else {
+            top.mode
+        }
+        stack[stack.lastIndex] = top.copy(
+            side = newSide,
+            mode = nextMode,
+            initialPathUci = emptyList(),
+            launchToken = ++launchSeq,
+        )
+    }
+
+    fun saveTreeQuizCheckpoint(cp: TreeQuizCheckpoint) {
+        viewModelScope.launch {
+            runCatching {
+                graph.settings.update { s ->
+                    s.copy(courseTreeQuizCheckpoints = TreeQuizCheckpoint.upsert(s.courseTreeQuizCheckpoints, cp))
+                }
+            }
+        }
+    }
+
+    fun clearTreeQuizCheckpoint(lessonId: String, side: Side, mode: TreeQuizMode) {
+        viewModelScope.launch {
+            runCatching {
+                graph.settings.update { s ->
+                    s.copy(courseTreeQuizCheckpoints = TreeQuizCheckpoint.remove(s.courseTreeQuizCheckpoints, lessonId, side, mode))
+                }
+            }
+        }
     }
 
     fun openSprintQuiz(

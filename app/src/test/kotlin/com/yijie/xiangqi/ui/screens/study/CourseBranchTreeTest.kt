@@ -4,6 +4,7 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Notation
 import com.yijie.xiangqi.core.Position
+import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.BookLine
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.knowledge.LineKinds
@@ -172,6 +173,14 @@ class CourseBranchTreeTest {
 
         assertEquals("主线正着", VariationNature.natureText("✅ 主线正着｜稳健推进"))
         assertEquals("稳健推进", VariationNature.gistText("✅ 主线正着｜稳健推进"))
+
+        // Cycle 4C 执方感知双面变招解析
+        val dual = "❌ 红贪打中卒陷阱 / ✅ 黑现代好棋｜红打中卒中计"
+        assertEquals(VariationNature.MISTAKE, VariationNature.parseForSide(dual, Side.RED))
+        assertEquals(VariationNature.MAIN, VariationNature.parseForSide(dual, Side.BLACK))
+        val dualWarn = "⚠️ 红偏缓误区 / ✅ 黑反先好棋｜要点"
+        assertEquals(VariationNature.CAUTION, VariationNature.parseForSide(dualWarn, Side.RED))
+        assertEquals(VariationNature.MAIN, VariationNature.parseForSide(dualWarn, Side.BLACK))
     }
 
     @Test

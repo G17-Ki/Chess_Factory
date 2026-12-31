@@ -37,7 +37,7 @@ object CourseSeriesCatalog {
             lecturerTitle = "布局体系精讲",
             title = "布局一点通",
             subtitle = "原声逐着精讲 · 全变招完整开放",
-            tagline = "系统拆解中炮、屏风马、顺炮、反宫马、仙人指路等八大布局卷，每讲所有变招全量开放，支持分支树切变、本地视频联动与单变默写。",
+            tagline = "系统拆解中炮、屏风马、顺炮、反宫马、仙人指路等八大布局卷，每讲所有变招全量开放，支持分支树切变、本地视频联动与全讲/单变默写。",
             status = CourseSeriesStatus.AVAILABLE,
             dbCourseKey = "布局一点通",
             sealLabel = "丹青",

@@ -7,6 +7,7 @@ import com.yijie.xiangqi.data.testutil.JdbcSqlDb
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.explain.CourseStepNote
 import com.yijie.xiangqi.training.explain.StepNoteSource
+import com.yijie.xiangqi.training.explain.StepQuality
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -324,5 +325,65 @@ class RealKnowledgeDbTest {
         assertEquals(11_178, vars.sumOf { it.line.moves.size })
         assertEquals(12, vars.count { it.lessonId == "C08" })
         assertEquals(14, vars.count { it.lessonId == "C09" })
+    }
+
+    @Test fun cycle4cDualSourceStepQualityAuditGate() {
+        val kb = kb!!
+        // 1. built_at 已刷新至 Cycle 4C 审计构建日期，且非课程表行数零变化
+        val builtAt = kb.meta.builtAt
+        assertNotNull(builtAt)
+        assertTrue("meta.built_at 应已刷新至 Cycle 4C: $builtAt", builtAt!! >= "2026-12-31")
+        val stats = kb.stats()
+        assertEquals(27_659, stats.positions)
+        assertEquals(29_218, stats.edges)
+        assertEquals(321, stats.traps)
+        assertEquals(1_183, stats.puzzles)
+        assertEquals(400, stats.endgames)
+        assertEquals(2_400, stats.games)
+        assertEquals(1_595, stats.lines)
+
+        // 2. 全部 655 变例 / 11,178 步 100% 携带 6 档单步 StepQuality
+        val allVars = kb.allCourseVariations()
+        assertEquals(655, allVars.size)
+        var totalPlies = 0
+        var taggedPlies = 0
+        var warningPlies = 0
+        for (v in allVars) {
+            for ((idx, raw) in v.line.comments.withIndex()) {
+                totalPlies++
+                val note = CourseStepNote.parse(raw)
+                assertNotNull("${v.id} ply ${idx + 1} 必须可解析", note)
+                assertNotNull("${v.id} ply ${idx + 1} 必须含单步 StepQuality", note!!.quality)
+                taggedPlies++
+                if (note.quality!!.isWarning) warningPlies++
+            }
+        }
+        assertEquals(11_178, totalPlies)
+        assertEquals(11_178, taggedPlies)
+        assertTrue("全库警示步应覆盖全部反例与引擎兜底（实为 $warningPlies）", warningPlies >= 600)
+
+        // 3. 标杆案 HDQ-C08-10（红贪打中卒陷阱 / 黑现代好棋）精准执方定性
+        val c08_10 = allVars.first { it.id == "HDQ-C08-10" }
+        val expl = c08_10.explanation.orEmpty()
+        assertTrue("HDQ-C08-10 变例头必须反映红陷阱/黑好棋双面定性: $expl", expl.contains("红") && expl.contains("黑") && expl.contains("/"))
+        val ply23Red = CourseStepNote.parse(c08_10.line.comments[22])!! // 第 23 步红炮五进三
+        assertTrue("HDQ-C08-10 第23步红炮五进三必须标为警示(⚠️/❌)，实为 ${ply23Red.quality}", ply23Red.quality!!.isWarning)
+        for (blackIdx in listOf(21, 23, 25, 27, 29)) {
+            val q = CourseStepNote.parse(c08_10.line.comments[blackIdx])!!.quality!!
+            assertFalse("HDQ-C08-10 第${blackIdx + 1}步黑方反击正着不得标为警示，实为 $q", q.isWarning)
+        }
+
+        // 4. 全库 47 讲共享前缀边 StepQuality 一致性门禁：同一讲同一前缀着法绝不同时出现警示与非警示
+        val edgeQualities = LinkedHashMap<String, MutableSet<Boolean>>()
+        for (v in allVars) {
+            val pref = StringBuilder("${v.lessonId}:${v.line.startFen}:")
+            for ((idx, mv) in v.line.moves.withIndex()) {
+                pref.append(mv.uci).append(' ')
+                val q = CourseStepNote.parse(v.line.comments[idx])!!.quality!!
+                edgeQualities.getOrPut(pref.toString()) { LinkedHashSet() } += q.isWarning
+            }
+        }
+        val conflicts = edgeQualities.filterValues { it.size > 1 }
+        assertTrue("共享前缀边不得存在警示/非警示定性冲突，发现 ${conflicts.size} 处: ${conflicts.keys.take(5)}", conflicts.isEmpty())
     }
 }

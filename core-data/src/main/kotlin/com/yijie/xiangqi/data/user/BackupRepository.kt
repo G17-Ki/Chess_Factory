@@ -209,6 +209,7 @@ private data class SettingsDto(
     val dailyTrapSolvedId: Long = 0L,
     val dailyTrapStreak: Int = 0,
     val recentDailyTraps: List<String> = emptyList(),
+    val courseTreeQuizCheckpoints: String = "",
 ) {
     fun applyOnto(cur: Settings, forceOnboarded: Boolean = false): Settings = cur.copy(
         cloudEnabled = cloudEnabled,
@@ -249,6 +250,7 @@ private data class SettingsDto(
         dailyTrapSolvedId = dailyTrapSolvedId,
         dailyTrapStreak = dailyTrapStreak,
         recentDailyTraps = recentDailyTraps.toSet(),
+        courseTreeQuizCheckpoints = courseTreeQuizCheckpoints,
     )
 
     companion object {
@@ -287,6 +289,7 @@ private data class SettingsDto(
             dailyTrapSolvedId = s.dailyTrapSolvedId,
             dailyTrapStreak = s.dailyTrapStreak,
             recentDailyTraps = s.recentDailyTraps.sorted(),
+            courseTreeQuizCheckpoints = s.courseTreeQuizCheckpoints,
         )
     }
 }

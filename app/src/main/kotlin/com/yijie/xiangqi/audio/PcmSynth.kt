@@ -25,6 +25,8 @@ enum class Sfx(val fileName: String) {
     SUCCESS("success"),
     /** 高光妙手 / 飞刀命中：清脆木棋击节 + 新中式铜磬金鸣。 */
     STRIKE("strike"),
+    /** 疑着 / 陷阱 / 反例温和警示：柔和低音双顿木铎，区别于刺耳错误蜂鸣与胜利钟声。 */
+    WARNING("warning"),
 }
 
 /**
@@ -40,7 +42,7 @@ enum class Sfx(val fileName: String) {
 object PcmSynth {
     const val SAMPLE_RATE = 44100
     /** 合成算法版本：修改音色时递增，缓存文件名随之变化。 */
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun render(sfx: Sfx): ShortArray = toPcm16(renderFloat(sfx))
 
@@ -53,6 +55,7 @@ object PcmSynth {
             Sfx.ERROR -> error()
             Sfx.SUCCESS -> success()
             Sfx.STRIKE -> strike()
+            Sfx.WARNING -> warning()
         }
         fade(buf, inMs = 0.6f, outMs = 12f)
         normalize(buf, peak = 0.89f)
@@ -121,6 +124,18 @@ object PcmSynth {
         woodHit(out, 0, gain = 0.85f, pitch = 1.08f, seed = 67, body = 1.2f)
         bell(out, samples(0.015f), 880f, 0.72f, 0.34f, harmonic = true)
         bell(out, samples(0.095f), 1318.51f, 0.88f, 0.44f, harmonic = true)
+        return out
+    }
+
+    /** 疑着 / 陷阱 / 反例温和提示音：低音柔和下行双顿（D4 → B3 温润木磬），警示而不刺耳。 */
+    private fun warning(): FloatArray {
+        val out = FloatArray(samples(0.42f))
+        woodHit(out, 0, gain = 0.45f, pitch = 0.78f, seed = 83, body = 1.15f)
+        addDecaySine(out, 0, 293.66f, 0.55f, 0.11f)
+        addDecaySine(out, 0, 587.33f, 0.18f, 0.06f)
+        addDecaySine(out, samples(0.155f), 246.94f, 0.60f, 0.15f)
+        addDecaySine(out, samples(0.155f), 493.88f, 0.16f, 0.08f)
+        lowpass(out, 1400f)
         return out
     }
 

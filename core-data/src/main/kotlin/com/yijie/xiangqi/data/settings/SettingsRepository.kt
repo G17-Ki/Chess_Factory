@@ -132,6 +132,8 @@ data class Settings(
     val dailyTrapStreak: Int = 0,
     /** 近 30 天已练过的「今日一刀」记录，每项格式为 `"epochDay:trapId"`。 */
     val recentDailyTraps: Set<String> = emptySet(),
+    /** Cycle 4C：大讲全讲全局默写未完断点 JSON（最多 10 条，零 Room 迁移）。 */
+    val courseTreeQuizCheckpoints: String = "",
 ) {
     val effectiveDailyTrapTier: DailyTrapTier get() = dailyTrapTier ?: DailyTrapTier.defaultFor(trainingRank)
 }
@@ -199,6 +201,7 @@ class SettingsRepository(
             dailyTrapSolvedId = p[K.DAILY_TRAP_SOLVED_ID] ?: d.dailyTrapSolvedId,
             dailyTrapStreak = p[K.DAILY_TRAP_STREAK] ?: d.dailyTrapStreak,
             recentDailyTraps = p[K.RECENT_DAILY_TRAPS] ?: d.recentDailyTraps,
+            courseTreeQuizCheckpoints = p[K.TREE_QUIZ_CHECKPOINTS] ?: d.courseTreeQuizCheckpoints,
         )
     }
 
@@ -263,6 +266,7 @@ class SettingsRepository(
         if (s.dailyTrapSolvedId <= 0L) p.remove(K.DAILY_TRAP_SOLVED_ID) else p[K.DAILY_TRAP_SOLVED_ID] = s.dailyTrapSolvedId
         if (s.dailyTrapStreak <= 0) p.remove(K.DAILY_TRAP_STREAK) else p[K.DAILY_TRAP_STREAK] = s.dailyTrapStreak
         if (s.recentDailyTraps.isEmpty()) p.remove(K.RECENT_DAILY_TRAPS) else p[K.RECENT_DAILY_TRAPS] = s.recentDailyTraps
+        if (s.courseTreeQuizCheckpoints.isBlank()) p.remove(K.TREE_QUIZ_CHECKPOINTS) else p[K.TREE_QUIZ_CHECKPOINTS] = s.courseTreeQuizCheckpoints
     }
 
     // 便捷方法
@@ -319,6 +323,7 @@ class SettingsRepository(
         val DAILY_TRAP_SOLVED_ID = longPreferencesKey("daily_trap_solved_id")
         val DAILY_TRAP_STREAK = intPreferencesKey("daily_trap_streak")
         val RECENT_DAILY_TRAPS = stringSetPreferencesKey("recent_daily_traps")
+        val TREE_QUIZ_CHECKPOINTS = stringPreferencesKey("course_tree_quiz_checkpoints")
     }
 
     companion object {

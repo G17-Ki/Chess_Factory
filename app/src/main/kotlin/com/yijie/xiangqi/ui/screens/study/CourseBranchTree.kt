@@ -4,6 +4,8 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseVariation
+import com.yijie.xiangqi.training.explain.CourseStepNote
+import com.yijie.xiangqi.training.explain.StepQuality
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 
@@ -33,6 +35,70 @@ enum class VariationNature(
                 t.startsWith("❌") -> MISTAKE
                 else -> UNKNOWN
             }
+        }
+
+        fun fromStepQuality(quality: StepQuality): VariationNature = when (quality) {
+            StepQuality.GOOD -> MAIN
+            StepQuality.SHARP -> SHARP
+            StepQuality.BALANCED -> BALANCED
+            StepQuality.PRINCIPLE -> PRINCIPLE
+            StepQuality.CAUTION -> CAUTION
+            StepQuality.MISTAKE -> MISTAKE
+        }
+
+        /**
+         * 执方感知解析（Cycle 4C · `FB-006`）：
+         * 针对双面变招头（如 `"⚠️ 红贪打中卒陷阱 / ✅ 黑现代好棋｜..."`），提取与 [side] 匹配的子句定性；
+         * 若同一执方在头中同时出现正面与警示子句（如 `"✅ 红护中 / ⚠️ 红炮不可轻平中"`），从严取警示级；
+         * 非双面变招回退至 [parse]。
+         */
+        fun parseForSide(explanation: String?, side: Side): VariationNature {
+            val t = explanation?.trim().orEmpty()
+            if (t.isEmpty()) return UNKNOWN
+            val head = t.substringBefore('｜').substringBefore('|').trim()
+            if ('/' !in head) return parse(head)
+
+            val sideToken = if (side == Side.RED) "红" else "黑"
+            val oppToken = if (side == Side.RED) "黑" else "红"
+            val segments = head.split('/').map { it.trim() }.filter { it.isNotEmpty() }
+
+            fun parseSegment(seg: String): VariationNature {
+                // 处理类似 "✅ 五九炮定型 → 🧭 红攻法一" 的箭头子段：优先取含目标执方的末段
+                val parts = seg.split('→').map { it.trim() }.filter { it.isNotEmpty() }
+                val targetPart = parts.lastOrNull { sideToken in it } ?: parts.lastOrNull() ?: seg
+                val direct = parse(targetPart)
+                if (direct != UNKNOWN) return direct
+                return parseFirstIcon(targetPart).takeIf { it != UNKNOWN } ?: parseFirstIcon(seg)
+            }
+
+            val exactSideMatches = segments.filter { sideToken in it && oppToken !in it }
+            if (exactSideMatches.isNotEmpty()) {
+                val parsed = exactSideMatches.map(::parseSegment).filter { it != UNKNOWN }
+                if (parsed.isNotEmpty()) return parsed.maxBy { it.priority }
+            }
+            val anySideMatches = segments.filter { sideToken in it }
+            if (anySideMatches.isNotEmpty()) {
+                val parsed = anySideMatches.map(::parseSegment).filter { it != UNKNOWN }
+                if (parsed.isNotEmpty()) return parsed.maxBy { it.priority }
+            }
+            val neutralMatches = segments.filter { oppToken !in it }
+            if (neutralMatches.isNotEmpty()) {
+                val parsed = neutralMatches.map(::parseSegment).filter { it != UNKNOWN }
+                if (parsed.isNotEmpty()) return parsed.maxBy { it.priority }
+            }
+            return parse(head)
+        }
+
+        private fun parseFirstIcon(text: String): VariationNature {
+            val idxMap = listOf(
+                text.indexOf("❌") to MISTAKE,
+                text.indexOf("⚠") to CAUTION,
+                text.indexOf("⚔") to SHARP,
+                text.indexOf("⚖") to BALANCED,
+                text.indexOf("🧭") to PRINCIPLE,
+                text.indexOf("✅") to MAIN,
+            ).filter { it.first >= 0 }
+            return idxMap.minByOrNull { it.first }?.second ?: UNKNOWN
         }
 
         /** 提取性质中文标签（如 `"✅ 主线正着｜..."` → `"主线正着"`）。 */
@@ -288,24 +354,49 @@ class CourseBranchTree(lessonVars: List<CourseVariation>) {
         }
         if (groups.isEmpty()) return emptyList()
 
+        val startSide = runCatching { Fen.parse(fen, strict = false).sideToMove }.getOrDefault(Side.RED)
+        val moverSide = if (prefixLen % 2 == 0) startSide else startSide.opponent
+
         return groups.entries.map { (mv, list) ->
             val isCurrent = list.any { it.id == currentVar.id }
-            val rep = if (isCurrent) currentVar else pickRepresentative(list)
+            val rep = if (isCurrent) currentVar else pickRepresentative(list, moverSide)
             val cn = rep.line.chinese.getOrNull(prefixLen) ?: mv.uci
+            val optNature = resolveBranchNature(list, rep, prefixLen, moverSide)
             CourseBranchOption(
                 move = mv,
                 chinese = cn,
                 representative = rep,
                 totalLines = list.size,
-                nature = VariationNature.parse(rep.explanation),
+                nature = optNature,
                 isCurrent = isCurrent,
             )
         }
     }
 
-    private fun pickRepresentative(group: List<CourseVariation>): CourseVariation =
+    private fun resolveBranchNature(
+        group: List<CourseVariation>,
+        rep: CourseVariation,
+        plyIdx: Int,
+        moverSide: Side,
+    ): VariationNature {
+        val qualities = group.mapNotNull { v ->
+            CourseStepNote.parse(v.line.comments.getOrNull(plyIdx))?.quality
+        }
+        if (qualities.isNotEmpty()) {
+            val nonWarn = qualities.filter { !it.isWarning }
+            val chosen = if (nonWarn.isNotEmpty()) {
+                nonWarn.minBy { it.severity }
+            } else {
+                qualities.maxBy { it.severity }
+            }
+            return VariationNature.fromStepQuality(chosen)
+        }
+        return VariationNature.parseForSide(rep.explanation, moverSide)
+    }
+
+    private fun pickRepresentative(group: List<CourseVariation>, moverSide: Side): CourseVariation =
         group.minWith(
-            compareBy<CourseVariation> { VariationNature.parse(it.explanation).priority }
+            compareBy<CourseVariation> { VariationNature.parseForSide(it.explanation, moverSide).priority }
                 .thenBy { it.branchPly }
                 .thenBy { it.sort },
         )

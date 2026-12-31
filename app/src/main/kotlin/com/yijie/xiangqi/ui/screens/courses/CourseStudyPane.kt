@@ -135,7 +135,7 @@ internal fun CourseStudyPane(
     vm: StudyViewModel,
     settings: Settings,
     onPickVideoFolder: () -> Unit,
-    onStartTreeQuiz: (lessonId: String, side: Side) -> Unit,
+    onStartTreeQuiz: (lessonId: String, side: Side, mode: TreeQuizMode) -> Unit,
     onStartSprint: (CourseVariation) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -713,9 +713,17 @@ internal fun CourseStudyPane(
         val scheme = MaterialTheme.colorScheme
         val isLight = scheme.surface.luminance() > 0.5f
         val crimson = redSideAccent()
+        val emerald = if (isLight) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
         val indigo = if (isLight) Color(0xFF215B91) else Color(0xFF2F69A3)
         val (redTestable, redSkipped) = remember(vm.lessonVars) { LessonTreeQuizEngine.countTestable(vm.lessonVars, Side.RED) }
         val (blackTestable, blackSkipped) = remember(vm.lessonVars) { LessonTreeQuizEngine.countTestable(vm.lessonVars, Side.BLACK) }
+        val redGoodOnly = remember(vm.lessonVars) { LessonTreeQuizEngine.countGoodOnly(vm.lessonVars, Side.RED) }
+        val blackGoodOnly = remember(vm.lessonVars) { LessonTreeQuizEngine.countGoodOnly(vm.lessonVars, Side.BLACK) }
+        var pickerMode by remember(lesson.id) { mutableStateOf(TreeQuizMode.ALL) }
+        val isGoodOnly = pickerMode == TreeQuizMode.USER_GOOD_ONLY
+        val redCount = if (isGoodOnly) redGoodOnly else redTestable
+        val blackCount = if (isGoodOnly) blackGoodOnly else blackTestable
+        val curVarIdx = curVar?.let { branchTree.indexOf(it.id) }?.takeIf { it >= 0 } ?: 0
         AlertDialog(
             onDismissRequest = { showQuizModePicker = false },
             title = { Text("选择默写方式 · 第${lesson.number}讲") },
@@ -740,8 +748,29 @@ internal fun CourseStudyPane(
                             )
                             StatusPill("推荐", color = indigo)
                         }
+                        val pillIndigo = if (isLight) Color(0xFF215B91) else Color(0xFF6AB0F3)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            QuizModeTogglePill(
+                                label = "全讲全量（含反例）",
+                                selected = !isGoodOnly,
+                                accent = pillIndigo,
+                                modifier = Modifier.weight(1f),
+                                onClick = { pickerMode = TreeQuizMode.ALL },
+                            )
+                            QuizModeTogglePill(
+                                label = "只考我方正着",
+                                selected = isGoodOnly,
+                                accent = emerald,
+                                modifier = Modifier.weight(1f),
+                                onClick = { pickerMode = TreeQuizMode.USER_GOOD_ONLY },
+                            )
+                        }
                         Text(
-                            "按整讲变招树自由默写：你走哪路变招自动跟哪路，对手自动轮考未默应法。",
+                            if (!isGoodOnly) {
+                                "按整讲变招树自由默写：你走哪路变招自动跟哪路，对手自动轮考未默应法。"
+                            } else {
+                                "只考我方正着与反杀，剔除我方主动踩陷阱/反例的演示线。"
+                            },
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = scheme.onSurfaceVariant,
@@ -750,31 +779,43 @@ internal fun CourseStudyPane(
                             Button(
                                 onClick = {
                                     showQuizModePicker = false
-                                    onStartTreeQuiz(lesson.id, Side.RED)
+                                    onStartTreeQuiz(lesson.id, Side.RED, pickerMode)
                                 },
-                                enabled = redTestable > 0,
+                                enabled = redCount > 0,
                                 colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("执红开考 ($redTestable 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("执红开考 ($redCount 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                             Button(
                                 onClick = {
                                     showQuizModePicker = false
-                                    onStartTreeQuiz(lesson.id, Side.BLACK)
+                                    onStartTreeQuiz(lesson.id, Side.BLACK, pickerMode)
                                 },
-                                enabled = blackTestable > 0,
+                                enabled = blackCount > 0,
                                 colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("执黑开考 ($blackTestable 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("执黑开考 ($blackCount 变)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
-                        if (redSkipped > 0 || blackSkipped > 0) {
+                        if (isGoodOnly && (redCount == 0 || blackCount == 0)) {
+                            Text(
+                                buildString {
+                                    if (redCount == 0) append("执红在本讲均为反例警示，请用全量模式")
+                                    if (blackCount == 0) {
+                                        if (isNotEmpty()) append("；")
+                                        append("执黑在本讲均为反例警示，请用全量模式")
+                                    }
+                                },
+                                fontSize = 11.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        } else if (!isGoodOnly && (redSkipped > 0 || blackSkipped > 0)) {
                             Text(
                                 buildString {
                                     if (blackSkipped > 0) append("执黑自动跳过 $blackSkipped 条红方单步演示")
@@ -798,8 +839,9 @@ internal fun CourseStudyPane(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
+                            // 4B-P3-4：隐藏具体变招名，零剧透直入单变默写
                             Text(
-                                "仅默当前单变：${curVar.title}",
+                                "仅默当前单变（变例 ${curVarIdx + 1}/${vm.lessonVars.size}）",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
