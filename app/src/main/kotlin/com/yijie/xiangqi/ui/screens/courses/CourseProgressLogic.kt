@@ -43,6 +43,15 @@ data class CourseResumeTarget(
                 "继续学习：第${lesson.number}讲 · 变例 ${variationIndex + 1}/$totalVarsInLesson →"
             else -> "继续学习：第${lesson.number}讲 · ${lesson.title} →"
         }
+
+    /** 5-P3-4：窄双列（折叠屏竖展 720×840 / 平板竖屏 800×1280）精简主按钮文案，确保尾部 `→` 零省略完整露出。 */
+    val compactCtaLabel: String
+        get() = when {
+            !hasHistory -> "开练 第${lesson.number}讲 →"
+            variation != null && totalVarsInLesson > 0 ->
+                "续学 第${lesson.number}讲 · ${variationIndex + 1}/$totalVarsInLesson →"
+            else -> "续学 第${lesson.number}讲 →"
+        }
 }
 
 /**

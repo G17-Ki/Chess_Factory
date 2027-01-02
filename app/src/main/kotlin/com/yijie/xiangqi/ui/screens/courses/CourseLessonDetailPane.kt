@@ -6,15 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseSeries
@@ -386,11 +390,38 @@ internal fun CourseLessonDetailPane(
         val isGoodOnly = selectedQuizMode == TreeQuizMode.USER_GOOD_ONLY
         val redCount = if (isGoodOnly) redGoodOnly else redTestable
         val blackCount = if (isGoodOnly) blackGoodOnly else blackTestable
+        val shortLand = adaptive.isShortHeight
+        val redTitle = if (isGoodOnly) "执红只考正着（$redCount/$redTestable 变）" else "执红全局默写（$redCount 变）"
+        val redSub = when {
+            isGoodOnly && redCount == 0 -> "本讲该方均为反例警示，请用全量模式"
+            isGoodOnly -> "已滤去 ${redTestable - redCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
+            redSkipped > 0 -> "已略 $redSkipped 条单步演示 · 执红视角开考"
+            else -> "本讲全部 $redCount 条变招完整开考"
+        }
+        val blackTitle = if (isGoodOnly) "执黑只考正着（$blackCount/$blackTestable 变）" else "执黑全局默写（$blackCount 变）"
+        val blackSub = when {
+            isGoodOnly && blackCount == 0 -> "本讲该方均为反例警示，请用全量模式"
+            isGoodOnly -> "已滤去 ${blackTestable - blackCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
+            blackSkipped > 0 -> "已略 $blackSkipped 条红方单步演示 · 执黑视角开考"
+            else -> "本讲全部 $blackCount 条变招完整开考"
+        }
         AlertDialog(
             onDismissRequest = { showTreeQuizSideDialog = false },
-            title = { Text("全讲全局默写 · 第${lesson.number}讲") },
+            properties = DialogProperties(usePlatformDefaultWidth = !shortLand),
+            modifier = if (shortLand) Modifier.widthIn(max = 580.dp).fillMaxWidth(0.90f) else Modifier,
+            title = {
+                Text(
+                    "全讲全局默写 · 第${lesson.number}讲",
+                    fontSize = if (shortLand) 18.sp else 22.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(if (shortLand) 6.dp else 10.dp),
+                ) {
                     // Cycle 4C 模式切换胶囊：默认「全讲全量（含反例）」，可选「只考我方正着」
                     val pillIndigo = if (isLight) Color(0xFF215B91) else Color(0xFF6AB0F3)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -411,46 +442,79 @@ internal fun CourseLessonDetailPane(
                     }
                     Text(
                         if (!isGoodOnly) {
-                            "按本讲完整变招树自由默写：走到分叉口，你走哪路变招就自动跟哪路；对手自动轮考未默应法，走完一路一键直跳下一未默分叉口。"
+                            if (shortLand) {
+                                "按本讲变招树自由默写：自动跟随你的变招，对手轮考未默应法，一键直跳下一未默分叉口。"
+                            } else {
+                                "按本讲完整变招树自由默写：走到分叉口，你走哪路变招就自动跟哪路；对手自动轮考未默应法，走完一路一键直跳下一未默分叉口。"
+                            }
                         } else {
-                            "只考我方正着（100% 保留对手踩陷阱、我方精准反杀的实战必考线），自动剔除需我方主动踩陷阱/反例的演示线。"
+                            if (shortLand) {
+                                "只考我方正着与实战反杀线，自动剔除需我方主动踩陷阱/反例的演示线。"
+                            } else {
+                                "只考我方正着（100% 保留对手踩陷阱、我方精准反杀的实战必考线），自动剔除需我方主动踩陷阱/反例的演示线。"
+                            }
                         },
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        fontSize = if (shortLand) 11.sp else 12.sp,
+                        lineHeight = if (shortLand) 15.sp else 18.sp,
                         color = scheme.onSurfaceVariant,
                     )
-                    QuizSideChoiceCard(
-                        title = if (isGoodOnly) "执红只考正着（$redCount/$redTestable 变）" else "执红全局默写（$redCount 变）",
-                        subtitle = when {
-                            isGoodOnly && redCount == 0 -> "本讲该方均为反例警示，请用全量模式"
-                            isGoodOnly -> "已滤去 ${redTestable - redCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
-                            redSkipped > 0 -> "已略 $redSkipped 条单步演示 · 执红视角开考"
-                            else -> "本讲全部 $redCount 条变招完整开考"
-                        },
-                        recommended = defaultQuizSide == Side.RED,
-                        accent = crimson,
-                        enabled = redCount > 0,
-                        onClick = {
-                            showTreeQuizSideDialog = false
-                            onStartTreeQuiz(Side.RED, selectedQuizMode)
-                        },
-                    )
-                    QuizSideChoiceCard(
-                        title = if (isGoodOnly) "执黑只考正着（$blackCount/$blackTestable 变）" else "执黑全局默写（$blackCount 变）",
-                        subtitle = when {
-                            isGoodOnly && blackCount == 0 -> "本讲该方均为反例警示，请用全量模式"
-                            isGoodOnly -> "已滤去 ${blackTestable - blackCount} 条我方反例/陷阱 · 保留全部我方正着与反杀"
-                            blackSkipped > 0 -> "已略 $blackSkipped 条红方单步演示 · 执黑视角开考"
-                            else -> "本讲全部 $blackCount 条变招完整开考"
-                        },
-                        recommended = defaultQuizSide == Side.BLACK,
-                        accent = indigo,
-                        enabled = blackCount > 0,
-                        onClick = {
-                            showTreeQuizSideDialog = false
-                            onStartTreeQuiz(Side.BLACK, selectedQuizMode)
-                        },
-                    )
+                    if (shortLand) {
+                        // 5-P3-1：手机横屏矮屏态红/黑双卡左右并排，首屏同框免盲滚
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            QuizSideChoiceCard(
+                                title = redTitle,
+                                subtitle = redSub,
+                                recommended = defaultQuizSide == Side.RED,
+                                accent = crimson,
+                                enabled = redCount > 0,
+                                compact = true,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                onClick = {
+                                    showTreeQuizSideDialog = false
+                                    onStartTreeQuiz(Side.RED, selectedQuizMode)
+                                },
+                            )
+                            QuizSideChoiceCard(
+                                title = blackTitle,
+                                subtitle = blackSub,
+                                recommended = defaultQuizSide == Side.BLACK,
+                                accent = indigo,
+                                enabled = blackCount > 0,
+                                compact = true,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                onClick = {
+                                    showTreeQuizSideDialog = false
+                                    onStartTreeQuiz(Side.BLACK, selectedQuizMode)
+                                },
+                            )
+                        }
+                    } else {
+                        QuizSideChoiceCard(
+                            title = redTitle,
+                            subtitle = redSub,
+                            recommended = defaultQuizSide == Side.RED,
+                            accent = crimson,
+                            enabled = redCount > 0,
+                            onClick = {
+                                showTreeQuizSideDialog = false
+                                onStartTreeQuiz(Side.RED, selectedQuizMode)
+                            },
+                        )
+                        QuizSideChoiceCard(
+                            title = blackTitle,
+                            subtitle = blackSub,
+                            recommended = defaultQuizSide == Side.BLACK,
+                            accent = indigo,
+                            enabled = blackCount > 0,
+                            onClick = {
+                                showTreeQuizSideDialog = false
+                                onStartTreeQuiz(Side.BLACK, selectedQuizMode)
+                            },
+                        )
+                    }
                 }
             },
             confirmButton = {},
@@ -797,11 +861,13 @@ private fun QuizSideChoiceCard(
     accent: Color,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (enabled) accent.copy(alpha = if (recommended) 0.14f else 0.08f) else scheme.surfaceVariant.copy(alpha = 0.35f))
@@ -811,15 +877,15 @@ private fun QuizSideChoiceCard(
                 shape = shape,
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = if (compact) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
                 Text(
                     title,
-                    fontSize = 14.sp,
+                    fontSize = if (compact) 13.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -827,18 +893,26 @@ private fun QuizSideChoiceCard(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (recommended && enabled) {
-                    StatusPill("推荐", color = accent)
+                    StatusPill(
+                        "推荐",
+                        color = accent,
+                        horizontalPadding = if (compact) 6.dp else 10.dp,
+                        verticalPadding = if (compact) 2.dp else 4.dp,
+                    )
                 }
             }
             Text(
                 subtitle,
-                fontSize = 12.sp,
+                fontSize = if (compact) 11.sp else 12.sp,
+                lineHeight = if (compact) 15.sp else 17.sp,
                 color = scheme.onSurfaceVariant,
+                maxLines = if (compact) 2 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         // Cycle 5 (4C-P3-2): 0 正着禁用卡片彻底隐藏右侧「›」箭头，视觉上无误导性可点暗示
         if (enabled) {
-            Text("›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = accent)
+            Text("›", fontSize = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.Bold, color = accent)
         }
     }
 }

@@ -152,6 +152,13 @@ data class AdaptiveLayoutSpec(
         else -> (contentHeightDp * 0.24f).coerceIn(165f, 250f)
     }
 
+    /**
+     * 手机横屏/非三区双栏视频模式（`5-P2-1`）：根据右栏 `body` 实测可用高度扣除 `VideoControls` 与垂直内边距（36dp），
+     * 确保视频画面零底边裁切且播放/暂停/进度条/时间戳/「全屏」按钮 100% 完整露出可点击。
+     */
+    fun compactVideoSurfaceMaxHeightDp(availableBodyHeightDp: Float): Float =
+        (availableBodyHeightDp - 36f).coerceAtLeast(72f)
+
     companion object {
         val DefaultPhonePortrait: AdaptiveLayoutSpec = from(411, 915)
 

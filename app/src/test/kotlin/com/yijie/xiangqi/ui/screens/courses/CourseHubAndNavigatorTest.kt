@@ -317,4 +317,18 @@ class CourseHubAndNavigatorTest {
         assertEquals(listOf("C08", "C09"), CourseProgressLogic.filterLessons(lessons, "", "中炮对屏风马").map { it.id })
         assertEquals(listOf("C09"), CourseProgressLogic.filterLessons(lessons, "急进", "中炮对屏风马").map { it.id })
     }
+
+    @Test fun narrowTwoColCompactCtaLabelKeepsTrailingArrow() {
+        val c08 = sampleLesson("C08", 7, "中炮对屏风马", "急进中兵定势剖析", 12)
+        val v7 = sampleVar("HDQ-C08-07", "C08", "第11回合 马3退4（兵五进一）", 26, 7)
+        val resumeVar = CourseResumeTarget(c08, v7, variationIndex = 6, totalVarsInLesson = 12, hasHistory = true)
+        assertEquals("续学 第08讲 · 7/12 →", resumeVar.compactCtaLabel)
+        assertTrue(resumeVar.compactCtaLabel.endsWith("→"))
+
+        val c02 = sampleLesson("C02", 1, "布局原理", "布局三大原则", 0)
+        val fresh = CourseResumeTarget(c02, null, variationIndex = -1, totalVarsInLesson = 0, hasHistory = false)
+        assertEquals("开练 第02讲 →", fresh.compactCtaLabel)
+        val resumePrinciple = CourseResumeTarget(c02, null, variationIndex = -1, totalVarsInLesson = 0, hasHistory = true)
+        assertEquals("续学 第02讲 →", resumePrinciple.compactCtaLabel)
+    }
 }

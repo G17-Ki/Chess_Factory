@@ -256,6 +256,12 @@ class AdaptiveLayoutSpecTest {
 
         val phone = AdaptiveLayoutSpec.from(411, 915)
         assertTrue(phone.inlineVideoMaxHeightDp() in 165f..250f)
+
+        // 5-P2-1：手机横屏矮屏态按实测 body 剩余高度扣除 36dp（控制栏+内边距），严防裁切控制栏与「全屏」按钮
+        val phoneLand = AdaptiveLayoutSpec.from(915, 411)
+        assertEquals(105f, phoneLand.compactVideoSurfaceMaxHeightDp(141f), 0.01f)
+        assertEquals(160f, phoneLand.compactVideoSurfaceMaxHeightDp(196f), 0.01f)
+        assertEquals(72f, phoneLand.compactVideoSurfaceMaxHeightDp(90f), 0.01f)
     }
 
     // ── 5. 全屏视频方向策略（不锁死平板横屏 & 退出绝不锁死竖屏） ────────────────────

@@ -86,6 +86,9 @@ internal fun CourseHubPane(
     val scheme = MaterialTheme.colorScheme
     val nav = LocalAppNavigator.current
     val adaptive = LocalAdaptiveLayout.current
+    val compactShort = adaptive.isShortHeight
+    val cols = adaptive.hubColumns.coerceAtLeast(1)
+    val narrowTwoCol = cols == 2 && adaptive.contentWidthDp < 780
     var previewSeries by remember { mutableStateOf<CourseSeries?>(null) }
 
     Column(Modifier.fillMaxSize()) {
@@ -95,8 +98,8 @@ internal fun CourseHubPane(
         AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 1080.dp) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = if (compactShort) 3.dp else 6.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactShort) 8.dp else 12.dp),
             ) {
                 if (vm.loadError != null) {
                     item("err") {
@@ -111,12 +114,11 @@ internal fun CourseHubPane(
                         }
                     }
                 }
-                val cols = adaptive.hubColumns.coerceAtLeast(1)
                 if (cols >= 2) {
                     items(CourseSeriesCatalog.all.chunked(cols), key = { row -> row.joinToString("-") { it.id } }) { rowSeries ->
                         Row(
                             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (narrowTwoCol) 10.dp else 12.dp),
                         ) {
                             rowSeries.forEach { series ->
                                 val lessons = vm.lessonsFor(series.id)
@@ -145,6 +147,8 @@ internal fun CourseHubPane(
                                     onOpenCatalog = { onOpenCatalog(series) },
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                     alignBottom = true,
+                                    compactShort = compactShort,
+                                    narrowTwoCol = narrowTwoCol,
                                 )
                             }
                             repeat(cols - rowSeries.size) {
@@ -225,13 +229,15 @@ private fun LecturerSeriesCard(
     onOpenCatalog: () -> Unit,
     modifier: Modifier = Modifier,
     alignBottom: Boolean = false,
+    compactShort: Boolean = false,
+    narrowTwoCol: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
     val crimson = redSideAccent()
     val emerald = if (scheme.surface.luminance() > 0.5f) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
     val amber = if (scheme.surface.luminance() > 0.5f) Color(0xFFB36B00) else Color(0xFFF0B44C)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(if (compactShort) 18.dp else 22.dp)
     val sealAccent = if (series.isAvailable) ink else Color(0xFF3E6A58)
     val btnFg = if (crimson.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
 
@@ -246,67 +252,85 @@ private fun LecturerSeriesCard(
                 shape = shape,
             )
             .clickable(role = Role.Button, onClick = onClickCard)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(
+                horizontal = when {
+                    compactShort -> 12.dp
+                    narrowTwoCol -> 13.dp
+                    else -> 16.dp
+                },
+                vertical = if (compactShort) 10.dp else 16.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(if (compactShort) 6.dp else 10.dp),
     ) {
         // 顶排：讲师方印 + 讲师与课名 + 上线状态胶囊（双卡严格平级等权）
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactShort || narrowTwoCol) 9.dp else 12.dp),
         ) {
+            val sealSize = when {
+                compactShort -> 40.dp
+                narrowTwoCol -> 42.dp
+                else -> 48.dp
+            }
             Box(
                 Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(sealSize)
+                    .clip(RoundedCornerShape(if (compactShort) 10.dp else 12.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(sealAccent, sealAccent.copy(alpha = 0.80f)),
                         ),
                     )
-                    .border(1.5.dp, Color(0xFFF3D9B0).copy(alpha = 0.78f), RoundedCornerShape(12.dp)),
+                    .border(1.5.dp, Color(0xFFF3D9B0).copy(alpha = 0.78f), RoundedCornerShape(if (compactShort) 10.dp else 12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     series.sealLabel,
                     color = Color(0xFFFFF3E0),
                     fontFamily = BrandKaiFamily,
-                    fontSize = 15.sp,
+                    fontSize = if (compactShort || narrowTwoCol) 13.sp else 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compactShort) 2.dp else 3.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (narrowTwoCol) 4.dp else 6.dp),
                 ) {
                     Text(
                         series.lecturer,
-                        fontSize = 12.sp,
+                        fontSize = if (narrowTwoCol) 11.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (series.isAvailable) crimson else emerald,
                         maxLines = 1,
                     )
-                    Text("·", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text("·", fontSize = if (narrowTwoCol) 11.sp else 12.sp, color = scheme.onSurfaceVariant)
                     Text(
                         series.lecturerTitle,
-                        fontSize = 11.sp,
+                        fontSize = if (narrowTwoCol) 10.sp else 11.sp,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     StatusPill(
-                        text = if (series.isAvailable) "完全体 · 已上线" else "即将上线",
+                        text = if (series.isAvailable) (if (narrowTwoCol) "已上线" else "完全体 · 已上线") else "即将上线",
                         color = if (series.isAvailable) emerald else amber,
+                        horizontalPadding = if (compactShort || narrowTwoCol) 7.dp else 10.dp,
+                        verticalPadding = if (compactShort) 2.dp else 4.dp,
                     )
                 }
                 Text(
                     series.title,
                     fontFamily = BrandKaiFamily,
-                    fontSize = 22.sp,
+                    fontSize = when {
+                        compactShort -> 18.sp
+                        narrowTwoCol -> 19.sp
+                        else -> 22.sp
+                    },
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -326,15 +350,15 @@ private fun LecturerSeriesCard(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(scheme.surfaceVariant.copy(alpha = 0.45f))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = if (compactShort) 4.dp else 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         "${stats.lessonCount} 讲 · ${stats.chapterCount} 卷 · ${stats.variationCount} 变例 · ${CourseProgressLogic.formatCommaNumber(stats.totalPlies)} 步",
-                        fontSize = 12.sp,
+                        fontSize = if (compactShort || narrowTwoCol) 11.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                         maxLines = 1,
@@ -346,14 +370,14 @@ private fun LecturerSeriesCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(scheme.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = if (compactShort) 4.dp else 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "大局观与实战体系 · 完整原声逐着全变招规划中",
-                    fontSize = 12.sp,
+                    if (narrowTwoCol) "大局观与实战体系 · 完整原声全变招规划中" else "大局观与实战体系 · 完整原声逐着全变招规划中",
+                    fontSize = if (compactShort || narrowTwoCol) 11.sp else 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -364,21 +388,21 @@ private fun LecturerSeriesCard(
 
         Text(
             series.tagline,
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
+            fontSize = if (compactShort) 12.sp else 13.sp,
+            lineHeight = if (compactShort) 16.sp else 19.sp,
             color = scheme.onSurfaceVariant,
-            maxLines = 3,
+            maxLines = if (compactShort) 2 else 3,
             overflow = TextOverflow.Ellipsis,
         )
 
         if (alignBottom) Spacer(Modifier.weight(1f))
         if (series.isAvailable && !loading) {
             // 变例级实时进度条
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (compactShort) 3.dp else 4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "已学 ${stats.learnedVarCount}/${stats.variationCount} 变例",
-                        fontSize = 12.sp,
+                        fontSize = if (compactShort) 11.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (stats.learnedVarCount > 0) emerald else scheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -391,7 +415,7 @@ private fun LecturerSeriesCard(
                 }
                 LinearProgressIndicator(
                     progress = { stats.varFraction },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                    modifier = Modifier.fillMaxWidth().height(if (compactShort) 5.dp else 6.dp).clip(RoundedCornerShape(50)),
                     color = emerald,
                     trackColor = scheme.onSurface.copy(alpha = 0.10f),
                     drawStopIndicator = {},
@@ -399,21 +423,28 @@ private fun LecturerSeriesCard(
             }
 
             // 行动区：一键续学主按钮 + 全部讲次目录次按钮
+            val primaryLabel = when {
+                narrowTwoCol -> resumeTarget?.compactCtaLabel ?: "进入课程 →"
+                else -> resumeTarget?.ctaLabel ?: "进入全部课程 →"
+            }
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (narrowTwoCol) 6.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
                     onClick = onPrimaryAction,
                     colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = btnFg),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        horizontal = if (narrowTwoCol || compactShort) 10.dp else 12.dp,
+                        vertical = if (compactShort) 6.dp else 10.dp,
+                    ),
+                    modifier = Modifier.weight(1f).heightIn(min = if (compactShort) 34.dp else 40.dp),
                 ) {
                     Text(
-                        resumeTarget?.ctaLabel ?: "进入全部课程 →",
-                        fontSize = 13.sp,
+                        primaryLabel,
+                        fontSize = if (narrowTwoCol || compactShort) 12.sp else 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -422,9 +453,18 @@ private fun LecturerSeriesCard(
                 OutlinedButton(
                     onClick = onOpenCatalog,
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = if (narrowTwoCol || compactShort) 9.dp else 12.dp,
+                        vertical = if (compactShort) 6.dp else 10.dp,
+                    ),
+                    modifier = Modifier.heightIn(min = if (compactShort) 34.dp else 40.dp),
                 ) {
-                    Text("全部 ${stats.lessonCount} 讲", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(
+                        "全部 ${stats.lessonCount} 讲",
+                        fontSize = if (narrowTwoCol || compactShort) 11.5.sp else 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                 }
             }
         } else if (!series.isAvailable) {
@@ -436,9 +476,13 @@ private fun LecturerSeriesCard(
                 OutlinedButton(
                     onClick = onPrimaryAction,
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = if (compactShort) 12.dp else 14.dp,
+                        vertical = if (compactShort) 6.dp else 8.dp,
+                    ),
+                    modifier = Modifier.heightIn(min = if (compactShort) 34.dp else 38.dp),
                 ) {
-                    Text("查看课程预告 ›", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("查看课程预告 ›", fontSize = if (compactShort) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

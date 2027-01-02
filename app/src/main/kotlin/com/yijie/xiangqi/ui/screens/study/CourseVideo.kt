@@ -342,7 +342,7 @@ private fun VideoControls(
     val dur = controller.durationMs.coerceAtLeast(1)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (exit) 48.dp else Dp.Unspecified) {
         Row(
-            modifier.fillMaxWidth().height(if (exit) 44.dp else 28.dp).padding(horizontal = 6.dp),
+            modifier.fillMaxWidth().height(if (exit) 44.dp else 30.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -372,8 +372,8 @@ private fun VideoControls(
                 color = Color.White,
                 fontSize = 11.sp,
                 modifier = Modifier
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                    .clickable(onClick = onFullscreen),
+                    .clickable(onClick = onFullscreen)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
     }

@@ -341,6 +341,7 @@ internal fun CourseStudyPane(
     val compactLandscapeVideo = adaptive.useTwoPaneBoard && !adaptive.useThreeZoneCourse && videoOpen
     val deferCourseBarToBody = adaptive.useTwoPaneBoard && adaptive.isShortHeight && !videoOpen
     var compactVideoTabOn by rememberSaveable(lesson?.id) { mutableStateOf(true) }
+    val compactVideoOnlyMode = compactLandscapeVideo && compactVideoTabOn && controller != null
 
     val renderCourseBar: @Composable () -> Unit = {
         CourseBar(
@@ -371,6 +372,7 @@ internal fun CourseStudyPane(
         AdaptiveBoardScaffold(
             hasSidebar = true,
             scrollState = contentScroll,
+            scrollableTwoPaneBody = !compactVideoOnlyMode,
             header = {
                 if (videoOpen) {
                     Row(
@@ -510,105 +512,114 @@ internal fun CourseStudyPane(
                 }
             },
             body = {
-                if (compactLandscapeVideo && compactVideoTabOn && controller != null) {
-                    key(controller.uri) {
-                        CourseVideoPlayer(
-                            controller = controller,
-                            maxHeight = adaptive.inlineVideoMaxHeightDp().dp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                if (compactVideoOnlyMode && controller != null) {
+                    BoxWithConstraints(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val surfaceMaxH = adaptive.compactVideoSurfaceMaxHeightDp(maxHeight.value).dp
+                        key(controller.uri) {
+                            CourseVideoPlayer(
+                                controller = controller,
+                                maxHeight = surfaceMaxH,
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                    val labels = remember(record) { (1..record.size).map { record.label(it) } }
+                    MoveListStrip(
+                        labels = if (guessOn) labels.take(ply) else labels,
+                        currentPly = ply,
+                        onSelectPly = { if (!guessOn) { playing = false; vm.goTo(it) } },
+                        badges = badgeByPly,
+                        branchCounts = branchCounts,
+                    )
+                    if (branchSnapshot != null && vm.lessonVars.isNotEmpty()) {
+                        CourseForkBar(
+                            snapshot = branchSnapshot,
+                            totalVars = vm.lessonVars.size,
+                            canGoBack = vm.varBackStack.isNotEmpty(),
+                            onPopBack = {
+                                playing = false
+                                vm.popVariationBack(seek = false)
+                            },
+                            onSelectNextBranch = { opt ->
+                                playing = false
+                                val nextPly = branchSnapshot.ply + 1
+                                if (opt.representative.id == vm.currentVar?.id) {
+                                    record.moves.getOrNull(branchSnapshot.ply)?.let { feedback.move(pos, it) }
+                                    vm.goTo(nextPly)
+                                } else {
+                                    vm.selectVariationKeepingPly(opt.representative, targetPly = nextPly, pushBackStack = true, seek = false)
+                                }
+                            },
+                            onSelectSibling = { opt ->
+                                playing = false
+                                vm.selectVariationKeepingPly(opt.representative, targetPly = branchSnapshot.ply, pushBackStack = true, seek = false)
+                            },
+                            onJumpToPly = { target -> jumpToPly(target) },
+                            onOpenBranchTree = { showBranchTree = true },
                         )
                     }
-                }
-                Spacer(Modifier.height(4.dp))
-                val labels = remember(record) { (1..record.size).map { record.label(it) } }
-                MoveListStrip(
-                    labels = if (guessOn) labels.take(ply) else labels,
-                    currentPly = ply,
-                    onSelectPly = { if (!guessOn) { playing = false; vm.goTo(it) } },
-                    badges = badgeByPly,
-                    branchCounts = branchCounts,
-                )
-                if (branchSnapshot != null && vm.lessonVars.isNotEmpty()) {
-                    CourseForkBar(
-                        snapshot = branchSnapshot,
-                        totalVars = vm.lessonVars.size,
-                        canGoBack = vm.varBackStack.isNotEmpty(),
-                        onPopBack = {
-                            playing = false
-                            vm.popVariationBack(seek = false)
-                        },
-                        onSelectNextBranch = { opt ->
-                            playing = false
-                            val nextPly = branchSnapshot.ply + 1
-                            if (opt.representative.id == vm.currentVar?.id) {
-                                record.moves.getOrNull(branchSnapshot.ply)?.let { feedback.move(pos, it) }
-                                vm.goTo(nextPly)
-                            } else {
-                                vm.selectVariationKeepingPly(opt.representative, targetPly = nextPly, pushBackStack = true, seek = false)
-                            }
-                        },
-                        onSelectSibling = { opt ->
-                            playing = false
-                            vm.selectVariationKeepingPly(opt.representative, targetPly = branchSnapshot.ply, pushBackStack = true, seek = false)
-                        },
-                        onJumpToPly = { target -> jumpToPly(target) },
-                        onOpenBranchTree = { showBranchTree = true },
-                    )
-                }
-                if (!guessOn) VariationRow(vm)
-                if (guessOn) {
-                    GuessPanel(vm)
-                } else {
-                    val isDeviatingPly = currentTreeNode != null &&
-                        ((currentTreeNode.trueBranchPly > 0 && ply == currentTreeNode.trueBranchPly + 1) ||
-                            (currentTreeNode.trueBranchPly == 0 && ply == 1))
-                    val isPrincipleOnlyOverview = lesson != null && vm.lessonVars.isEmpty() && !vm.branched && report == null
-                    if (isPrincipleOnlyOverview) {
-                        CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
+                    if (!guessOn) VariationRow(vm)
+                    if (guessOn) {
+                        GuessPanel(vm)
+                    } else {
+                        val isDeviatingPly = currentTreeNode != null &&
+                            ((currentTreeNode.trueBranchPly > 0 && ply == currentTreeNode.trueBranchPly + 1) ||
+                                (currentTreeNode.trueBranchPly == 0 && ply == 1))
+                        val isPrincipleOnlyOverview = lesson != null && vm.lessonVars.isEmpty() && !vm.branched && report == null
+                        if (isPrincipleOnlyOverview) {
+                            CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
+                        }
+                        CurrentMovePanel(
+                            vm = vm,
+                            liveLines = liveLines,
+                            arrowsOn = arrowsOn,
+                            onToggleArrows = { arrowsOn = !arrowsOn },
+                            expandPv = expandPv,
+                            onToggleExpandPv = { expandPv = !expandPv },
+                            branchSnapshot = branchSnapshot,
+                            isDeviatingPly = isDeviatingPly,
+                            atCourseForkMouth = atCourseForkMouth,
+                            courseArrowMode = courseArrowMode,
+                            onToggleCourseArrowMode = {
+                                courseArrowMode = if (courseArrowMode == CourseArrowMode.COURSE) CourseArrowMode.ENGINE else CourseArrowMode.COURSE
+                            },
+                        )
+                        if (lesson != null && deferCourseBarToBody) {
+                            Spacer(Modifier.height(4.dp))
+                            renderCourseBar()
+                        }
+                        if (lesson != null && !isPrincipleOnlyOverview) {
+                            CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
+                        }
+                        ReportPanel(
+                            vm = vm,
+                            defaultSide = orientation,
+                            onSelectPly = { jumpToPly(it, scrollTop = true) },
+                            onOpenCourseVideo = { off ->
+                                playing = false
+                                showVideo = true
+                                vm.openLesson(off.hit.lessonId, off.hit.varId, autoSeek = true)
+                            },
+                            onPracticeCourseVar = { off ->
+                                val target = coursesVm.varsForLesson(off.hit.lessonId).firstOrNull { it.id == off.hit.varId }
+                                if (target != null) onStartSprint(target)
+                            },
+                        )
+                        CoachPanel(vm)
                     }
-                    CurrentMovePanel(
-                        vm = vm,
-                        liveLines = liveLines,
-                        arrowsOn = arrowsOn,
-                        onToggleArrows = { arrowsOn = !arrowsOn },
-                        expandPv = expandPv,
-                        onToggleExpandPv = { expandPv = !expandPv },
-                        branchSnapshot = branchSnapshot,
-                        isDeviatingPly = isDeviatingPly,
-                        atCourseForkMouth = atCourseForkMouth,
-                        courseArrowMode = courseArrowMode,
-                        onToggleCourseArrowMode = {
-                            courseArrowMode = if (courseArrowMode == CourseArrowMode.COURSE) CourseArrowMode.ENGINE else CourseArrowMode.COURSE
-                        },
-                    )
-                    if (lesson != null && deferCourseBarToBody) {
-                        Spacer(Modifier.height(4.dp))
-                        renderCourseBar()
-                    }
-                    if (lesson != null && !isPrincipleOnlyOverview) {
-                        CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
-                    }
-                    ReportPanel(
-                        vm = vm,
-                        defaultSide = orientation,
-                        onSelectPly = { jumpToPly(it, scrollTop = true) },
-                        onOpenCourseVideo = { off ->
-                            playing = false
-                            showVideo = true
-                            vm.openLesson(off.hit.lessonId, off.hit.varId, autoSeek = true)
-                        },
-                        onPracticeCourseVar = { off ->
-                            val target = coursesVm.varsForLesson(off.hit.lessonId).firstOrNull { it.id == off.hit.varId }
-                            if (target != null) onStartSprint(target)
-                        },
-                    )
-                    CoachPanel(vm)
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(12.dp))
             },
             footer = {
                 // 末步顺滑连学衔接条：走到最后一步自动标已学并一键切「下一变招 (k+1/N) →」或「🎉 下一讲 →」
-                if (atEndOfVariation && lesson != null && curVar != null) {
+                if (atEndOfVariation && !compactVideoOnlyMode && lesson != null && curVar != null) {
                     VariationEndContinuationBar(
                         lesson = lesson,
                         totalVars = vm.lessonVars.size,
@@ -638,22 +649,24 @@ internal fun CourseStudyPane(
                     )
                 }
 
-                if (guessOn) {
-                    GuessControls(vm)
-                } else {
-                    MiniPlyBar(
-                        ply = ply,
-                        maxPly = record.size,
-                        playing = playing,
-                        onStep = { d -> playing = false; step(d) },
-                        onPlyChange = { playing = false; vm.goTo(it) },
-                        onTogglePlay = { playing = !playing },
-                        speed = if (videoOpen) null else speed,
-                        onCycleSpeed = if (videoOpen) null else {
-                            val all = PlaybackSpeed.entries
-                            { speed = all[(all.indexOf(speed) + 1) % all.size] }
-                        },
-                    )
+                if (!compactVideoOnlyMode) {
+                    if (guessOn) {
+                        GuessControls(vm)
+                    } else {
+                        MiniPlyBar(
+                            ply = ply,
+                            maxPly = record.size,
+                            playing = playing,
+                            onStep = { d -> playing = false; step(d) },
+                            onPlyChange = { playing = false; vm.goTo(it) },
+                            onTogglePlay = { playing = !playing },
+                            speed = if (videoOpen) null else speed,
+                            onCycleSpeed = if (videoOpen) null else {
+                                val all = PlaybackSpeed.entries
+                                { speed = all[(all.indexOf(speed) + 1) % all.size] }
+                            },
+                        )
+                    }
                 }
 
                 ToolBar(Modifier.padding(bottom = if (videoOpen || adaptive.isShortHeight) 2.dp else 6.dp)) {
