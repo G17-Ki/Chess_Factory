@@ -768,7 +768,9 @@ private fun BackupCard() {
             onDismissRequest = { pendingRestore = null },
             title = { Text("从备份恢复学习档案") },
             text = {
-                Text("将使用所选 JSON 备份覆盖本机的 FSRS 复习卡、错题本、开局库、对局记录、战术/残局/连杀进度与课程已学进度。本机已加密存储的 BYOK API Key 与本地视频文件夹授权将保留不变。确定继续吗？")
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("将使用所选 JSON 备份覆盖本机的 FSRS 复习卡、错题本、开局库、对局记录、战术/残局/连杀进度与课程已学进度。本机已加密存储的 BYOK API Key 与本地视频文件夹授权将保留不变。确定继续吗？")
+                }
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.LocalBoardDisplay
 import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.redSideAccent
@@ -108,15 +109,19 @@ fun SharePosterSheet(
         }
     }
 
+    val adaptive = LocalAdaptiveLayout.current
+    val previewMaxH = (adaptive.windowHeightDp * 0.44f).coerceIn(150f, 440f).dp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = adaptive.shareSheetMaxWidthDp.dp,
         containerColor = scheme.surface,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .heightIn(max = (adaptive.windowHeightDp * 0.85f).coerceIn(280f, 680f).dp)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
@@ -153,7 +158,7 @@ fun SharePosterSheet(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp),
+                    .heightIn(max = previewMaxH),
                 contentAlignment = Alignment.Center,
             ) {
                 val bmp = bitmap
@@ -163,7 +168,7 @@ fun SharePosterSheet(
                         contentDescription = "弈阶战报分享图预览",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .heightIn(max = 440.dp)
+                            .heightIn(max = previewMaxH)
                             .aspectRatio(SharePosterRenderer.WIDTH.toFloat() / SharePosterRenderer.HEIGHT.toFloat())
                             .clip(RoundedCornerShape(14.dp))
                             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
@@ -171,7 +176,7 @@ fun SharePosterSheet(
                 } else {
                     Box(
                         Modifier
-                            .height(340.dp)
+                            .height(previewMaxH.coerceAtMost(340.dp))
                             .aspectRatio(SharePosterRenderer.WIDTH.toFloat() / SharePosterRenderer.HEIGHT.toFloat())
                             .clip(RoundedCornerShape(14.dp))
                             .background(scheme.surfaceContainer),

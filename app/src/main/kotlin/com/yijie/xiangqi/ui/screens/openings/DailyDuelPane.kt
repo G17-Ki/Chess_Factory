@@ -59,7 +59,7 @@ import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardScrollColumn
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.SealEvent
@@ -221,14 +221,16 @@ internal fun RevengeDuelPane(
             .firstOrNull { it.id != mistake.id }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        PaneHeader("昨日大漏复仇战", originSub, onBack = onBack) {
-            StatusPill(
-                if (solved) "已复仇 ✓" else CoachNarrator.cpToShortLoss(mistake.cpLoss, mistake.cpLoss >= 1200),
-                color = if (solved) OpeningColors.Pine else crimson,
-            )
-        }
-        BoardScrollColumn(Modifier.weight(1f), reserve = if (solved) 248.dp else 210.dp) { maxBoard ->
+    AdaptiveBoardScaffold(
+        header = {
+            PaneHeader("昨日大漏复仇战", originSub, onBack = onBack) {
+                StatusPill(
+                    if (solved) "已复仇 ✓" else CoachNarrator.cpToShortLoss(mistake.cpLoss, mistake.cpLoss >= 1200),
+                    color = if (solved) OpeningColors.Pine else crimson,
+                )
+            }
+        },
+        board = { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 Box(bm) {
                     XiangqiBoard(
@@ -253,6 +255,8 @@ internal fun RevengeDuelPane(
                     )
                 }
             }
+        },
+        body = {
             Spacer(Modifier.height(8.dp))
             Column(
                 Modifier
@@ -349,24 +353,27 @@ internal fun RevengeDuelPane(
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        if (!solved) {
-            ToolBar(Modifier.padding(bottom = 6.dp)) {
-                ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
-                ToolButton(
-                    YiJieIcons.Hint,
-                    when (hintLevel) {
-                        0 -> "提示起子"
-                        1 -> "显示箭头"
-                        else -> "已提示"
-                    },
-                    enabled = hintLevel < 2,
-                    selected = hintLevel > 0,
-                    onClick = { hintLevel = (hintLevel + 1).coerceAtMost(2) },
-                )
+        },
+        footer = if (!solved) {
+            {
+                ToolBar(Modifier.padding(bottom = 6.dp)) {
+                    ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
+                    ToolButton(
+                        YiJieIcons.Hint,
+                        when (hintLevel) {
+                            0 -> "提示起子"
+                            1 -> "显示箭头"
+                            else -> "已提示"
+                        },
+                        enabled = hintLevel < 2,
+                        selected = hintLevel > 0,
+                        onClick = { hintLevel = (hintLevel + 1).coerceAtMost(2) },
+                    )
+                }
             }
-        }
-    }
+        } else null,
+        singlePaneBoardReserve = if (solved) 248.dp else 210.dp,
+    )
 }
 
 /**
@@ -581,18 +588,20 @@ internal fun DailyTrapDuelPane(
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        PaneHeader(
-            title = "今日一刀 · ${pick.tier.label}",
-            subtitle = "$cleanTitle · ${role.tag}",
-            onBack = onBack,
-        ) {
-            StatusPill(
-                if (solved) "今日已破 ✓" else starsText(trap.stars).take(trap.stars),
-                color = if (solved) OpeningColors.Pine else OpeningColors.Ochre,
-            )
-        }
-        BoardScrollColumn(Modifier.weight(1f), reserve = 215.dp) { maxBoard ->
+    AdaptiveBoardScaffold(
+        header = {
+            PaneHeader(
+                title = "今日一刀 · ${pick.tier.label}",
+                subtitle = "$cleanTitle · ${role.tag}",
+                onBack = onBack,
+            ) {
+                StatusPill(
+                    if (solved) "今日已破 ✓" else starsText(trap.stars).take(trap.stars),
+                    color = if (solved) OpeningColors.Pine else OpeningColors.Ochre,
+                )
+            }
+        },
+        board = { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 Box(bm) {
                     XiangqiBoard(
@@ -617,6 +626,8 @@ internal fun DailyTrapDuelPane(
                     )
                 }
             }
+        },
+        body = {
             Spacer(Modifier.height(8.dp))
             Column(
                 Modifier
@@ -696,25 +707,28 @@ internal fun DailyTrapDuelPane(
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        if (!solved) {
-            ToolBar(Modifier.padding(bottom = 6.dp)) {
-                ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
-                ToolButton(
-                    YiJieIcons.Hint,
-                    when (hintLevel) {
-                        0 -> "提示起子"
-                        1 -> "显示箭头"
-                        else -> "已提示"
-                    },
-                    enabled = ready && hintLevel < 2,
-                    selected = hintLevel > 0,
-                    onClick = { hintLevel = (hintLevel + 1).coerceAtMost(2) },
-                )
-                ToolButton(YiJieIcons.Traps, "看全谱", onClick = { nav.open(NavRequest.Trap(trap.id)); onBack() })
+        },
+        footer = if (!solved) {
+            {
+                ToolBar(Modifier.padding(bottom = 6.dp)) {
+                    ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
+                    ToolButton(
+                        YiJieIcons.Hint,
+                        when (hintLevel) {
+                            0 -> "提示起子"
+                            1 -> "显示箭头"
+                            else -> "已提示"
+                        },
+                        enabled = ready && hintLevel < 2,
+                        selected = hintLevel > 0,
+                        onClick = { hintLevel = (hintLevel + 1).coerceAtMost(2) },
+                    )
+                    ToolButton(YiJieIcons.Traps, "看全谱", onClick = { nav.open(NavRequest.Trap(trap.id)); onBack() })
+                }
             }
-        }
-    }
+        } else null,
+        singlePaneBoardReserve = 215.dp,
+    )
 
     sharePayload?.let { payload ->
         SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })

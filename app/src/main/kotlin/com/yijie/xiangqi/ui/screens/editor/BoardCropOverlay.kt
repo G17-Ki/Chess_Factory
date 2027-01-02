@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +55,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.ocr.GridBox
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
+import com.yijie.xiangqi.ui.adaptive.WindowFormFactor
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.theme.redSideAccent
 import kotlin.math.hypot
@@ -127,6 +133,21 @@ fun BoardCropOverlay(
     // 0=none, 1=TL, 2=TR, 3=BL, 4=BR, 5=MOVE
     var activeHandle by remember { mutableIntStateOf(0) }
 
+    val adaptive = LocalAdaptiveLayout.current
+    val compactLandscape = adaptive.formFactor == WindowFormFactor.COMPACT_LANDSCAPE
+    val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
+    val confirmAction: () -> Unit = {
+        onConfirm(
+            GridBox(
+                x0 = nx0 * imgW,
+                y0 = ny0 * imgH,
+                x1 = nx1 * imgW,
+                y1 = ny1 * imgH,
+                confidence = 1.0f,
+            ),
+        )
+    }
+
     // 暗房容器显式覆盖暗色 ColorScheme，避免宣纸古韵等浅色主题下顶部返回键与标题黑字叠黑底隐身
     MaterialTheme(
         colorScheme = darkRoomScheme,
@@ -137,8 +158,7 @@ fun BoardCropOverlay(
         Modifier
             .fillMaxSize()
             .background(Color(0xFF100E0C))
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ScreenHeader(
             title = "手动框选棋盘",
@@ -146,11 +166,9 @@ fun BoardCropOverlay(
             onBack = onCancel,
         )
 
+        val cropCanvas: @Composable (Modifier) -> Unit = { canvasMod ->
         BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            canvasMod.padding(horizontal = 10.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             val density = LocalDensity.current
@@ -349,41 +367,64 @@ fun BoardCropOverlay(
                 }
             }
         }
+        }
 
-        Spacer(Modifier.height(6.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                onClick = onRepickImage,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(vertical = 12.dp),
-            ) {
-                Text("重选图片", color = Color(0xFFF5EBD8), fontSize = 13.sp, maxLines = 1)
+        if (compactLandscape) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                cropCanvas(Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    Modifier
+                        .width(156.dp)
+                        .fillMaxHeight()
+                        .padding(end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                ) {
+                    Button(
+                        onClick = confirmAction,
+                        colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("确认对齐识盘", fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onRepickImage,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 10.dp, horizontal = 10.dp),
+                    ) {
+                        Text("重选图片", color = Color(0xFFF5EBD8), fontSize = 13.sp, maxLines = 1)
+                    }
+                }
             }
-            val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
-            Button(
-                onClick = {
-                    onConfirm(
-                        GridBox(
-                            x0 = nx0 * imgW,
-                            y0 = ny0 * imgH,
-                            x1 = nx1 * imgW,
-                            y1 = ny1 * imgH,
-                            confidence = 1.0f,
-                        ),
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(vertical = 12.dp),
-                modifier = Modifier.weight(1.6f),
-            ) {
-                Text("确认对齐并识盘", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+        } else {
+            cropCanvas(Modifier.weight(1f).fillMaxWidth())
+            Spacer(Modifier.height(6.dp))
+            AdaptiveCenteredBox(maxWidth = 600.dp) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onRepickImage,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(vertical = 12.dp),
+                    ) {
+                        Text("重选图片", color = Color(0xFFF5EBD8), fontSize = 13.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = confirmAction,
+                        colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 12.dp),
+                        modifier = Modifier.weight(1.6f),
+                    ) {
+                        Text("确认对齐并识盘", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                    }
+                }
             }
         }
     }

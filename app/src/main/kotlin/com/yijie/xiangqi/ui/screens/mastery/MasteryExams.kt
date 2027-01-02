@@ -109,7 +109,11 @@ internal fun MasteryExams(snapshot: MasterySnapshot?) {
         AlertDialog(
             onDismissRequest = { confirmForfeit = null },
             title = { Text("放弃本次考核？") },
-            text = { Text("剩余 ${p.remaining} 局按负计分后结算；当前积分 ${MasteryLogic.formatPoints(p.points)}，需 ${MasteryLogic.formatPoints(p.pointsNeeded)}。") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("剩余 ${p.remaining} 局按负计分后结算；当前积分 ${MasteryLogic.formatPoints(p.points)}，需 ${MasteryLogic.formatPoints(p.pointsNeeded)}。")
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmForfeit = null

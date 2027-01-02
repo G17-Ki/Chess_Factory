@@ -37,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +70,7 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.LocalOpenBoardEditor
 import com.yijie.xiangqi.ui.LocalOpenImportHub
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.AutoplayEffect
 import com.yijie.xiangqi.ui.board.BoardArrow
@@ -82,6 +83,7 @@ import com.yijie.xiangqi.ui.board.VolumeKeyStepper
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.ProModePill
@@ -286,101 +288,123 @@ fun StudyScreen(modifier: Modifier = Modifier) {
     }
 
     val videoOpen = lesson != null && controller != null && showVideo && !guessOn
-    Box(modifier) {
-        Column(Modifier.fillMaxSize()) {
-            if (videoOpen) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(32.dp)
-                        .clickable { libraryTab = 0; showLibrary = true }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(LocalBoardPalette.current.redInk))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        vm.game?.title ?: "课程研习",
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    when {
-                        vm.loading != null -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
-                        vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
-                        else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
-                    }
+    val adaptive = LocalAdaptiveLayout.current
+    val compactLandscapeVideo = adaptive.useTwoPaneBoard && !adaptive.useThreeZoneCourse && videoOpen
+    val deferCourseBarToBody = adaptive.useTwoPaneBoard && adaptive.isShortHeight && !videoOpen
+    var compactVideoTabOn by rememberSaveable(lesson?.id) { mutableStateOf(true) }
+
+    val renderCourseBar: @Composable () -> Unit = {
+        CourseBar(
+            vm = vm,
+            branchTree = branchTree,
+            controller = controller,
+            showVideo = showVideo,
+            onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
+            folderChosen = settings.courseFolderUri != null,
+            watched = lesson != null && lesson.id in settings.watchedLessons,
+            onPickFolder = pickFolder,
+            onOpenBranchTree = { showBranchTree = true },
+            videoMaxHeight = adaptive.inlineVideoMaxHeightDp().dp,
+            embedVideo = !compactLandscapeVideo,
+            compactVideoTabOn = if (compactLandscapeVideo) compactVideoTabOn else null,
+            onToggleCompactVideoTab = if (compactLandscapeVideo) {
+                {
+                    if (compactVideoTabOn) controller?.pause()
+                    compactVideoTabOn = !compactVideoTabOn
                 }
             } else {
-                val headerTitle = when {
-                    guessOn && lesson != null -> CourseProgressLogic.formatGuessTitle(lesson)
-                    else -> vm.game?.title?.let { if (it.length > 16) it.take(16) + "…" else it } ?: "高速打谱"
-                }
-                ScreenHeader(
-                    title = headerTitle,
-                    subtitle = CourseProgressLogic.formatStudySubtitle(
-                        guessOn = guessOn,
-                        loading = vm.loading,
-                        lesson = lesson,
-                        gameSubtitle = vm.game?.subtitle,
-                    ),
-                    modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
-                ) {
-                    StatusPill(
-                        "导局",
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { openImportHub() },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    ProModePill(
-                        proMode = proMode,
-                        onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    when {
-                        vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
-                        vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
-                        report != null -> {
-                            val label = if (report.red.performance.reliable || report.black.performance.reliable) {
-                                "红${report.red.performance.label} · 黑${report.black.performance.label}"
-                            } else {
-                                "已复盘"
-                            }
-                            StatusPill(label)
+                null
+            },
+        )
+    }
+
+    Box(modifier) {
+        AdaptiveBoardScaffold(
+            hasSidebar = true,
+            scrollState = contentScroll,
+            header = {
+                if (videoOpen) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(32.dp)
+                            .clickable { libraryTab = 0; showLibrary = true }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(3.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(LocalBoardPalette.current.redInk))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            vm.game?.title ?: "课程研习",
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        when {
+                            vm.loading != null -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
+                            vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
+                            else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
                         }
-                        vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
-                        else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+                    }
+                } else {
+                    val headerTitle = when {
+                        guessOn && lesson != null -> CourseProgressLogic.formatGuessTitle(lesson)
+                        else -> vm.game?.title?.let { if (it.length > 16) it.take(16) + "…" else it } ?: "高速打谱"
+                    }
+                    ScreenHeader(
+                        title = headerTitle,
+                        subtitle = CourseProgressLogic.formatStudySubtitle(
+                            guessOn = guessOn,
+                            loading = vm.loading,
+                            lesson = lesson,
+                            gameSubtitle = vm.game?.subtitle,
+                        ),
+                        modifier = Modifier.clickable { libraryTab = 0; showLibrary = true },
+                    ) {
+                        StatusPill(
+                            "导局",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { openImportHub() },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        ProModePill(
+                            proMode = proMode,
+                            onToggle = { scope.launch { graph.settings.update { it.copy(proMode = !it.proMode) } } },
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        when {
+                            vm.loading != null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            guessOn -> StatusPill("猜招 ${vm.tally.matchRate}%")
+                            vm.analysisRunning -> StatusPill("复盘 ${vm.analysisDone}/${vm.analysisTotal}")
+                            report != null -> {
+                                val label = if (report.red.performance.reliable || report.black.performance.reliable) {
+                                    "红${report.red.performance.label} · 黑${report.black.performance.label}"
+                                } else {
+                                    "已复盘"
+                                }
+                                StatusPill(label)
+                            }
+                            vm.analysisError != null -> StatusPill("引擎不可用", color = MaterialTheme.colorScheme.error)
+                            else -> StatusPill("${record.size} 步", color = MaterialTheme.colorScheme.tertiary)
+                        }
                     }
                 }
-            }
-            if (lesson != null && !guessOn) {
-                CourseBar(
-                    vm = vm,
-                    branchTree = branchTree,
-                    controller = controller,
-                    showVideo = showVideo,
-                    onToggleVideo = { if (showVideo) controller?.pause(); showVideo = !showVideo },
-                    folderChosen = settings.courseFolderUri != null,
-                    watched = lesson.id in settings.watchedLessons,
-                    onPickFolder = pickFolder,
-                    onOpenBranchTree = { showBranchTree = true },
-                    videoMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.24f).dp.coerceIn(165.dp, 225.dp),
-                )
-            }
-            // 首屏高度预算：视频展开维持全高棋盘；收起视频学谱态配合紧凑步进条，让棋盘+走法条+分叉条+完整精讲主卡（含展开按钮）零滚屏同框；猜招态同样压缩棋盘让揭晓反馈与大师原因立即可见
-            BoxWithConstraints(Modifier.weight(1f)) {
-            val viewport = maxHeight
-            val boardHeight = when {
-                videoOpen -> (viewport - 2.dp).coerceAtLeast(180.dp)
-                guessOn -> (viewport * 0.44f).coerceIn(206.dp, 272.dp)
-                lesson != null -> (viewport * 0.52f).coerceIn(236.dp, 316.dp)
-                else -> (viewport - 52.dp).coerceAtLeast(260.dp)
-            }
-            Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
+                if (lesson != null && !guessOn && !deferCourseBarToBody) {
+                    renderCourseBar()
+                }
+            },
+            singlePaneBoardHeightProvider = { viewport ->
+                when {
+                    videoOpen -> (viewport - 2.dp).coerceAtLeast(180.dp)
+                    guessOn -> adaptive.singlePaneStudyBoardBudgetDp(viewport.value, 0.44f, 206f, 272f).dp
+                    lesson != null -> adaptive.singlePaneStudyBoardBudgetDp(viewport.value, 0.52f, 236f, 316f).dp
+                    else -> adaptive.singlePaneBoardBudgetDp(viewport.value, 52f, 260f).dp
+                }
+            },
+            board = { boardHeight ->
                 BoardWithSidebar(
                     maxBoardHeight = boardHeight,
                     sidebar = { m ->
@@ -432,6 +456,17 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                                 orientation = orientation,
                             )
                         }
+                    }
+                }
+            },
+            body = {
+                if (compactLandscapeVideo && compactVideoTabOn && controller != null) {
+                    key(controller.uri) {
+                        CourseVideoPlayer(
+                            controller = controller,
+                            maxHeight = adaptive.inlineVideoMaxHeightDp().dp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -496,6 +531,10 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                             courseArrowMode = if (courseArrowMode == CourseArrowMode.COURSE) CourseArrowMode.ENGINE else CourseArrowMode.COURSE
                         },
                     )
+                    if (lesson != null && deferCourseBarToBody) {
+                        Spacer(Modifier.height(4.dp))
+                        renderCourseBar()
+                    }
                     if (lesson != null && !isPrincipleOnlyOverview) {
                         CourseNotesPanel(vm, hasVideo = controller != null, onOpenTree = { nav.open(vm.openingRequest(fullLine = true)) })
                     }
@@ -515,101 +554,105 @@ fun StudyScreen(modifier: Modifier = Modifier) {
                     CoachPanel(vm)
                 }
                 Spacer(Modifier.height(12.dp))
-            }
-            }
-            // ---------------- 底部：高频操作（视频展开或课程研习首屏态使用紧凑步进条，为精讲主卡腾出完整零滚屏空间）
-            if (guessOn) {
-                GuessControls(vm)
-            } else if (videoOpen || lesson != null) {
-                MiniPlyBar(
-                    ply = ply,
-                    maxPly = record.size,
-                    playing = playing,
-                    onStep = { d -> playing = false; step(d) },
-                    onPlyChange = { playing = false; vm.goTo(it) },
-                    onTogglePlay = { playing = !playing },
-                    speed = if (videoOpen) null else speed,
-                    onCycleSpeed = if (videoOpen) null else {
-                        val all = PlaybackSpeed.entries
-                        { speed = all[(all.indexOf(speed) + 1) % all.size] }
-                    },
-                )
-            } else {
-                PlaybackControls(
-                    ply = ply,
-                    maxPly = record.size,
-                    onPlyChange = { vm.goTo(it) },
-                    playing = playing,
-                    onPlayingChange = { playing = it },
-                    speed = speed,
-                    onSpeedChange = { speed = it },
-                )
-            }
-            ToolBar(Modifier.padding(bottom = if (videoOpen) 2.dp else 6.dp)) {
-                ToolButton(StudyIcons.Library, "棋库", onClick = { libraryTab = 0; showLibrary = true })
-                ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
-                ToolButton(
-                    YiJieIcons.Decisive, "胜负手",
-                    onClick = {
-                        val target = TurningPoints.next(vm.turningPoints(), ply)
-                        if (target == null) {
-                            vm.message = if (report != null) "本局发挥平稳，无明显胜负手" else "尚无胜负手数据：先点“复盘”"
-                        } else {
-                            jumpToPly(target, scrollTop = true)
-                        }
-                    },
-                    enabled = !guessOn,
-                )
-                ToolButton(
-                    YiJieIcons.Hint, if (guessOn) "退出猜招" else "猜招",
-                    onClick = { if (guessOn) vm.exitGuess() else { playing = false; pickGuess = true } },
-                    selected = guessOn,
-                )
-                ToolButton(
-                    StudyIcons.Analyze, if (vm.analysisRunning) "停止" else "复盘",
-                    onClick = { vm.toggleAnalysis() },
-                    selected = vm.analysisRunning || report != null,
-                    enabled = !guessOn && (report == null || vm.analysisRunning),
-                )
-                Box {
-                    ToolButton(StudyIcons.More, "更多", onClick = { menu = true })
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("从此局开打（第 $ply 步）") }, onClick = { menu = false; nav.open(vm.sparRequest()) })
-                        DropdownMenuItem(text = { Text("在开局树中定位") }, onClick = { menu = false; nav.open(vm.openingRequest()) })
-                        DropdownMenuItem(text = { Text("收录到开局库（执红）") }, onClick = { menu = false; vm.saveOpening(Side.RED) })
-                        DropdownMenuItem(text = { Text("收录到开局库（执黑）") }, onClick = { menu = false; vm.saveOpening(Side.BLACK) })
-                        HorizontalDivider()
-                        if (vm.game?.userGameId == null || vm.branched) {
-                            DropdownMenuItem(
-                                text = { Text(if (vm.branched) "当前变着存入我的棋谱" else "存入我的棋谱") },
-                                onClick = { menu = false; vm.saveToLibrary() },
-                            )
-                        }
-                        DropdownMenuItem(text = { Text("复制棋谱（中文 PGN）") }, onClick = {
-                            menu = false
-                            clipboard.setText(AnnotatedString(vm.pgnText()))
-                            vm.message = "棋谱已复制到剪贴板"
-                        })
-                        DropdownMenuItem(text = { Text("导局 / 粘贴棋谱…") }, onClick = { menu = false; openImportHub() })
-                        DropdownMenuItem(text = { Text("摆盘 / 查野路子飞刀…") }, onClick = {
-                            menu = false
-                            openBoardEditor(com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed(initialFen = fen, startMode = com.yijie.xiangqi.ui.screens.editor.EditorMode.SETUP_POSITION, sourceLabel = "来自打谱台当前局面"))
-                        })
-                        DropdownMenuItem(text = { Text("导入本地文件…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
-                        DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 0; showLibrary = true })
-                        DropdownMenuItem(text = { Text("名局库…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
-                        if (vm.branched) {
-                            DropdownMenuItem(text = { Text("回到原谱主线") }, onClick = { menu = false; vm.backToMainline() })
-                        }
-                        if (ply < record.size) {
-                            DropdownMenuItem(text = { Text("删除此后着法") }, onClick = { menu = false; vm.truncateHere() })
+            },
+            footer = {
+                // ---------------- 底部：高频操作（视频展开、矮屏横态或课程研习首屏态使用紧凑步进条）
+                if (guessOn) {
+                    GuessControls(vm)
+                } else if (videoOpen || lesson != null || adaptive.isShortHeight) {
+                    MiniPlyBar(
+                        ply = ply,
+                        maxPly = record.size,
+                        playing = playing,
+                        onStep = { d -> playing = false; step(d) },
+                        onPlyChange = { playing = false; vm.goTo(it) },
+                        onTogglePlay = { playing = !playing },
+                        speed = if (videoOpen) null else speed,
+                        onCycleSpeed = if (videoOpen) null else {
+                            val all = PlaybackSpeed.entries
+                            { speed = all[(all.indexOf(speed) + 1) % all.size] }
+                        },
+                    )
+                } else {
+                    PlaybackControls(
+                        ply = ply,
+                        maxPly = record.size,
+                        onPlyChange = { vm.goTo(it) },
+                        playing = playing,
+                        onPlayingChange = { playing = it },
+                        speed = speed,
+                        onSpeedChange = { speed = it },
+                    )
+                }
+                ToolBar(Modifier.padding(bottom = if (videoOpen || adaptive.isShortHeight) 2.dp else 6.dp)) {
+                    ToolButton(StudyIcons.Library, "棋库", onClick = { libraryTab = 0; showLibrary = true })
+                    ToolButton(YiJieIcons.Flip, "翻转", onClick = { orientation = orientation.opponent })
+                    ToolButton(
+                        YiJieIcons.Decisive, "胜负手",
+                        onClick = {
+                            val target = TurningPoints.next(vm.turningPoints(), ply)
+                            if (target == null) {
+                                vm.message = if (report != null) "本局发挥平稳，无明显胜负手" else "尚无胜负手数据：先点“复盘”"
+                            } else {
+                                jumpToPly(target, scrollTop = true)
+                            }
+                        },
+                        enabled = !guessOn,
+                    )
+                    ToolButton(
+                        YiJieIcons.Hint, if (guessOn) "退出猜招" else "猜招",
+                        onClick = { if (guessOn) vm.exitGuess() else { playing = false; pickGuess = true } },
+                        selected = guessOn,
+                    )
+                    ToolButton(
+                        StudyIcons.Analyze, if (vm.analysisRunning) "停止" else "复盘",
+                        onClick = { vm.toggleAnalysis() },
+                        selected = vm.analysisRunning || report != null,
+                        enabled = !guessOn && (report == null || vm.analysisRunning),
+                    )
+                    Box {
+                        ToolButton(StudyIcons.More, "更多", onClick = { menu = true })
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("从此局开打（第 $ply 步）") }, onClick = { menu = false; nav.open(vm.sparRequest()) })
+                            DropdownMenuItem(text = { Text("在开局树中定位") }, onClick = { menu = false; nav.open(vm.openingRequest()) })
+                            DropdownMenuItem(text = { Text("收录到开局库（执红）") }, onClick = { menu = false; vm.saveOpening(Side.RED) })
+                            DropdownMenuItem(text = { Text("收录到开局库（执黑）") }, onClick = { menu = false; vm.saveOpening(Side.BLACK) })
+                            HorizontalDivider()
+                            if (vm.game?.userGameId == null || vm.branched) {
+                                DropdownMenuItem(
+                                    text = { Text(if (vm.branched) "当前变着存入我的棋谱" else "存入我的棋谱") },
+                                    onClick = { menu = false; vm.saveToLibrary() },
+                                )
+                            }
+                            DropdownMenuItem(text = { Text("复制棋谱（中文 PGN）") }, onClick = {
+                                menu = false
+                                clipboard.setText(AnnotatedString(vm.pgnText()))
+                                vm.message = "棋谱已复制到剪贴板"
+                            })
+                            DropdownMenuItem(text = { Text("导局 / 粘贴棋谱…") }, onClick = { menu = false; openImportHub() })
+                            DropdownMenuItem(text = { Text("摆盘 / 查野路子飞刀…") }, onClick = {
+                                menu = false
+                                openBoardEditor(com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed(initialFen = fen, startMode = com.yijie.xiangqi.ui.screens.editor.EditorMode.SETUP_POSITION, sourceLabel = "来自打谱台当前局面"))
+                            })
+                            DropdownMenuItem(text = { Text("导入本地文件…") }, onClick = { menu = false; libraryTab = 2; showLibrary = true })
+                            DropdownMenuItem(text = { Text("我的棋谱…") }, onClick = { menu = false; libraryTab = 0; showLibrary = true })
+                            DropdownMenuItem(text = { Text("名局库…") }, onClick = { menu = false; libraryTab = 1; showLibrary = true })
+                            if (vm.branched) {
+                                DropdownMenuItem(text = { Text("回到原谱主线") }, onClick = { menu = false; vm.backToMainline() })
+                            }
+                            if (ply < record.size) {
+                                DropdownMenuItem(text = { Text("删除此后着法") }, onClick = { menu = false; vm.truncateHere() })
+                            }
                         }
                     }
                 }
-            }
-        }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp))
+            },
+        )
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (adaptive.isShortHeight) 80.dp else 150.dp))
     }
+
+    // 顶层稳定全屏视频宿主：位于布局分支之外，防止横竖屏重排时闪退全屏
+    CourseVideoFullscreenHost(controller)
 
     if (showBranchTree && lesson != null && vm.lessonVars.isNotEmpty()) {
         CourseBranchTreeSheet(

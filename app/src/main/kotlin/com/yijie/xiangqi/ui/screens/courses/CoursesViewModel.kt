@@ -88,6 +88,8 @@ class CoursesViewModel(val graph: DataGraph) : ViewModel() {
         private set
     private var toastJob: Job? = null
     private var launchSeq = 0
+    /** 已应用到 StudyViewModel 的最近一次 StudyBoard launchToken（防止屏幕旋转或配置变更重建时重复 openLesson 重置当前步数）。 */
+    var lastAppliedStudyLaunchToken: Int = -1
 
     init {
         loadAll()

@@ -77,6 +77,8 @@ import com.yijie.xiangqi.ui.screens.study.VariationNature
 import com.yijie.xiangqi.ui.screens.study.variationNatureColor
 import com.yijie.xiangqi.training.fsrs.CardKind
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -84,6 +86,7 @@ import com.yijie.xiangqi.ui.board.GameRecord
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -200,7 +203,8 @@ internal fun SkeletonSprintContent(
     val shownDeeper = summary.deeper.take((unlocked + 8).coerceAtMost(summary.deeper.size))
     val nextSkeleton = summary.skeletons.firstOrNull { !progress(it).isMastered } ?: summary.skeletons.firstOrNull()
 
-    Column(modifier.fillMaxWidth()) {
+    AdaptiveCenteredBox(modifier.fillMaxWidth(), maxWidth = 880.dp) {
+    Column(Modifier.fillMaxSize()) {
         val redAccent = redSideAccent()
         ChipRow(Modifier.padding(vertical = 3.dp)) {
             model.systems.forEach { s ->
@@ -281,6 +285,7 @@ internal fun SkeletonSprintContent(
             }
             item { Spacer(Modifier.height(14.dp)) }
         }
+    }
     }
 }
 
@@ -553,9 +558,9 @@ internal fun SprintSession(
     }
     val pos = record.positionAt(shownPly)
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val boardMax = maxHeight * 0.45f
-        Column(Modifier.fillMaxSize()) {
+    val adaptive = LocalAdaptiveLayout.current
+    AdaptiveBoardScaffold(
+        header = {
             PaneHeader(
                 CourseProgressLogic.formatSprintHeaderTitle(
                     isQuiz = phase == SprintPhase.QUIZ,
@@ -585,7 +590,9 @@ internal fun SprintSession(
                     )
                 }
             }
-            BoardWithSidebar(maxBoardHeight = boardMax) { m ->
+        },
+        board = { maxBoard ->
+            BoardWithSidebar(maxBoardHeight = maxBoard) { m ->
                 val arrows = when {
                     phase == SprintPhase.LEARN && ply < moves.size -> listOf(BoardArrow(moves[ply], ArrowKind.SECONDARY))
                     phase == SprintPhase.QUIZ && hint && quizPly < moves.size -> listOf(BoardArrow(moves[quizPly], ArrowKind.PRIMARY))
@@ -642,6 +649,8 @@ internal fun SprintSession(
                     },
                 )
             }
+        },
+        body = {
             MoveListStrip(
                 labels = record.notation.take(shownPly),
                 currentPly = shownPly,
@@ -689,6 +698,8 @@ internal fun SprintSession(
                     SprintPhase.DONE -> DoneNotes(line, userPlies, wrongAt.toSet(), record, elapsed, saved)
                 }
             }
+        },
+        footer = {
             ToolBar(Modifier.padding(bottom = 6.dp)) {
                 when (phase) {
                     SprintPhase.LEARN -> {
@@ -724,8 +735,13 @@ internal fun SprintSession(
                     }
                 }
             }
-        }
-    }
+        },
+        singlePaneBoardHeightProvider = { viewportH ->
+            adaptive.singlePaneStudyBoardBudgetDp(viewportH.value, 0.52f, 210f, 380f).dp
+        },
+        scrollableSinglePane = false,
+        scrollableTwoPaneBody = false,
+    )
 }
 
 @Composable

@@ -53,6 +53,8 @@ import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardDisplayOptions
 import com.yijie.xiangqi.ui.board.LocalBoardDisplay
 import com.yijie.xiangqi.ui.board.XiangqiBoard
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
+import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.SectionCard
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -305,27 +307,33 @@ private fun MistakeDetail(v: MistakeView, onBack: () -> Unit, onDrill: (DrillReq
     val ink = LocalBoardPalette.current.redInk
     var showBest by remember { mutableStateOf(true) }
     var showPlayed by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    AdaptiveBoardScaffold(
+        header = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(mistakeOriginLabel(v.m), style = MaterialTheme.typography.titleLarge, color = scheme.onBackground)
+                    Text(mistakeOriginLabel(v.m), style = MaterialTheme.typography.titleLarge, color = scheme.onBackground, maxLines = 1)
                     Caption("失分 ${MasteryLogic.formatLoss(v.m.cpLoss)} · 胜率 -${(v.m.winDrop * 100).toInt()}% · 首次 ${formatTime(v.m.createdAt)}${if (v.m.count > 1) " · 重犯 ${v.m.count} 次" else ""}")
                 }
             }
+        },
+        board = { maxBoard ->
             if (v.pos != null) {
-                XiangqiBoard(
-                    position = v.pos,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                    orientation = v.pos.sideToMove,
-                    arrows = listOfNotNull(
-                        v.played?.takeIf { showPlayed }?.let { BoardArrow(it, ArrowKind.THREAT) },
-                        v.best?.takeIf { showBest }?.let { BoardArrow(it, ArrowKind.PRIMARY) },
-                    ),
-                    selectableSide = null,
-                    interactive = false,
-                )
+                BoardWithSidebar(maxBoardHeight = maxBoard) { m ->
+                    XiangqiBoard(
+                        position = v.pos,
+                        modifier = m,
+                        orientation = v.pos.sideToMove,
+                        arrows = listOfNotNull(
+                            v.played?.takeIf { showPlayed }?.let { BoardArrow(it, ArrowKind.THREAT) },
+                            v.best?.takeIf { showBest }?.let { BoardArrow(it, ArrowKind.PRIMARY) },
+                        ),
+                        selectableSide = null,
+                        interactive = false,
+                    )
+                }
             }
+        },
+        body = {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -354,26 +362,29 @@ private fun MistakeDetail(v: MistakeView, onBack: () -> Unit, onDrill: (DrillReq
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
-            ToolButton(YiJieIcons.Hint, "练这题", enabled = v.best != null || v.m.cardId != null, onClick = {
-                onDrill(DrillRequest("错题重练") { listOfNotNull(graph.training.mistakeReviewItem(v.m)) })
-            })
-            ToolButton(YiJieIcons.Study, "打谱台", onClick = {
-                val gid = v.m.gameId
-                nav.open(
-                    if (v.m.origin == "game" && gid != null) NavRequest.Study(userGameId = gid, startPly = (v.m.ply - 1).coerceAtLeast(0), title = "错题来源对局")
-                    else NavRequest.Study(startFen = v.m.fen, moves = listOfNotNull(v.m.best), title = "错题局面"),
-                )
-            })
-            ToolButton(YiJieIcons.Spar, "从此开打", onClick = {
-                nav.open(NavRequest.Spar(startFen = v.m.fen, title = "错题局面实战", source = "错题本", userSide = v.pos?.sideToMove))
-            })
-            ToolButton(YiJieIcons.Check, "已掌握", onClick = {
-                scope.launch { graph.training.setMistakeResolved(v.m.id, true) }
-                onBack()
-            })
-        }
-    }
+        },
+        footer = {
+            ToolBar(Modifier.padding(bottom = 6.dp)) {
+                ToolButton(YiJieIcons.Undo, "返回", onClick = onBack)
+                ToolButton(YiJieIcons.Hint, "练这题", enabled = v.best != null || v.m.cardId != null, onClick = {
+                    onDrill(DrillRequest("错题重练") { listOfNotNull(graph.training.mistakeReviewItem(v.m)) })
+                })
+                ToolButton(YiJieIcons.Study, "打谱台", onClick = {
+                    val gid = v.m.gameId
+                    nav.open(
+                        if (v.m.origin == "game" && gid != null) NavRequest.Study(userGameId = gid, startPly = (v.m.ply - 1).coerceAtLeast(0), title = "错题来源对局")
+                        else NavRequest.Study(startFen = v.m.fen, moves = listOfNotNull(v.m.best), title = "错题局面"),
+                    )
+                })
+                ToolButton(YiJieIcons.Spar, "从此开打", onClick = {
+                    nav.open(NavRequest.Spar(startFen = v.m.fen, title = "错题局面实战", source = "错题本", userSide = v.pos?.sideToMove))
+                })
+                ToolButton(YiJieIcons.Check, "已掌握", onClick = {
+                    scope.launch { graph.training.setMistakeResolved(v.m.id, true) }
+                    onBack()
+                })
+            }
+        },
+        singlePaneBoardReserve = 180.dp,
+    )
 }

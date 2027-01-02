@@ -8,20 +8,23 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -55,11 +58,12 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.TrapHitStage
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardScrollColumn
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.SectionCard
@@ -193,109 +197,109 @@ fun BoardEditorOverlay(
         onDismiss()
     }
 
-    Column(
-        Modifier
+    val adaptive = LocalAdaptiveLayout.current
+    AdaptiveBoardScaffold(
+        modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(theme.backdrop))
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        ScreenHeader(
-            title = if (seed.fromOcr) "截屏识盘核对" else "摆盘查飞刀",
-            subtitle = model.headerSubtitle,
-            onBack = onDismiss,
-        ) {
-            if (seed.ocrImagePath != null && onRequestReCrop != null) {
-                EditorPill(
-                    text = "重框棋盘",
-                    selected = false,
-                    accent = scheme.tertiary,
-                    onClick = onRequestReCrop,
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            StatusPill(
-                if (model.sideToMove == Side.RED) "红先" else "黑先",
-                color = if (model.sideToMove == Side.RED) crimson else scheme.onSurface,
-            )
-        }
-
-        // 双模式切换条 + 预设快捷按钮
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EditorMode.entries.forEach { m ->
-                val selected = model.mode == m
-                val enabled = m != EditorMode.WALK_OPENING || model.isValid
-                EditorPill(
-                    text = m.label,
-                    selected = selected,
-                    accent = if (m == EditorMode.WALK_OPENING) crimson else scheme.primary,
-                    enabled = enabled,
-                    onClick = { model.switchMode(m) },
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        header = {
+            ScreenHeader(
+                title = if (seed.fromOcr) "截屏识盘核对" else "摆盘查飞刀",
+                subtitle = model.headerSubtitle,
+                onBack = onDismiss,
+            ) {
+                if (seed.ocrImagePath != null && onRequestReCrop != null) {
+                    EditorPill(
+                        text = "重框棋盘",
+                        selected = false,
+                        accent = scheme.tertiary,
+                        onClick = onRequestReCrop,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                StatusPill(
+                    if (model.sideToMove == Side.RED) "红先" else "黑先",
+                    color = if (model.sideToMove == Side.RED) crimson else scheme.onSurface,
                 )
             }
-            Spacer(Modifier.weight(1f))
-            EditorPill(
-                text = if (model.sideToMove == Side.RED) "换黑先" else "换红先",
-                selected = showTurnConfirmHint,
-                accent = if (showTurnConfirmHint) crimson else scheme.tertiary,
-                onClick = {
-                    showTurnConfirmHint = false
-                    model.toggleSideToMove()
-                },
-            )
-            EditorPill(
-                text = "清空",
-                selected = false,
-                accent = scheme.outline,
-                onClick = { model.clearKeepKings() },
-            )
-        }
 
-        if (showTurnConfirmHint) {
+            // 双模式切换条 + 预设快捷按钮
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 3.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(crimson.copy(alpha = 0.11f))
-                    .border(1.dp, crimson.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    buildString {
-                        append(if (seed.autoFlipped) "已自动翻转黑下视角" else "识盘初稿已就绪")
-                        append(" · 请核对当前「")
-                        append(if (model.sideToMove == Side.RED) "红先" else "黑先")
-                        append("」")
+                EditorMode.entries.forEach { m ->
+                    val selected = model.mode == m
+                    val enabled = m != EditorMode.WALK_OPENING || model.isValid
+                    EditorPill(
+                        text = m.label,
+                        selected = selected,
+                        accent = if (m == EditorMode.WALK_OPENING) crimson else scheme.primary,
+                        enabled = enabled,
+                        onClick = { model.switchMode(m) },
+                    )
+                }
+                EditorPill(
+                    text = if (model.sideToMove == Side.RED) "换黑先" else "换红先",
+                    selected = showTurnConfirmHint,
+                    accent = if (showTurnConfirmHint) crimson else scheme.tertiary,
+                    onClick = {
+                        showTurnConfirmHint = false
+                        model.toggleSideToMove()
                     },
-                    fontSize = 11.sp,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    "确认",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = crimson,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { showTurnConfirmHint = false }
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                EditorPill(
+                    text = "清空",
+                    selected = false,
+                    accent = scheme.outline,
+                    onClick = { model.clearKeepKings() },
                 )
             }
-        }
 
-        BoardScrollColumn(Modifier.weight(1f), reserve = if (model.mode == EditorMode.SETUP_POSITION) 224.dp else 224.dp) { maxBoard ->
+            if (showTurnConfirmHint) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(crimson.copy(alpha = 0.11f))
+                        .border(1.dp, crimson.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        buildString {
+                            append(if (seed.autoFlipped) "已自动翻转黑下视角" else "识盘初稿已就绪")
+                            append(" · 请核对当前「")
+                            append(if (model.sideToMove == Side.RED) "红先" else "黑先")
+                            append("」")
+                        },
+                        fontSize = 11.sp,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "确认",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = crimson,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { showTurnConfirmHint = false }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        },
+        board = { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 XiangqiBoard(
                     position = pos,
@@ -317,7 +321,8 @@ fun BoardEditorOverlay(
                     },
                 )
             }
-
+        },
+        body = {
             Spacer(Modifier.height(6.dp))
 
             // 自由摆盘态：单手红 7 / 黑 7 + 橡皮擦子力托盘
@@ -425,67 +430,69 @@ fun BoardEditorOverlay(
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-
-        // 底部单手工具栏 + 复仇出口
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
-                ToolButton(
-                    YiJieIcons.Undo,
-                    if (model.mode == EditorMode.WALK_OPENING) "悔步" else "标准",
-                    onClick = { if (model.mode == EditorMode.WALK_OPENING) model.undoWalkMove() else model.resetStandard() },
-                    enabled = model.mode == EditorMode.SETUP_POSITION || model.walkMoves.isNotEmpty(),
-                )
-                ToolButton(YiJieIcons.Flip, "翻转", onClick = { model.flipBoard() })
-                ToolButton(YiJieIcons.Hint, "破招", onClick = { model.runEngineCounter(1500L) }, enabled = model.isValid && !model.engineSearching)
-                ToolButton(YiJieIcons.Study, "打谱", onClick = ::openInStudy, enabled = model.isValid)
-            }
-            val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
-            Button(
-                onClick = ::openRevengeSpar,
-                enabled = model.isValid,
-                colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                shape = RoundedCornerShape(14.dp),
+        },
+        footer = {
+            // 底部单手工具栏 + 复仇出口
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 4.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("复仇开打", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
+                    ToolButton(
+                        YiJieIcons.Undo,
+                        if (model.mode == EditorMode.WALK_OPENING) "悔步" else "标准",
+                        onClick = { if (model.mode == EditorMode.WALK_OPENING) model.undoWalkMove() else model.resetStandard() },
+                        enabled = model.mode == EditorMode.SETUP_POSITION || model.walkMoves.isNotEmpty(),
+                    )
+                    ToolButton(YiJieIcons.Flip, "翻转", onClick = { model.flipBoard() })
+                    ToolButton(YiJieIcons.Hint, "破招", onClick = { model.runEngineCounter(1500L) }, enabled = model.isValid && !model.engineSearching)
+                    ToolButton(YiJieIcons.Study, "打谱", onClick = ::openInStudy, enabled = model.isValid)
+                }
+                val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
+                Button(
+                    onClick = ::openRevengeSpar,
+                    enabled = model.isValid,
+                    colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 8.dp else 10.dp),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("复仇开打", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
             }
-        }
-        // 复制 FEN 轻量尾条
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (model.mode == EditorMode.WALK_OPENING) "点选棋子走出对手野路子，随时点「破招」" else "点空位落子 · 点同子清除 · 拖出盘外删除",
-                fontSize = 11.sp,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "复制 FEN",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = ::copyFen)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-    }
+            // 复制 FEN 轻量尾条
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (model.mode == EditorMode.WALK_OPENING) "点选棋子走出对手野路子，随时点「破招」" else "点空位落子 · 点同子清除 · 拖出盘外删除",
+                    fontSize = 11.sp,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "复制 FEN",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = ::copyFen)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        },
+        singlePaneBoardReserve = 224.dp,
+    )
 }
 
 @Composable

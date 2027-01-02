@@ -57,6 +57,8 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.training.sparring.HumanLikePlayer
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -65,6 +67,7 @@ import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardScrollColumn
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.HighlightSealOverlay
@@ -143,88 +146,117 @@ private fun SparSetupView(vm: SparViewModel, modifier: Modifier) {
         }
     }
 
-    Column(modifier) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (s.fromPosition) {
-                BoardWithSidebar(maxBoardHeight = 270.dp) { bm ->
-                    XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
-                }
-                Spacer(Modifier.height(6.dp))
-                InfoLine(
-                    text = "从局面开打：${s.title.ifBlank { "自定义局面" }}" + (s.source.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
-                    accent = "已走 ${s.prefix.size} 手",
-                )
-            } else {
-                Spacer(Modifier.height(6.dp))
-                InfoLine(
-                    text = "标准开局陪练 · 赛后自动定位第一手脱谱与胜负转折点",
-                    accent = "${s.rank.label}${s.style.label}",
+    val adaptive = LocalAdaptiveLayout.current
+    val setupOptions: @Composable () -> Unit = {
+        if (s.fromPosition) {
+            Spacer(Modifier.height(6.dp))
+            InfoLine(
+                text = "从局面开打：${s.title.ifBlank { "自定义局面" }}" + (s.source.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                accent = "已走 ${s.prefix.size} 手",
+            )
+        } else {
+            Spacer(Modifier.height(6.dp))
+            InfoLine(
+                text = "标准开局陪练 · 赛后自动定位第一手脱谱与胜负转折点",
+                accent = "${s.rank.label}${s.style.label}",
+            )
+        }
+        SetupLabel("陪练段位")
+        ChoiceChips(Rank.entries, s.rank, { it.label }, { update(s.copy(rank = it)) })
+        SetupLabel("陪练风格")
+        ChoiceChips(Style.entries, s.style, { it.label }, { update(s.copy(style = it)) })
+        SetupLabel("实战棋钟")
+        ChoiceChips(ClockPreset.entries, s.clock, { it.label }, { update(s.copy(clock = it)) })
+        SetupLabel("我执")
+        val sides: List<Side?> = if (s.fromPosition) listOf(null, Side.RED, Side.BLACK) else listOf(Side.RED, Side.BLACK)
+        ChoiceChips(sides, s.userSide, { it?.let { side -> "执" + sideName(side) } ?: "轮走方（${sideName(pos.sideToMove)}）" }, { m.setup = s.copy(userSide = it) })
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("大漏防漏自查", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when {
+                        s.isExam -> "段位考核局强制关闭"
+                        proMode -> "走子亏 ≥2.5 分时暂停拦截，养成扫描反击习惯"
+                        else -> "走出严重漏着时暂停提醒，帮你养成扫雷习惯"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            SetupLabel("陪练段位")
-            ChoiceChips(Rank.entries, s.rank, { it.label }, { update(s.copy(rank = it)) })
-            SetupLabel("陪练风格")
-            ChoiceChips(Style.entries, s.style, { it.label }, { update(s.copy(style = it)) })
-            SetupLabel("实战棋钟")
-            ChoiceChips(ClockPreset.entries, s.clock, { it.label }, { update(s.copy(clock = it)) })
-            SetupLabel("我执")
-            val sides: List<Side?> = if (s.fromPosition) listOf(null, Side.RED, Side.BLACK) else listOf(Side.RED, Side.BLACK)
-            ChoiceChips(sides, s.userSide, { it?.let { side -> "执" + sideName(side) } ?: "轮走方（${sideName(pos.sideToMove)}）" }, { m.setup = s.copy(userSide = it) })
+            Switch(
+                checked = s.effectiveBlunderGuard,
+                onCheckedChange = { update(s.copy(blunderGuard = it)) },
+                enabled = !s.isExam,
+            )
+        }
+        if (proMode) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 6.dp),
+                    .padding(horizontal = 18.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("大漏防漏自查", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("竞技专注（隐藏实时胜率条）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        when {
-                            s.isExam -> "段位考核局强制关闭"
-                            proMode -> "走子亏 ≥2.5 分时暂停拦截，养成扫描反击习惯"
-                            else -> "走出严重漏着时暂停提醒，帮你养成扫雷习惯"
-                        },
+                        "Pro 专属：对局中隐藏侧边胜率条与胜率百分比，还原纯实战体感",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Switch(
-                    checked = s.effectiveBlunderGuard,
-                    onCheckedChange = { update(s.copy(blunderGuard = it)) },
-                    enabled = !s.isExam,
+                    checked = s.hideWdl,
+                    onCheckedChange = { update(s.copy(hideWdl = it)) },
                 )
             }
-            if (proMode) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("竞技专注（隐藏实时胜率条）", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Pro 专属：对局中隐藏侧边胜率条与胜率百分比，还原纯实战体感",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        }
+        Text(
+            styleNote(s.style),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+        )
+    }
+
+    if (s.fromPosition && adaptive.useTwoPaneBoard) {
+        AdaptiveBoardScaffold(
+            modifier = modifier,
+            hasSidebar = false,
+            header = {},
+            board = { maxBoard ->
+                BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
+                    XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
+                }
+            },
+            body = { setupOptions() },
+            footer = {
+                SealRow {
+                    SealButton("改从初始局面", { m.setup = SparSetup(rank = s.rank, style = s.style, blunderGuard = s.blunderGuard, clock = s.clock) }, Modifier.weight(1f), secondary = true)
+                    SealButton("开始对局", { m.start(s) }, Modifier.weight(1f))
+                }
+            },
+        )
+    } else {
+        AdaptiveCenteredBox(modifier, maxWidth = 840.dp) {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    if (s.fromPosition) {
+                        BoardWithSidebar(maxBoardHeight = 270.dp) { bm ->
+                            XiangqiBoard(position = pos, modifier = bm, orientation = orient, lastMove = record.lastMoveAt(record.size), interactive = false)
+                        }
                     }
-                    Switch(
-                        checked = s.hideWdl,
-                        onCheckedChange = { update(s.copy(hideWdl = it)) },
-                    )
+                    setupOptions()
+                }
+                SealRow {
+                    if (s.fromPosition) SealButton("改从初始局面", { m.setup = SparSetup(rank = s.rank, style = s.style, blunderGuard = s.blunderGuard, clock = s.clock) }, Modifier.weight(1f), secondary = true)
+                    SealButton("开始对局", { m.start(s) }, Modifier.weight(1f))
                 }
             }
-            Text(
-                styleNote(s.style),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-            )
-        }
-        SealRow {
-            if (s.fromPosition) SealButton("改从初始局面", { m.setup = SparSetup(rank = s.rank, style = s.style, blunderGuard = s.blunderGuard, clock = s.clock) }, Modifier.weight(1f), secondary = true)
-            SealButton("开始对局", { m.start(s) }, Modifier.weight(1f))
         }
     }
 }
@@ -305,19 +337,26 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
     val hideWdl = prefs.proMode && m.setup.hideWdl
     val userWin = if (hideWdl) null else m.eval?.redWdl?.redPercent()?.let { if (m.userSide == Side.RED) it else 100 - it }
     val alert = m.blunderAlert
-    Column(modifier) {
-        if (m.clockEnabled) {
-            ClockStrip(
-                topSide = m.orientation.opponent,
-                bottomSide = m.orientation,
-                userSide = m.userSide,
-                activeSide = if (m.clockActive) pos.sideToMove else null,
-                redMs = m.redClockMs,
-                blackMs = m.blackClockMs,
-                presetLabel = m.setup.clock.label,
-            )
-        }
-        BoardScrollColumn(Modifier.weight(1f), reserve = if (alert != null) 4.dp else 96.dp) { maxBoard ->
+    val adaptive = LocalAdaptiveLayout.current
+
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = !hideWdl,
+        singlePaneBoardReserve = if (alert != null) 4.dp else 96.dp,
+        header = {
+            if (m.clockEnabled) {
+                ClockStrip(
+                    topSide = m.orientation.opponent,
+                    bottomSide = m.orientation,
+                    userSide = m.userSide,
+                    activeSide = if (m.clockActive) pos.sideToMove else null,
+                    redMs = m.redClockMs,
+                    blackMs = m.blackClockMs,
+                    presetLabel = m.setup.clock.label,
+                )
+            }
+        },
+        board = { maxBoard ->
             BoardWithSidebar(
                 maxBoardHeight = maxBoard,
                 sidebar = if (hideWdl) null else ({ sm -> WdlBar(m.eval?.redWdl, sm, m.orientation) }),
@@ -340,6 +379,8 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
                     },
                 )
             }
+        },
+        body = {
             Spacer(Modifier.height(4.dp))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
@@ -383,32 +424,38 @@ private fun SparPlayView(vm: SparViewModel, modifier: Modifier) {
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 )
             }
-        }
-        if (alert != null) {
-            BlunderGuardBanner(
-                alert = alert,
-                onRetract = { m.retractBlunder() },
-                onShowThreat = { m.revealBlunderThreat() },
-                onInsist = { m.insistBlunder() },
-            )
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            if (!m.setup.isExam) {
-                ToolButton(YiJieIcons.Undo, "悔棋", onClick = { m.undo() }, enabled = !m.thinking && !m.checkingBlunder && m.record.size > m.prefixSize)
-                ToolButton(YiJieIcons.Hint, if (hintBusy) "计算中" else "提示", onClick = {
-                    scope.launch { hintBusy = true; try { m.hint(graph) } finally { hintBusy = false } }
-                }, enabled = m.userToMove && !hintBusy)
+        },
+        footer = {
+            if (alert != null) {
+                BlunderGuardBanner(
+                    alert = alert,
+                    onRetract = { m.retractBlunder() },
+                    onShowThreat = { m.revealBlunderThreat() },
+                    onInsist = { m.insistBlunder() },
+                )
             }
-            ToolButton(SparIcons.Draw, "求和", onClick = { m.offerDraw() }, enabled = !m.thinking && alert == null)
-            ToolButton(SparIcons.Resign, "认输", onClick = { confirmResign = true })
-            ToolButton(YiJieIcons.Flip, "翻转", onClick = { m.orientation = m.orientation.opponent })
-        }
-    }
+            ToolBar(Modifier.padding(bottom = if (adaptive.isShortHeight) 2.dp else 6.dp)) {
+                if (!m.setup.isExam) {
+                    ToolButton(YiJieIcons.Undo, "悔棋", onClick = { m.undo() }, enabled = !m.thinking && !m.checkingBlunder && m.record.size > m.prefixSize)
+                    ToolButton(YiJieIcons.Hint, if (hintBusy) "计算中" else "提示", onClick = {
+                        scope.launch { hintBusy = true; try { m.hint(graph) } finally { hintBusy = false } }
+                    }, enabled = m.userToMove && !hintBusy)
+                }
+                ToolButton(SparIcons.Draw, "求和", onClick = { m.offerDraw() }, enabled = !m.thinking && alert == null)
+                ToolButton(SparIcons.Resign, "认输", onClick = { confirmResign = true })
+                ToolButton(YiJieIcons.Flip, "翻转", onClick = { m.orientation = m.orientation.opponent })
+            }
+        },
+    )
     if (confirmResign) {
         AlertDialog(
             onDismissRequest = { confirmResign = false },
             title = { Text("认输") },
-            text = { Text(if (m.setup.isExam) "考核局认输记 0 分，确定吗？" else "确定认输并进入赛后复盘？") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(if (m.setup.isExam) "考核局认输记 0 分，确定吗？" else "确定认输并进入赛后复盘？")
+                }
+            },
             confirmButton = { TextButton(onClick = { confirmResign = false; m.resign() }) { Text("认输") } },
             dismissButton = { TextButton(onClick = { confirmResign = false }) { Text("继续下") } },
         )
@@ -454,150 +501,132 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
     val plyInfo = report?.plies?.getOrNull(reviewPly - 1)
     val postScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val adaptive = LocalAdaptiveLayout.current
+    val candidates = remember(m.report, m.deviation, m.fatal, m.savedGameId) { m.keyMistakes() }
+    var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
 
-    Column(modifier) {
-        Column(Modifier.weight(1f).verticalScroll(postScroll)) {
-            // 结果
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)) {
-                Text(
-                    when (score) { 1.0 -> "胜"; 0.0 -> "负"; 0.5 -> "和"; else -> "终局" } + " · " + resultReason(m.result),
-                    fontFamily = BrandKaiFamily, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                    color = when (score) { 1.0 -> ink; 0.0 -> scheme.onSurfaceVariant; else -> scheme.primary },
-                )
-                Text(
-                    "${m.setup.title.ifBlank { "陪练对局" }} · 陪练${m.setup.rank.label}${m.setup.style.label} · 你执${sideName(m.userSide)} · 共 ${m.record.size - m.prefixSize} 手" +
-                        (if (m.guardSaves > 0) " · 防漏 ${m.guardSaves} 次" else ""),
-                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                )
-            }
-            m.analysisProgress?.takeIf { report == null && !m.analysisFailed }?.let { (d, t) ->
-                Text("引擎复盘中 $d / $t …", style = MaterialTheme.typography.bodySmall, color = scheme.primary, modifier = Modifier.padding(horizontal = 18.dp))
-                LinearProgressIndicator(progress = { if (t > 0) d.toFloat() / t else 0f }, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
-            }
-            m.postError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) }
-
-            // 赛后顶部 C 位：一句话病根诊断
-            if (report != null) {
-                val diag = remember(report, m.userSide, m.deviation?.ply, tone, proMode) {
-                    CoachNarrator.diagnoseGame(
-                        report = report,
-                        userSide = m.userSide,
-                        offBookPly = m.deviation?.ply,
-                        offBookName = null,
-                        tone = tone,
-                        proMode = proMode,
-                    )
-                }
-                val diagAccent = if (diag.fatalPly != null) crimson else Color(0xFF3E8A68)
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(diagAccent.copy(alpha = 0.09f))
-                        .border(1.dp, diagAccent.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill("私教复盘 · ${tone.shortLabel}", color = diagAccent)
-                        Spacer(Modifier.weight(1f))
-                        if (diag.fatalPly != null) {
-                            TextButton(
-                                onClick = { m.reviewPly = diag.fatalPly },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            ) { Text("看第${diag.fatalPly}手 ›", fontSize = 12.sp) }
-                        }
-                    }
-                    Text(diag.headline, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
-                    Text(diag.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-
-            if (user != null) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCell("准确率", "${user.accuracy.toInt()}%", Modifier.weight(1f))
-                    if (proMode) {
-                        StatCell("平均损失", "${user.acpl}", Modifier.weight(1f))
-                    } else {
-                        StatCell("防漏救险", "${m.guardSaves}", Modifier.weight(1f))
-                    }
-                    StatCell("本局表现", user.performance.label, Modifier.weight(1f), valueColor = ink)
-                    StatCell("漏着", "${(user.counts[MoveBadge.MISTAKE] ?: 0) + (user.counts[MoveBadge.BLUNDER] ?: 0)}", Modifier.weight(1f))
-                }
-            }
-            if (report != null) {
-                EvalGraph(
-                    evals = report.evalCurve,
-                    currentPly = reviewPly,
-                    modifier = Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 14.dp),
-                    onSelectPly = { m.reviewPly = it },
-                )
-            }
-            BoardWithSidebar(maxBoardHeight = 340.dp) { bm ->
-                Box(bm) {
-                    XiangqiBoard(
-                        position = reviewPos,
-                        modifier = Modifier.fillMaxSize(),
-                        orientation = m.orientation,
-                        lastMove = m.record.lastMoveAt(reviewPly),
-                        arrows = listOfNotNull(
-                            plyInfo?.takeIf { it.badge.isError }?.bestMove
-                                ?.takeIf { reviewPly > 0 && m.record.positionAt(reviewPly - 1).isLegal(it) }
-                                ?.let { BoardArrow(it, ArrowKind.PRIMARY) },
-                        ),
-                        badges = listOfNotNull(plyInfo?.let { BoardBadge(it.move.to, it.badge) }),
-                        interactive = false,
-                    )
-                    HighlightSealOverlay(
-                        event = sealEvent,
-                        modifier = Modifier.fillMaxSize(),
-                        avoidSquare = m.record.lastMoveAt(reviewPly)?.to,
-                        orientation = m.orientation,
-                    )
-                }
-            }
-            MoveListStrip(
-                labels = (1..m.record.size).map { m.record.label(it) },
-                currentPly = reviewPly,
-                onSelectPly = { m.reviewPly = it },
-                badges = report?.plies?.associate { it.ply to it.badge }.orEmpty(),
+    val resultHeaderBlock: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 4.dp)) {
+            Text(
+                when (score) { 1.0 -> "胜"; 0.0 -> "负"; 0.5 -> "和"; else -> "终局" } + " · " + resultReason(m.result),
+                fontFamily = BrandKaiFamily,
+                fontSize = if (adaptive.isShortHeight) 20.sp else 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = when (score) { 1.0 -> ink; 0.0 -> scheme.onSurfaceVariant; else -> scheme.primary },
             )
-            plyInfo?.let { p ->
-                val coach = remember(report, reviewPly, tone, proMode) {
-                    report?.let { CoachNarrator.narratePly(it, reviewPly - 1, tone, proMode) }
-                }
-                InfoLine(
-                    text = coach?.let { "${it.headline}。${it.body}" } ?: ("第${p.ply}手 ${p.chinese}" + (p.explanation?.text?.let { " · $it" } ?: "")),
-                    accent = p.badge.label,
-                    accentColor = if (p.badge.isError) crimson else scheme.primary,
+            Text(
+                "${m.setup.title.ifBlank { "陪练对局" }} · 陪练${m.setup.rank.label}${m.setup.style.label} · 你执${sideName(m.userSide)} · 共 ${m.record.size - m.prefixSize} 手" +
+                    (if (m.guardSaves > 0) " · 防漏 ${m.guardSaves} 次" else ""),
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            )
+        }
+        m.analysisProgress?.takeIf { report == null && !m.analysisFailed }?.let { (d, t) ->
+            Text("引擎复盘中 $d / $t …", style = MaterialTheme.typography.bodySmall, color = scheme.primary, modifier = Modifier.padding(horizontal = 18.dp))
+            LinearProgressIndicator(progress = { if (t > 0) d.toFloat() / t else 0f }, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp))
+        }
+        m.postError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) }
+    }
+
+    val reviewSummaryBlock: @Composable () -> Unit = {
+        if (report != null) {
+            val diag = remember(report, m.userSide, m.deviation?.ply, tone, proMode) {
+                CoachNarrator.diagnoseGame(
+                    report = report,
+                    userSide = m.userSide,
+                    offBookPly = m.deviation?.ply,
+                    offBookName = null,
+                    tone = tone,
+                    proMode = proMode,
                 )
-                if (p.badge.isError && p.bestMove != null) {
-                    val best = runCatching { Notation.toChinese(Fen.parse(p.fenBefore, strict = false), p.bestMove!!) }.getOrNull()
-                    if (best != null) {
-                        InfoLine(
-                            text = "金色箭头为推荐正着：$best",
-                            accent = if (proMode) "-${(p.winDrop * 100).toInt()}%" else CoachNarrator.cpToShortLoss(p.cpLoss, p.cpLoss >= 1200),
-                        )
+            }
+            val diagAccent = if (diag.fatalPly != null) crimson else Color(0xFF3E8A68)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(diagAccent.copy(alpha = 0.09f))
+                    .border(1.dp, diagAccent.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill("私教复盘 · ${tone.shortLabel}", color = diagAccent)
+                    Spacer(Modifier.weight(1f))
+                    if (diag.fatalPly != null) {
+                        TextButton(
+                            onClick = { m.reviewPly = diag.fatalPly },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        ) { Text("看第${diag.fatalPly}手 ›", fontSize = 12.sp) }
                     }
                 }
+                Text(diag.headline, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+                Text(diag.body, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
-
-            DeviationCard(m) { m.reviewPly = it; scope.launch { postScroll.animateScrollTo(0) } }
-            FatalCard(m) { m.reviewPly = it; scope.launch { postScroll.animateScrollTo(0) } }
-            m.examOutcome?.let { ExamCard(it, score) }
-            m.mistakeResult?.let { r ->
-                InfoLine(
-                    text = "已收入错题：新建 ${r.created} 张 FSRS 错题卡" + (if (r.existing > 0) "，${r.existing} 张已在复习中" else "") + (if (r.skipped > 0) "，${r.skipped} 处无法建卡" else ""),
-                    accent = "去复习",
-                    modifier = Modifier.clickable { nav.open(NavRequest.Mastery(com.yijie.xiangqi.ui.nav.MasterySection.MISTAKES)) },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
         }
-        val candidates = remember(m.report, m.deviation, m.fatal, m.savedGameId) { m.keyMistakes() }
-        var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
-        ToolBar(Modifier.padding(bottom = 4.dp)) {
+        if (user != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCell("准确率", "${user.accuracy.toInt()}%", Modifier.weight(1f))
+                if (proMode) {
+                    StatCell("平均损失", "${user.acpl}", Modifier.weight(1f))
+                } else {
+                    StatCell("防漏救险", "${m.guardSaves}", Modifier.weight(1f))
+                }
+                StatCell("本局表现", user.performance.label, Modifier.weight(1f), valueColor = ink)
+                StatCell("漏着", "${(user.counts[MoveBadge.MISTAKE] ?: 0) + (user.counts[MoveBadge.BLUNDER] ?: 0)}", Modifier.weight(1f))
+            }
+        }
+        if (report != null) {
+            EvalGraph(
+                evals = report.evalCurve,
+                currentPly = reviewPly,
+                modifier = Modifier.fillMaxWidth().height(if (adaptive.isShortHeight) 68.dp else 84.dp).padding(horizontal = 14.dp),
+                onSelectPly = { m.reviewPly = it },
+            )
+        }
+    }
+
+    val reviewDetailsBlock: @Composable () -> Unit = {
+        MoveListStrip(
+            labels = (1..m.record.size).map { m.record.label(it) },
+            currentPly = reviewPly,
+            onSelectPly = { m.reviewPly = it },
+            badges = report?.plies?.associate { it.ply to it.badge }.orEmpty(),
+        )
+        plyInfo?.let { p ->
+            val coach = remember(report, reviewPly, tone, proMode) {
+                report?.let { CoachNarrator.narratePly(it, reviewPly - 1, tone, proMode) }
+            }
+            InfoLine(
+                text = coach?.let { "${it.headline}。${it.body}" } ?: ("第${p.ply}手 ${p.chinese}" + (p.explanation?.text?.let { " · $it" } ?: "")),
+                accent = p.badge.label,
+                accentColor = if (p.badge.isError) crimson else scheme.primary,
+            )
+            if (p.badge.isError && p.bestMove != null) {
+                val best = runCatching { Notation.toChinese(Fen.parse(p.fenBefore, strict = false), p.bestMove!!) }.getOrNull()
+                if (best != null) {
+                    InfoLine(
+                        text = "金色箭头为推荐正着：$best",
+                        accent = if (proMode) "-${(p.winDrop * 100).toInt()}%" else CoachNarrator.cpToShortLoss(p.cpLoss, p.cpLoss >= 1200),
+                    )
+                }
+            }
+        }
+        DeviationCard(m) { m.reviewPly = it; scope.launch { postScroll.animateScrollTo(0) } }
+        FatalCard(m) { m.reviewPly = it; scope.launch { postScroll.animateScrollTo(0) } }
+        m.examOutcome?.let { ExamCard(it, score) }
+        m.mistakeResult?.let { r ->
+            InfoLine(
+                text = "已收入错题：新建 ${r.created} 张 FSRS 错题卡" + (if (r.existing > 0) "，${r.existing} 张已在复习中" else "") + (if (r.skipped > 0) "，${r.skipped} 处无法建卡" else ""),
+                accent = "去复习",
+                modifier = Modifier.clickable { nav.open(NavRequest.Mastery(com.yijie.xiangqi.ui.nav.MasterySection.MISTAKES)) },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+
+    val postToolBar: @Composable () -> Unit = {
+        ToolBar(Modifier.padding(bottom = if (adaptive.isShortHeight) 2.dp else 4.dp)) {
             ToolButton(
                 YiJieIcons.Share,
                 "战报图",
@@ -644,9 +673,80 @@ private fun SparPostView(vm: SparViewModel, modifier: Modifier) {
                 m.backToSetup()
             })
         }
-        sharePayload?.let { payload ->
-            SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
+    }
+
+    if (adaptive.useTwoPaneBoard) {
+        AdaptiveBoardScaffold(
+            modifier = modifier,
+            hasSidebar = false,
+            scrollState = postScroll,
+            header = { resultHeaderBlock() },
+            board = { maxBoard ->
+                BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
+                    Box(bm) {
+                        XiangqiBoard(
+                            position = reviewPos,
+                            modifier = Modifier.fillMaxSize(),
+                            orientation = m.orientation,
+                            lastMove = m.record.lastMoveAt(reviewPly),
+                            arrows = listOfNotNull(
+                                plyInfo?.takeIf { it.badge.isError }?.bestMove
+                                    ?.takeIf { reviewPly > 0 && m.record.positionAt(reviewPly - 1).isLegal(it) }
+                                    ?.let { BoardArrow(it, ArrowKind.PRIMARY) },
+                            ),
+                            badges = listOfNotNull(plyInfo?.let { BoardBadge(it.move.to, it.badge) }),
+                            interactive = false,
+                        )
+                        HighlightSealOverlay(
+                            event = sealEvent,
+                            modifier = Modifier.fillMaxSize(),
+                            avoidSquare = m.record.lastMoveAt(reviewPly)?.to,
+                            orientation = m.orientation,
+                        )
+                    }
+                }
+            },
+            body = {
+                reviewSummaryBlock()
+                reviewDetailsBlock()
+            },
+            footer = { postToolBar() },
+        )
+    } else {
+        Column(modifier) {
+            Column(Modifier.weight(1f).verticalScroll(postScroll)) {
+                resultHeaderBlock()
+                reviewSummaryBlock()
+                BoardWithSidebar(maxBoardHeight = if (adaptive.isSinglePaneWide) (adaptive.singlePaneWideMaxBoardHeightDp()?.dp ?: 460.dp) else 340.dp) { bm ->
+                    Box(bm) {
+                        XiangqiBoard(
+                            position = reviewPos,
+                            modifier = Modifier.fillMaxSize(),
+                            orientation = m.orientation,
+                            lastMove = m.record.lastMoveAt(reviewPly),
+                            arrows = listOfNotNull(
+                                plyInfo?.takeIf { it.badge.isError }?.bestMove
+                                    ?.takeIf { reviewPly > 0 && m.record.positionAt(reviewPly - 1).isLegal(it) }
+                                    ?.let { BoardArrow(it, ArrowKind.PRIMARY) },
+                            ),
+                            badges = listOfNotNull(plyInfo?.let { BoardBadge(it.move.to, it.badge) }),
+                            interactive = false,
+                        )
+                        HighlightSealOverlay(
+                            event = sealEvent,
+                            modifier = Modifier.fillMaxSize(),
+                            avoidSquare = m.record.lastMoveAt(reviewPly)?.to,
+                            orientation = m.orientation,
+                        )
+                    }
+                }
+                reviewDetailsBlock()
+            }
+            postToolBar()
         }
+    }
+    sharePayload?.let { payload ->
+        SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
     }
 }
 

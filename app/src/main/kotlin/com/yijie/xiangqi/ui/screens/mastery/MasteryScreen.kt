@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.data.settings.Settings
 import com.yijie.xiangqi.data.user.MasterySnapshot
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
@@ -91,13 +93,16 @@ fun MasteryScreen(
         BackHandler { onBack() }
     }
 
+    val adaptive = LocalAdaptiveLayout.current
     Column(modifier.fillMaxSize()) {
         val s = snapshot
         ScreenHeader("段位成长", subtitle(section, s, settings), onBack = onBack) {
-            if (s != null) RankSeal(MasteryLogic.sealLabel(s.currentRank), lit = true, size = 38.dp, fontSize = 13.sp)
+            if (s != null) RankSeal(MasteryLogic.sealLabel(s.currentRank), lit = true, size = if (adaptive.isShortHeight) 32.dp else 38.dp, fontSize = if (adaptive.isShortHeight) 12.sp else 13.sp)
         }
-        SectionBar(section) { section = it }
-        Box(Modifier.weight(1f).padding(top = 4.dp)) {
+        AdaptiveCenteredBox(maxWidth = if (adaptive.windowWidthDp >= 600) 840.dp else null) {
+            SectionBar(section, compact = adaptive.isShortHeight) { section = it }
+        }
+        AdaptiveCenteredBox(Modifier.weight(1f).padding(top = if (adaptive.isShortHeight) 2.dp else 4.dp), maxWidth = 840.dp) {
             AnimatedContent(section, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "mastery-section") { sec ->
                 when (sec) {
                     MasterySection.OVERVIEW -> MasteryOverview(
@@ -128,7 +133,7 @@ private fun subtitle(section: MasterySection, s: MasterySnapshot?, settings: Set
 
 /** 顶部分区切换条（与 Tab 4「进阶实战」SegmentedTabs 风格统一）。 */
 @Composable
-private fun SectionBar(selected: MasterySection, onSelect: (MasterySection) -> Unit) {
+private fun SectionBar(selected: MasterySection, compact: Boolean = false, onSelect: (MasterySection) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -146,7 +151,7 @@ private fun SectionBar(selected: MasterySection, onSelect: (MasterySection) -> U
             Box(
                 Modifier
                     .weight(1f)
-                    .height(38.dp)
+                    .height(if (compact) 32.dp else 38.dp)
                     .clip(RoundedCornerShape(13.dp))
                     .background(bg)
                     .clickable(role = Role.Tab) { onSelect(sec) },
@@ -156,7 +161,7 @@ private fun SectionBar(selected: MasterySection, onSelect: (MasterySection) -> U
                     sec.label(),
                     color = if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     fontFamily = BrandKaiFamily,
-                    fontSize = 15.sp,
+                    fontSize = if (compact) 14.sp else 15.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                 )

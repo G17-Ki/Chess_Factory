@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,12 +63,14 @@ import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
 import com.yijie.xiangqi.training.explain.StepNoteSource
 import com.yijie.xiangqi.training.explain.StepQuality
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
@@ -235,246 +238,256 @@ internal fun CourseTreeQuizPane(
     val fraction = if (snap.totalTestableCount <= 0) 1f else (snap.passedCount.toFloat() / snap.totalTestableCount).coerceIn(0f, 1f)
     val isWaitingInput = pendingCheckpoint == null && (snap.phase == QuizPhase.USER_TURN || snap.phase == QuizPhase.ALREADY_PASSED_PROMPT)
     val isFinishedCard = snap.phase == QuizPhase.VARIATION_FINISHED || snap.phase == QuizPhase.GROUP_FINISHED || snap.phase == QuizPhase.LESSON_ALL_PASSED
+    val adaptive = LocalAdaptiveLayout.current
 
-    Column(Modifier.fillMaxSize()) {
-        // 顶栏严格零剧透：绝不含变例名、目标招法名或性质徽标
-        ScreenHeader(
-            title = LessonTreeQuizEngine.formatQuizHeaderTitle(lesson, userSide),
-            subtitle = LessonTreeQuizEngine.formatQuizHeaderSubtitle(
-                passedCount = snap.passedCount,
-                totalTestableCount = snap.totalTestableCount,
-                skippedOnePlyCount = snap.skippedOnePlyCount,
-                groupIndex = snap.treeIndex,
-                groupCount = snap.forest.trees.size,
-                mode = snap.mode,
-            ),
-            onBack = onExit,
-        ) {
-            StatusPill(
-                text = if (userSide == Side.RED) "执红 ⇄" else "执黑 ⇄",
-                color = if (userSide == Side.RED) crimson else indigo,
-                modifier = Modifier.clickable(role = Role.Button) {
-                    onSwitchSide(userSide.opponent)
-                },
-            )
-            Spacer(Modifier.width(4.dp))
-            StatusPill(
-                text = "${snap.passedCount}/${snap.totalTestableCount} ▾",
-                color = if (snap.phase == QuizPhase.LESSON_ALL_PASSED) emerald else scheme.tertiary,
-                modifier = Modifier.clickable(role = Role.Button) {
-                    showChecklistSheet = true
-                },
-            )
-        }
-
-        // 顶部细进度条
-        LinearProgressIndicator(
-            progress = { fraction },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(50)),
-            color = emerald,
-            trackColor = scheme.onSurface.copy(alpha = 0.10f),
-            drawStopIndicator = {},
-        )
-
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val boardMax = if (isFinishedCard) {
-                (maxHeight * 0.42f).coerceIn(190.dp, 260.dp)
-            } else {
-                (maxHeight * 0.49f).coerceIn(220.dp, 310.dp)
+    AdaptiveBoardScaffold(
+        hasSidebar = false,
+        scrollableSinglePane = false,
+        scrollableTwoPaneBody = false,
+        header = {
+            // 顶栏严格零剧透：绝不含变例名、目标招法名或性质徽标；4C-P3-1 收紧右侧胶囊内边距与标题字号确保零省略
+            ScreenHeader(
+                title = LessonTreeQuizEngine.formatQuizHeaderTitle(lesson, userSide),
+                subtitle = LessonTreeQuizEngine.formatQuizHeaderSubtitle(
+                    passedCount = snap.passedCount,
+                    totalTestableCount = snap.totalTestableCount,
+                    skippedOnePlyCount = snap.skippedOnePlyCount,
+                    groupIndex = snap.treeIndex,
+                    groupCount = snap.forest.trees.size,
+                    mode = snap.mode,
+                ),
+                onBack = onExit,
+                compactTitle = true,
+            ) {
+                StatusPill(
+                    text = if (userSide == Side.RED) "执红 ⇄" else "执黑 ⇄",
+                    color = if (userSide == Side.RED) crimson else indigo,
+                    horizontalPadding = 7.dp,
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        onSwitchSide(userSide.opponent)
+                    },
+                )
+                Spacer(Modifier.width(4.dp))
+                StatusPill(
+                    text = "${snap.passedCount}/${snap.totalTestableCount} ▾",
+                    color = if (snap.phase == QuizPhase.LESSON_ALL_PASSED) emerald else scheme.tertiary,
+                    horizontalPadding = 7.dp,
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        showChecklistSheet = true
+                    },
+                )
             }
-            Column(Modifier.fillMaxSize()) {
-                BoardWithSidebar(maxBoardHeight = boardMax) { m ->
-                    val arrows = listOfNotNull(snap.hintArrow?.let { BoardArrow(it, ArrowKind.PRIMARY) })
-                    val badges = snap.lastUserMoveVerdict
-                        ?.takeIf { v ->
-                            !isFinishedCard && (v.ply == snap.path.size || (v.quality.isWarning && v.ply == snap.path.size - 1))
-                        }
-                        ?.let { v ->
-                            val overwritten = v.ply < snap.path.size && snap.lastMove?.to == v.move.to
-                            if (overwritten) emptyList()
-                            else listOf(BoardBadge(v.move.to, stepQualityToBoardBadge(v.quality)))
-                        }
-                        .orEmpty()
-                    XiangqiBoard(
-                        position = snap.currentPosition,
-                        modifier = m,
-                        orientation = userSide,
-                        lastMove = snap.lastMove,
-                        arrows = arrows,
-                        badges = badges,
-                        selectableSide = if (isWaitingInput) userSide else null,
-                        interactive = isWaitingInput,
-                        state = boardState,
-                        onIllegalMove = { feedback.error() },
-                        onMove = { mv ->
-                            val prevPos = snap.currentPosition
-                            val res = engine.submitUserMove(mv)
-                            when {
-                                res.isError -> {
-                                    feedback.error()
+
+            // 顶部细进度条
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (adaptive.isShortHeight) 10.dp else 16.dp, vertical = 2.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = emerald,
+                trackColor = scheme.onSurface.copy(alpha = 0.10f),
+                drawStopIndicator = {},
+            )
+        },
+        singlePaneBoardHeightProvider = { viewport ->
+            if (isFinishedCard) {
+                adaptive.singlePaneStudyBoardBudgetDp(viewport.value, 0.42f, 190f, 260f).dp
+            } else {
+                adaptive.singlePaneStudyBoardBudgetDp(viewport.value, 0.49f, 220f, 310f).dp
+            }
+        },
+        board = { boardMax ->
+            BoardWithSidebar(maxBoardHeight = boardMax) { m ->
+                val arrows = listOfNotNull(snap.hintArrow?.let { BoardArrow(it, ArrowKind.PRIMARY) })
+                val badges = snap.lastUserMoveVerdict
+                    ?.takeIf { v ->
+                        !isFinishedCard && (v.ply == snap.path.size || (v.quality.isWarning && v.ply == snap.path.size - 1))
+                    }
+                    ?.let { v ->
+                        val overwritten = v.ply < snap.path.size && snap.lastMove?.to == v.move.to
+                        if (overwritten) emptyList()
+                        else listOf(BoardBadge(v.move.to, stepQualityToBoardBadge(v.quality)))
+                    }
+                    .orEmpty()
+                XiangqiBoard(
+                    position = snap.currentPosition,
+                    modifier = m,
+                    orientation = userSide,
+                    lastMove = snap.lastMove,
+                    arrows = arrows,
+                    badges = badges,
+                    selectableSide = if (isWaitingInput) userSide else null,
+                    interactive = isWaitingInput,
+                    state = boardState,
+                    onIllegalMove = { feedback.error() },
+                    onMove = { mv ->
+                        val prevPos = snap.currentPosition
+                        val res = engine.submitUserMove(mv)
+                        when {
+                            res.isError -> {
+                                feedback.error()
+                            }
+                            res.moved != null -> {
+                                val q = res.snapshot.lastUserMoveVerdict?.quality ?: StepQuality.GOOD
+                                feedback.move(prevPos, res.moved)
+                                // Cycle 4C（FB-005）：踩入 ⚠️/❌ 绝不播放欢快叮咚，改播低沉柔和警示音
+                                if (q.isWarning) {
+                                    feedback.warning()
+                                } else {
+                                    feedback.success()
                                 }
-                                res.moved != null -> {
-                                    val q = res.snapshot.lastUserMoveVerdict?.quality ?: StepQuality.GOOD
-                                    feedback.move(prevPos, res.moved)
-                                    // Cycle 4C（FB-005）：踩入 ⚠️/❌ 绝不播放欢快叮咚，改播低沉柔和警示音
-                                    if (q.isWarning) {
-                                        feedback.warning()
-                                    } else {
-                                        feedback.success()
-                                    }
-                                    if (res.newlyPassedVarIds.isNotEmpty()) {
-                                        persistNewlyPassed(
-                                            res.newlyPassedVarIds,
-                                            hadWrong = res.snapshot.stepWrongCount > 0,
-                                            usedHint = false,
-                                        )
-                                        syncCheckpoint(res.snapshot)
-                                    }
-                                }
-                                else -> {
-                                    // 善意提示（对称起手或已默通分支）：绝不报刺耳错误音效
+                                if (res.newlyPassedVarIds.isNotEmpty()) {
+                                    persistNewlyPassed(
+                                        res.newlyPassedVarIds,
+                                        hadWrong = res.snapshot.stepWrongCount > 0,
+                                        usedHint = false,
+                                    )
+                                    syncCheckpoint(res.snapshot)
                                 }
                             }
-                            snap = res.snapshot
+                            else -> {
+                                // 善意提示（对称起手或已默通分支）：绝不报刺耳错误音效
+                            }
+                        }
+                        snap = res.snapshot
+                    },
+                )
+            }
+        },
+        body = {
+            // 步数条：仅展示已走步，严格隐藏分叉角标与未来步；点击任意历史步无损回退
+            MoveListStrip(
+                labels = snap.notation,
+                currentPly = snap.notation.size,
+                onSelectPly = { targetPly ->
+                    if (targetPly < snap.path.size && !isFinishedCard) {
+                        snap = engine.rewindToPly(targetPly).snapshot
+                    }
+                },
+                branchCounts = emptyMap(),
+            )
+
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(noteScroll)
+                    .padding(horizontal = if (adaptive.isShortHeight) 10.dp else 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (snap.phase) {
+                    QuizPhase.LESSON_ALL_PASSED -> AllPassedSummaryCard(
+                        lesson = lesson,
+                        lessonVars = lessonVars,
+                        snap = snap,
+                        elapsedMs = elapsedMs,
+                        fsrsAdded = fsrsAdded,
+                        collecting = coursesVm.collecting,
+                        emerald = emerald,
+                        crimson = crimson,
+                        indigo = indigo,
+                        onAddFsrs = {
+                            fsrsAdded = true
+                            val targetVars = if (snap.wrongVarIds.isNotEmpty()) {
+                                lessonVars.filter { it.id in snap.wrongVarIds }
+                            } else {
+                                snap.forest.trees.flatMap { it.testableVars }
+                            }
+                            val label = if (snap.wrongVarIds.isNotEmpty()) "错步变招" else "本讲变招"
+                            coursesVm.collectVariationsToFsrs(lesson, targetVars, userSide, label)
+                        },
+                        onSwitchSide = { onSwitchSide(userSide.opponent) },
+                        onRestart = {
+                            fsrsAdded = false
+                            elapsedOffsetMs = 0L
+                            startedAt = System.currentTimeMillis()
+                            finishedAt = 0L
+                            coursesVm.clearTreeQuizCheckpoint(lesson.id, userSide, mode)
+                            snap = engine.restart().snapshot
+                        },
+                        onExit = onExit,
+                    )
+                    QuizPhase.GROUP_FINISHED -> GroupFinishedCard(
+                        snap = snap,
+                        emerald = emerald,
+                        crimson = crimson,
+                        onNextGroup = {
+                            snap = engine.advanceToNextGroup().snapshot
                         },
                     )
+                    QuizPhase.VARIATION_FINISHED -> VariationFinishedCard(
+                        snap = snap,
+                        emerald = emerald,
+                        crimson = crimson,
+                        indigo = indigo,
+                        onNextFork = {
+                            snap = engine.jumpToNextUnfinishedFork().snapshot
+                        },
+                        onStudyVariation = onOpenVariationStudy,
+                    )
+                    QuizPhase.OPPONENT_TURN,
+                    QuizPhase.USER_TURN,
+                    QuizPhase.ALREADY_PASSED_PROMPT,
+                    -> ActiveQuizCards(
+                        snap = snap,
+                        crimson = crimson,
+                        emerald = emerald,
+                        amber = amber,
+                        indigo = indigo,
+                        onUndoUserMove = { snap = engine.undoLastUserMove().snapshot },
+                        onConfirmReplay = {
+                            val prevPos = snap.currentPosition
+                            val res = engine.confirmReplayCompletedBranch()
+                            res.moved?.let { feedback.move(prevPos, it) }
+                            snap = res.snapshot
+                        },
+                        onHint = { snap = engine.requestHint().snapshot },
+                    )
                 }
-
-                // 步数条：仅展示已走步，严格隐藏分叉角标与未来步；点击任意历史步无损回退
-                MoveListStrip(
-                    labels = snap.notation,
-                    currentPly = snap.notation.size,
-                    onSelectPly = { targetPly ->
-                        if (targetPly < snap.path.size && !isFinishedCard) {
-                            snap = engine.rewindToPly(targetPly).snapshot
-                        }
-                    },
-                    branchCounts = emptyMap(),
-                )
-
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(noteScroll)
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    when (snap.phase) {
-                        QuizPhase.LESSON_ALL_PASSED -> AllPassedSummaryCard(
-                            lesson = lesson,
-                            lessonVars = lessonVars,
-                            snap = snap,
-                            elapsedMs = elapsedMs,
-                            fsrsAdded = fsrsAdded,
-                            collecting = coursesVm.collecting,
-                            emerald = emerald,
-                            crimson = crimson,
-                            indigo = indigo,
-                            onAddFsrs = {
-                                fsrsAdded = true
-                                val targetVars = if (snap.wrongVarIds.isNotEmpty()) {
-                                    lessonVars.filter { it.id in snap.wrongVarIds }
-                                } else {
-                                    snap.forest.trees.flatMap { it.testableVars }
-                                }
-                                val label = if (snap.wrongVarIds.isNotEmpty()) "错步变招" else "本讲变招"
-                                coursesVm.collectVariationsToFsrs(lesson, targetVars, userSide, label)
-                            },
-                            onSwitchSide = { onSwitchSide(userSide.opponent) },
-                            onRestart = {
-                                fsrsAdded = false
-                                elapsedOffsetMs = 0L
-                                startedAt = System.currentTimeMillis()
-                                finishedAt = 0L
-                                coursesVm.clearTreeQuizCheckpoint(lesson.id, userSide, mode)
-                                snap = engine.restart().snapshot
-                            },
-                            onExit = onExit,
-                        )
-                        QuizPhase.GROUP_FINISHED -> GroupFinishedCard(
-                            snap = snap,
-                            emerald = emerald,
-                            crimson = crimson,
-                            onNextGroup = {
-                                snap = engine.advanceToNextGroup().snapshot
-                            },
-                        )
-                        QuizPhase.VARIATION_FINISHED -> VariationFinishedCard(
-                            snap = snap,
-                            emerald = emerald,
-                            crimson = crimson,
-                            indigo = indigo,
-                            onNextFork = {
-                                snap = engine.jumpToNextUnfinishedFork().snapshot
-                            },
-                            onStudyVariation = onOpenVariationStudy,
-                        )
-                        QuizPhase.OPPONENT_TURN,
-                        QuizPhase.USER_TURN,
-                        QuizPhase.ALREADY_PASSED_PROMPT,
-                        -> ActiveQuizCards(
-                            snap = snap,
-                            crimson = crimson,
-                            emerald = emerald,
-                            amber = amber,
-                            indigo = indigo,
-                            onUndoUserMove = { snap = engine.undoLastUserMove().snapshot },
-                            onConfirmReplay = {
-                                val prevPos = snap.currentPosition
-                                val res = engine.confirmReplayCompletedBranch()
-                                res.moved?.let { feedback.move(prevPos, it) }
-                                snap = res.snapshot
-                            },
-                            onHint = { snap = engine.requestHint().snapshot },
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
+                Spacer(Modifier.height(6.dp))
             }
-        }
-
-        // 底部精简工具栏（新增无损「悔一步」）
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(
-                YiJieIcons.Undo,
-                "悔一步",
-                onClick = { snap = engine.undoLastUserMove().snapshot },
-                enabled = snap.canUndoUserMove && !isFinishedCard && pendingCheckpoint == null,
-            )
-            if (isWaitingInput || snap.phase == QuizPhase.OPPONENT_TURN) {
+        },
+        footer = {
+            // 底部精简工具栏（新增无损「悔一步」）
+            ToolBar(Modifier.padding(bottom = if (adaptive.isShortHeight) 2.dp else 6.dp)) {
                 ToolButton(
-                    YiJieIcons.Hint,
-                    "提示",
-                    onClick = { snap = engine.requestHint().snapshot },
-                    enabled = isWaitingInput,
+                    YiJieIcons.Undo,
+                    "悔一步",
+                    onClick = { snap = engine.undoLastUserMove().snapshot },
+                    enabled = snap.canUndoUserMove && !isFinishedCard && pendingCheckpoint == null,
                 )
+                if (isWaitingInput || snap.phase == QuizPhase.OPPONENT_TURN) {
+                    ToolButton(
+                        YiJieIcons.Hint,
+                        "提示",
+                        onClick = { snap = engine.requestHint().snapshot },
+                        enabled = isWaitingInput,
+                    )
+                }
+                ToolButton(
+                    YiJieIcons.Flip,
+                    if (userSide == Side.RED) "换执黑" else "换执红",
+                    onClick = { onSwitchSide(userSide.opponent) },
+                )
+                ToolButton(
+                    YiJieIcons.Restart,
+                    "重头考",
+                    onClick = {
+                        fsrsAdded = false
+                        elapsedOffsetMs = 0L
+                        startedAt = System.currentTimeMillis()
+                        finishedAt = 0L
+                        pendingCheckpoint = null
+                        coursesVm.clearTreeQuizCheckpoint(lesson.id, userSide, mode)
+                        snap = engine.restart().snapshot
+                    },
+                )
+                ToolButton(YiJieIcons.Back, "工作台", onClick = onExit)
             }
-            ToolButton(
-                YiJieIcons.Flip,
-                if (userSide == Side.RED) "换执黑" else "换执红",
-                onClick = { onSwitchSide(userSide.opponent) },
-            )
-            ToolButton(
-                YiJieIcons.Restart,
-                "重头考",
-                onClick = {
-                    fsrsAdded = false
-                    elapsedOffsetMs = 0L
-                    startedAt = System.currentTimeMillis()
-                    finishedAt = 0L
-                    pendingCheckpoint = null
-                    coursesVm.clearTreeQuizCheckpoint(lesson.id, userSide, mode)
-                    snap = engine.restart().snapshot
-                },
-            )
-            ToolButton(YiJieIcons.Back, "工作台", onClick = onExit)
-        }
-    }
+        },
+    )
 
     // 未完断点恢复弹窗
     pendingCheckpoint?.let { cp ->
@@ -487,11 +500,13 @@ internal fun CourseTreeQuizPane(
             },
             title = { Text("发现未完进度 · 第${lesson.number}讲") },
             text = {
-                Text(
-                    "上次$sideLabel$modeTag 已默通 ${cp.passedVarIds.size}/${snap.totalTestableCount} 变（已用时 ${OpeningLogic.durationText(cp.elapsedMs)}），是否从上次断点继续？",
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "上次$sideLabel$modeTag 已默通 ${cp.passedVarIds.size}/${snap.totalTestableCount} 变（已用时 ${OpeningLogic.durationText(cp.elapsedMs)}），是否从上次断点继续？",
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
             },
             confirmButton = {
                 Button(
@@ -528,6 +543,7 @@ internal fun CourseTreeQuizPane(
         ModalBottomSheet(
             onDismissRequest = { showChecklistSheet = false },
             sheetState = sheetState,
+            sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
         ) {
             Column(
                 Modifier
@@ -544,10 +560,13 @@ internal fun CourseTreeQuizPane(
                             fontWeight = FontWeight.Bold,
                             color = scheme.onSurface,
                         )
+                        // 4C-P3-3：精炼为单行防 411dp 屏末尾孤字折行
                         Text(
-                            "已默通变招可一键直达精读；未默通变招严格打码零剧透",
+                            "已默通可直达精读；未默通严格打码防剧透",
                             fontSize = 12.sp,
                             color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     StatusPill(
@@ -557,7 +576,7 @@ internal fun CourseTreeQuizPane(
                 }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().height(360.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = adaptive.sheetListMaxHeightDp.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(entries, key = { e -> if (e.isPassed) "p:${e.variation?.id}" else "u:${e.displayNumber}" }) { entry ->

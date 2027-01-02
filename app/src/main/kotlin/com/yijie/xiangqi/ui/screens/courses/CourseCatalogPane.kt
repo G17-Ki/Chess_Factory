@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseSeries
 import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.screens.study.StudyIcons
@@ -65,6 +67,7 @@ internal fun CourseCatalogPane(
     onBack: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val adaptive = LocalAdaptiveLayout.current
     val chapterAccent = redSideAccent()
     val emerald = if (scheme.surface.luminance() > 0.5f) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
     val lessons = vm.lessonsFor(series.id)
@@ -98,121 +101,155 @@ internal fun CourseCatalogPane(
             )
         }
 
-        // 顶部紧凑进度条 + 本地视频状态提示（不抢占首屏目录展示空间）
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            LinearProgressIndicator(
-                progress = { stats.varFraction },
-                modifier = Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)),
-                color = emerald,
-                trackColor = scheme.onSurface.copy(alpha = 0.10f),
-                drawStopIndicator = {},
-            )
-            Text(
-                "已学 ${stats.learnedVarCount}/${stats.variationCount} 变 · ${stats.completedLessonCount}/${stats.lessonCount} 讲",
-                fontSize = 11.sp,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-        studyVm.videoFolderError?.let { err ->
-            Text(
-                err,
-                fontSize = 11.sp,
-                color = scheme.error,
-                maxLines = 2,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-            )
-        }
-
-        // 单行讲次搜索框
-        OutlinedTextField(
-            value = vm.catalogQuery,
-            onValueChange = { vm.catalogQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            leadingIcon = { Icon(StudyIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            placeholder = { Text("搜索讲次、布局或章节（如 08、屏风马）", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = {
-                if (vm.catalogQuery.isNotEmpty()) {
-                    TextButton(onClick = { vm.catalogQuery = "" }) { Text("清除", fontSize = 12.sp) }
-                }
-            },
-        )
-
-        // 8 卷横向快速定位（无任何段位或步数过滤）
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            item("ch-all") {
-                FilterChip(
-                    selected = vm.catalogChapter == null,
-                    onClick = { vm.catalogChapter = null },
-                    label = { Text("全部(${lessons.size})", fontSize = 12.sp) },
-                )
-            }
-            items(chapters, key = { it }) { ch ->
-                val count = chapterCounts[ch] ?: 0
-                FilterChip(
-                    selected = vm.catalogChapter == ch,
-                    onClick = { vm.catalogChapter = if (vm.catalogChapter == ch) null else ch },
-                    label = { Text("$ch($count)", fontSize = 12.sp) },
-                )
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 18.dp),
-        ) {
-            if (filtered.isEmpty()) {
-                item("empty") {
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 1080.dp) {
+            Column(Modifier.fillMaxSize()) {
+                // 顶部紧凑进度条 + 本地视频状态提示（不抢占首屏目录展示空间）
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { stats.varFraction },
+                        modifier = Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)),
+                        color = emerald,
+                        trackColor = scheme.onSurface.copy(alpha = 0.10f),
+                        drawStopIndicator = {},
+                    )
                     Text(
-                        "未找到匹配「${vm.catalogQuery}」的讲次，清空关键词即可浏览全部 ${lessons.size} 讲。",
-                        style = MaterialTheme.typography.bodyMedium,
+                        "已学 ${stats.learnedVarCount}/${stats.variationCount} 变 · ${stats.completedLessonCount}/${stats.lessonCount} 讲",
+                        fontSize = 11.sp,
                         color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
+                        maxLines = 1,
                     )
                 }
-            }
-            grouped.forEach { (chapter, list) ->
-                val chapterIndex = chapters.indexOf(chapter).coerceAtLeast(0)
-                item(key = "header-$chapter") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "第${chapterIndex + 1}卷 · $chapter",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = chapterAccent,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
+                studyVm.videoFolderError?.let { err ->
+                    Text(
+                        err,
+                        fontSize = 11.sp,
+                        color = scheme.error,
+                        maxLines = 2,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    )
+                }
+
+                // 单行讲次搜索框
+                OutlinedTextField(
+                    value = vm.catalogQuery,
+                    onValueChange = { vm.catalogQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    leadingIcon = { Icon(StudyIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    placeholder = { Text("搜索讲次、布局或章节（如 08、屏风马）", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = {
+                        if (vm.catalogQuery.isNotEmpty()) {
+                            TextButton(onClick = { vm.catalogQuery = "" }) { Text("清除", fontSize = 12.sp) }
+                        }
+                    },
+                )
+
+                // 8 卷横向快速定位（无任何段位或步数过滤）
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    item("ch-all") {
+                        FilterChip(
+                            selected = vm.catalogChapter == null,
+                            onClick = { vm.catalogChapter = null },
+                            label = { Text("全部(${lessons.size})", fontSize = 12.sp) },
                         )
-                        Text("${list.size} 讲", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                    }
+                    items(chapters, key = { it }) { ch ->
+                        val count = chapterCounts[ch] ?: 0
+                        FilterChip(
+                            selected = vm.catalogChapter == ch,
+                            onClick = { vm.catalogChapter = if (vm.catalogChapter == ch) null else ch },
+                            label = { Text("$ch($count)", fontSize = 12.sp) },
+                        )
                     }
                 }
-                items(list, key = { it.id }) { lesson ->
-                    val lVars = vm.varsForLesson(lesson.id)
-                    val progress = CourseProgressLogic.lessonProgress(lesson, lVars, settings.learnedCourseVars, settings.watchedLessons)
-                    val maxPly = lVars.maxOfOrNull { it.line.moves.size } ?: 0
-                    val isLast = settings.lastLessonId == lesson.id
-                    CatalogLessonRow(
-                        lesson = lesson,
-                        progress = progress,
-                        maxPly = maxPly,
-                        isLast = isLast,
-                        hasVideo = studyVm.videoFor(lesson) != null,
-                        onClick = { onOpenLesson(lesson) },
-                    )
+
+                val cols = adaptive.catalogColumns.coerceAtLeast(1)
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 18.dp),
+                ) {
+                    if (filtered.isEmpty()) {
+                        item("empty") {
+                            Text(
+                                "未找到匹配「${vm.catalogQuery}」的讲次，清空关键词即可浏览全部 ${lessons.size} 讲。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(24.dp),
+                            )
+                        }
+                    }
+                    grouped.forEach { (chapter, list) ->
+                        val chapterIndex = chapters.indexOf(chapter).coerceAtLeast(0)
+                        item(key = "header-$chapter") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "第${chapterIndex + 1}卷 · $chapter",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = chapterAccent,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text("${list.size} 讲", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                            }
+                        }
+                        if (cols <= 1) {
+                            items(list, key = { it.id }) { lesson ->
+                                val lVars = vm.varsForLesson(lesson.id)
+                                val progress = CourseProgressLogic.lessonProgress(lesson, lVars, settings.learnedCourseVars, settings.watchedLessons)
+                                val maxPly = lVars.maxOfOrNull { it.line.moves.size } ?: 0
+                                val isLast = settings.lastLessonId == lesson.id
+                                CatalogLessonRow(
+                                    lesson = lesson,
+                                    progress = progress,
+                                    maxPly = maxPly,
+                                    isLast = isLast,
+                                    hasVideo = studyVm.videoFor(lesson) != null,
+                                    onClick = { onOpenLesson(lesson) },
+                                )
+                            }
+                        } else {
+                            items(list.chunked(cols), key = { chunk -> "row-${chunk.first().id}" }) { rowLessons ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    rowLessons.forEach { lesson ->
+                                        val lVars = vm.varsForLesson(lesson.id)
+                                        val progress = CourseProgressLogic.lessonProgress(lesson, lVars, settings.learnedCourseVars, settings.watchedLessons)
+                                        val maxPly = lVars.maxOfOrNull { it.line.moves.size } ?: 0
+                                        val isLast = settings.lastLessonId == lesson.id
+                                        CatalogLessonRow(
+                                            lesson = lesson,
+                                            progress = progress,
+                                            maxPly = maxPly,
+                                            isLast = isLast,
+                                            hasVideo = studyVm.videoFor(lesson) != null,
+                                            onClick = { onOpenLesson(lesson) },
+                                            modifier = Modifier.weight(1f),
+                                            outerPadding = false,
+                                        )
+                                    }
+                                    repeat(cols - rowLessons.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -265,6 +302,8 @@ private fun CatalogLessonRow(
     isLast: Boolean,
     hasVideo: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    outerPadding: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val crimson = redSideAccent()
@@ -273,9 +312,9 @@ private fun CatalogLessonRow(
     val isPrinciple = progress.total == 0
 
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .then(if (outerPadding) Modifier.padding(horizontal = 12.dp, vertical = 3.dp) else Modifier)
             .clip(shape)
             .background(
                 when {

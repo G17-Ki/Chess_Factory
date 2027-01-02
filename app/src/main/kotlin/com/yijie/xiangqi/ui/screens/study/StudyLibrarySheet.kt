@@ -58,7 +58,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.GameSummary
 import com.yijie.xiangqi.data.user.UserGameEntity
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -87,10 +87,15 @@ fun StudyLibrarySheet(
     onDismiss: () -> Unit,
     initialTab: Int = 0,
 ) {
+    val adaptive = LocalAdaptiveLayout.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var tab by rememberSaveable { mutableStateOf(initialTab.coerceIn(0, 2)) }
-    val height = LocalConfiguration.current.screenHeightDp.dp * 0.86f
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+    val height = (adaptive.windowHeightDp * 0.82f).coerceIn(260f, 640f).dp
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
+    ) {
         Column(Modifier.fillMaxWidth().height(height)) {
             PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                 listOf("我的棋谱", "名局库", "全能导入").forEachIndexed { i, t ->
@@ -110,9 +115,14 @@ fun StudyLibrarySheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MasterLibrarySheet(vm: StudyViewModel, onDismiss: () -> Unit) {
+    val adaptive = LocalAdaptiveLayout.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val height = LocalConfiguration.current.screenHeightDp.dp * 0.86f
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+    val height = (adaptive.windowHeightDp * 0.82f).coerceIn(260f, 640f).dp
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
+    ) {
         Column(Modifier.fillMaxWidth().height(height)) {
             Text("名局库 · 进阶", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 18.dp, top = 2.dp))
             Text(
@@ -372,13 +382,16 @@ private fun ImportEntryCard(vm: StudyViewModel, e: ImportEntry, onOpened: () -> 
 @Composable
 private fun PasteDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
+    val adaptive = LocalAdaptiveLayout.current
+    val maxFieldH = (adaptive.windowHeightDp * 0.36f).coerceIn(110f, 280f).dp
+    val minFieldH = if (adaptive.isShortHeight) 96.dp else 160.dp
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("粘贴棋谱") },
         text = {
             OutlinedTextField(
                 value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 320.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = minFieldH, max = maxFieldH),
                 placeholder = { Text("例如：\n1. 炮二平五 马8进7\n2. 马二进三 车9平8\n或 PGN / FEN") },
             )
         },

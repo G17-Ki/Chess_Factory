@@ -38,12 +38,13 @@ import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.PuzzleKinds
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.share.SharePosterPayload
 import com.yijie.xiangqi.ui.share.SharePosterSheet
 import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardScrollColumn
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -64,16 +65,28 @@ private fun kindLabel(kind: String): String = when (kind) {
 
 @Composable
 fun PuzzlePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        // Tab 4 战术顶栏清晰双切：专项精练 | 连杀排雷（零新底栏 Tab）
+    val adaptive = LocalAdaptiveLayout.current
+    val toggle: @Composable () -> Unit = {
         PuzzleSubModeToggle(
             selected = vm.puzzleSubMode,
             onSelect = { vm.puzzleSubMode = it },
         )
+    }
+    if (adaptive.useTwoPaneBoard) {
+        // 双栏态将「专项精练 | 连杀排雷」双切收入右区顶部，把 100% 纵高让给左侧大棋盘
         if (vm.puzzleSubMode == 1) {
-            SurvivalRushPane(vm, store, Modifier.weight(1f).fillMaxWidth())
+            SurvivalRushPane(vm, store, modifier, twoPaneTopHeader = toggle)
         } else {
-            PuzzlePracticePane(vm, store, Modifier.weight(1f).fillMaxWidth())
+            PuzzlePracticePane(vm, store, modifier, twoPaneTopHeader = toggle)
+        }
+    } else {
+        Column(modifier) {
+            toggle()
+            if (vm.puzzleSubMode == 1) {
+                SurvivalRushPane(vm, store, Modifier.weight(1f).fillMaxWidth())
+            } else {
+                PuzzlePracticePane(vm, store, Modifier.weight(1f).fillMaxWidth())
+            }
         }
     }
 }
@@ -122,7 +135,12 @@ private fun PuzzleSubModeToggle(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modifier: Modifier = Modifier) {
+private fun PuzzlePracticePane(
+    vm: SparViewModel,
+    store: SparProgressStore,
+    modifier: Modifier = Modifier,
+    twoPaneTopHeader: (@Composable () -> Unit)? = null,
+) {
     val pm = vm.puzzles
     val graph = LocalDataGraph.current
     val feedback = LocalGameFeedback.current
@@ -162,12 +180,21 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
     val ink = redSideAccent()
     val scroll = rememberScrollState()
     val finished = pm.status != PuzzleModel.Status.SOLVING
+    val adaptive = LocalAdaptiveLayout.current
     // 切新题回顶；完成后棋盘动态收紧以同屏容纳全盘 10×9 与结果操作，不再把棋盘顶部顶出视口
     LaunchedEffect(pm.puzzle?.id) {
         scroll.scrollTo(0)
     }
-    Column(modifier) {
-        BoardScrollColumn(Modifier.weight(1f), reserve = if (finished) 252.dp else 150.dp, scroll = scroll) { maxBoard ->
+
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = false,
+        singlePaneBoardReserve = if (finished) 252.dp else 150.dp,
+        scrollState = scroll,
+        header = {
+            if (adaptive.useTwoPaneBoard) {
+                twoPaneTopHeader?.invoke()
+            }
             if (showFilters || p == null) {
                 ChoiceChips(PuzzleKindFilter.entries, pm.kind, { it.label }, { pm.chooseKind(it); newPuzzle() })
                 Spacer(Modifier.height(4.dp))
@@ -177,8 +204,7 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
                 })
                 Spacer(Modifier.height(4.dp))
             }
-            // 题目信息
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (adaptive.isShortHeight) 10.dp else 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p != null) {
                     val kLabel = kindLabel(p.kind)
                     StatusPill("$kLabel · ${p.rating}", color = ink)
@@ -191,11 +217,13 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
                     "棋理标签：" + p.themes.take(6).joinToString("、"),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 2.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        },
+        board = { maxBoard ->
             when {
                 vm.kbError != null -> Text(vm.kbError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
                 p == null -> Text(pm.loadError ?: if (pm.loading) "正在读取题库…" else "正在出题…", modifier = Modifier.padding(18.dp), color = scheme.onSurfaceVariant)
@@ -225,120 +253,126 @@ private fun PuzzlePracticePane(vm: SparViewModel, store: SparProgressStore, modi
                             },
                         )
                     }
-                    if (pm.record.size > 0) {
-                        MoveListStrip(labels = (1..pm.record.size).map { pm.record.label(it) }, currentPly = pm.record.size, onSelectPly = {})
-                    }
-                    val headline = when (pm.status) {
-                        PuzzleModel.Status.SOLVED -> "解题成功"
-                        PuzzleModel.Status.REVEALED -> "已揭晓答案"
-                        PuzzleModel.Status.SOLVING -> if (pm.verifying) "引擎复核中…" else if (pm.userToMove) "轮到你走：找出最强着" else "对方应着…"
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                }
+            }
+        },
+        body = {
+            if (p != null) {
+                if (pm.record.size > 0) {
+                    MoveListStrip(labels = (1..pm.record.size).map { pm.record.label(it) }, currentPly = pm.record.size, onSelectPly = {})
+                }
+                val headline = when (pm.status) {
+                    PuzzleModel.Status.SOLVED -> "解题成功"
+                    PuzzleModel.Status.REVEALED -> "已揭晓答案"
+                    PuzzleModel.Status.SOLVING -> if (pm.verifying) "引擎复核中…" else if (pm.userToMove) "轮到你走：找出最强着" else "对方应着…"
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        headline,
+                        fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        color = when (pm.status) { PuzzleModel.Status.SOLVED -> ink; PuzzleModel.Status.REVEALED -> scheme.onSurfaceVariant; else -> scheme.onSurface },
+                    )
+                    if (finished) {
+                        val delta = pm.ratingDelta
                         Text(
-                            headline,
-                            fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                            color = when (pm.status) { PuzzleModel.Status.SOLVED -> ink; PuzzleModel.Status.REVEALED -> scheme.onSurfaceVariant; else -> scheme.onSurface },
+                            buildString {
+                                append("等级分 ${pm.rating}")
+                                if (delta != null) append(if (delta >= 0) "（+$delta）" else "（$delta）")
+                                if (pm.wrong > 0) append(" · 错${pm.wrong}")
+                                if (pm.usedHint) append(" · 提示")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                        if (finished) {
-                            val delta = pm.ratingDelta
-                            Text(
-                                buildString {
-                                    append("等级分 ${pm.rating}")
-                                    if (delta != null) append(if (delta >= 0) "（+$delta）" else "（$delta）")
-                                    if (pm.wrong > 0) append(" · 错${pm.wrong}")
-                                    if (pm.usedHint) append(" · 提示")
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
                     }
-                    pm.message?.let {
+                }
+                pm.message?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp),
+                    )
+                }
+                if (finished) {
+                    val note = if (LocalAppPreferences.current.proMode) pm.fsrsNote else (pm.plainReviewNote ?: pm.fsrsNote)
+                    note?.let {
                         Text(
                             it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 2,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 18.dp),
+                            modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 2.dp),
                         )
                     }
-                    if (finished) {
-                        val note = if (LocalAppPreferences.current.proMode) pm.fsrsNote else (pm.plainReviewNote ?: pm.fsrsNote)
-                        note?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-                            )
-                        }
-                        var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (pm.status == PuzzleModel.Status.SOLVED) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val lastMv = pm.record.lastMoveAt(pm.record.size)
-                                        val before = if (pm.record.size > 0) pm.record.positionAt(pm.record.size - 1) else null
-                                        sharePayload = SharePosterPayload.fromStrike(
-                                            title = p.title.ifBlank { "${kindLabel(p.kind)}破局" },
-                                            subtitle = "${kindLabel(p.kind)}专题 · 战术等级分 ${pm.rating}",
-                                            sealTitle = if (p.kind == PuzzleKinds.MATE) "绝杀收官" else "妙手破局",
-                                            sealSubtitle = "战术题战报",
-                                            position = pm.position,
-                                            orientation = pm.solverSide,
-                                            fatalMove = lastMv,
-                                            badge = MoveBadge.BRILLIANT,
-                                            tags = listOfNotNull(
-                                                "等级分 ${pm.rating}",
-                                                if (pm.wrong == 0 && !pm.usedHint) "一次通关" else "错 ${pm.wrong} 次",
-                                                p.mate?.let { "$it 步绝杀" },
-                                            ),
-                                            coachQuote = p.explanation.ifBlank { "关键一击精准入局，战术嗅觉越来越敏锐！" },
-                                            beforePosition = before,
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("分享战报图", maxLines = 1)
-                                }
-                            }
-                            FilledTonalButton(
-                                onClick = { sameThemePuzzle() },
-                                enabled = kb != null && !pm.verifying,
+                    var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (adaptive.isShortHeight) 10.dp else 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (pm.status == PuzzleModel.Status.SOLVED) {
+                            OutlinedButton(
+                                onClick = {
+                                    val lastMv = pm.record.lastMoveAt(pm.record.size)
+                                    val before = if (pm.record.size > 0) pm.record.positionAt(pm.record.size - 1) else null
+                                    sharePayload = SharePosterPayload.fromStrike(
+                                        title = p.title.ifBlank { "${kindLabel(p.kind)}破局" },
+                                        subtitle = "${kindLabel(p.kind)}专题 · 战术等级分 ${pm.rating}",
+                                        sealTitle = if (p.kind == PuzzleKinds.MATE) "绝杀收官" else "妙手破局",
+                                        sealSubtitle = "战术题战报",
+                                        position = pm.position,
+                                        orientation = pm.solverSide,
+                                        fatalMove = lastMv,
+                                        badge = MoveBadge.BRILLIANT,
+                                        tags = listOfNotNull(
+                                            "等级分 ${pm.rating}",
+                                            if (pm.wrong == 0 && !pm.usedHint) "一次通关" else "错 ${pm.wrong} 次",
+                                            p.mate?.let { "$it 步绝杀" },
+                                        ),
+                                        coachQuote = p.explanation.ifBlank { "关键一击精准入局，战术嗅觉越来越敏锐！" },
+                                        beforePosition = before,
+                                    )
+                                },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("同类型再练 1 题", maxLines = 1)
+                                Text("分享战报图", maxLines = 1)
                             }
                         }
-                        sharePayload?.let { payload ->
-                            SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
+                        FilledTonalButton(
+                            onClick = { sameThemePuzzle() },
+                            enabled = kb != null && !pm.verifying,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("同类型再练 1 题", maxLines = 1)
                         }
+                    }
+                    sharePayload?.let { payload ->
+                        SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(SparIcons.List, "筛选", onClick = { showFilters = !showFilters }, selected = showFilters)
-            ToolButton(YiJieIcons.Hint, "提示", onClick = { pm.hint() }, enabled = pm.userToMove)
-            ToolButton(SparIcons.Reveal, "答案", onClick = { pm.reveal() }, enabled = p != null && pm.status == PuzzleModel.Status.SOLVING && !pm.verifying)
-            ToolButton(YiJieIcons.Restart, "重做", onClick = { pm.retry() }, enabled = p != null && !pm.verifying)
-            ToolButton(SparIcons.Skip, if (p != null && pm.status == PuzzleModel.Status.SOLVING) "跳过" else "下一题", onClick = { newPuzzle() }, enabled = kb != null && !pm.verifying)
-        }
-    }
+        },
+        footer = {
+            ToolBar(Modifier.padding(bottom = if (adaptive.isShortHeight) 2.dp else 6.dp)) {
+                ToolButton(SparIcons.List, "筛选", onClick = { showFilters = !showFilters }, selected = showFilters)
+                ToolButton(YiJieIcons.Hint, "提示", onClick = { pm.hint() }, enabled = pm.userToMove)
+                ToolButton(SparIcons.Reveal, "答案", onClick = { pm.reveal() }, enabled = p != null && pm.status == PuzzleModel.Status.SOLVING && !pm.verifying)
+                ToolButton(YiJieIcons.Restart, "重做", onClick = { pm.retry() }, enabled = p != null && !pm.verifying)
+                ToolButton(SparIcons.Skip, if (p != null && pm.status == PuzzleModel.Status.SOLVING) "跳过" else "下一题", onClick = { newPuzzle() }, enabled = kb != null && !pm.verifying)
+            }
+        },
+    )
 }

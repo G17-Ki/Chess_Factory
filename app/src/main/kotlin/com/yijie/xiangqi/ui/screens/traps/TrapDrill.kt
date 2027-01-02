@@ -2,6 +2,7 @@ package com.yijie.xiangqi.ui.screens.traps
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -47,6 +50,7 @@ import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.InfoLine
@@ -150,30 +154,55 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
     val boardBadges = listOfNotNull(lastMove?.let { m -> listBadges[c.record.size]?.let { BoardBadge(m.to, it) } })
     val hints = if (c.phase == DrillPhase.AWAIT_USER && c.hintLevel >= 1) setOfNotNull(c.hintMove?.from) else emptySet()
 
-    Column(modifier.fillMaxSize()) {
-        // ---------------------------------------------------------------- 顶部 HUD
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(cleanTrapTitle(c.trap.name), fontFamily = BrandKaiFamily, fontSize = 19.sp, color = scheme.onSurface, maxLines = 1)
-                Text(
-                    "${session.title} · 第 ${session.index + 1}/${session.tasks.size} 题 · ${c.role.title}",
-                    fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1,
-                )
+    val adaptive = LocalAdaptiveLayout.current
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = live && c.finished,
+        header = {
+            // ---------------------------------------------------------------- 顶部 HUD
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = if (adaptive.isShortHeight) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        cleanTrapTitle(c.trap.name),
+                        fontFamily = BrandKaiFamily,
+                        fontSize = if (adaptive.isShortHeight) 17.sp else 19.sp,
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Text(
+                        "${session.title} · 第 ${session.index + 1}/${session.tasks.size} 题 · ${c.role.title}",
+                        fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1,
+                    )
+                }
+                StatBlock("得分", "${session.score}", Modifier.padding(horizontal = 6.dp))
+                StatBlock("连击", "${session.streak}", color = if (session.streak >= 3) crimson else scheme.primary)
             }
-            StatBlock("得分", "${session.score}", Modifier.padding(horizontal = 8.dp))
-            StatBlock("连击", "${session.streak}", color = if (session.streak >= 3) crimson else scheme.primary)
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrapChip("对手 ${vm.opponentRank.label}", true, { vm.cycleOpponentRank() }, accent = scheme.tertiary)
-            if (c.role == TrapRole.ACTIVE) TrapChip("上当：${vm.baitMode.label}", vm.baitMode != BaitMode.RANDOM, { vm.cycleBaitMode() })
-            Spacer(Modifier.weight(1f))
-            TrapChip("−", false, { vm.setTimeLimit(settings.reflexTimeLimitSec - 1) })
-            Text("限时 ${settings.reflexTimeLimitSec}s", fontSize = 13.sp, color = scheme.onSurface)
-            TrapChip("＋", false, { vm.setTimeLimit(settings.reflexTimeLimitSec + 1) })
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            PromptPanel(c, remaining, crimson)
-            BoardWithSidebar(sidebar = if (live && c.finished) ({ m -> WdlBar(analysis?.redWdl, m, script.userSide) }) else null) { m ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 3.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TrapChip("对手 ${vm.opponentRank.label}", true, { vm.cycleOpponentRank() }, accent = scheme.tertiary)
+                if (c.role == TrapRole.ACTIVE) TrapChip("上当：${vm.baitMode.label}", vm.baitMode != BaitMode.RANDOM, { vm.cycleBaitMode() })
+                TrapChip("−", false, { vm.setTimeLimit(settings.reflexTimeLimitSec - 1) })
+                Text("限时 ${settings.reflexTimeLimitSec}s", fontSize = 13.sp, color = scheme.onSurface)
+                TrapChip("＋", false, { vm.setTimeLimit(settings.reflexTimeLimitSec + 1) })
+            }
+        },
+        board = { maxBoard ->
+            if (!adaptive.useTwoPaneBoard) {
+                PromptPanel(c, remaining, crimson)
+            }
+            BoardWithSidebar(
+                maxBoardHeight = maxBoard,
+                sidebar = if (live && c.finished) ({ m -> WdlBar(analysis?.redWdl, m, script.userSide) }) else null,
+            ) { m ->
                 Box(m) {
                     XiangqiBoard(
                         position = pos,
@@ -200,6 +229,11 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
                     )
                 }
             }
+        },
+        body = {
+            if (adaptive.useTwoPaneBoard) {
+                PromptPanel(c, remaining, crimson)
+            }
             Spacer(Modifier.height(4.dp))
             MoveListStrip(
                 labels = (1..c.record.size).map { c.record.label(it) },
@@ -210,24 +244,27 @@ private fun DrillBoard(vm: TrapLabViewModel, session: DrillSession, c: DrillCont
             if (c.finished) ResultPanel(vm, session, c)
             if (analysis != null) InfoLine(analysis.summary() ?: "推演中…", accent = "实时", accentColor = scheme.tertiary)
             Spacer(Modifier.height(8.dp))
-        }
-        // ---------------------------------------------------------------- 底部操作栏
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
-                ToolButton(YiJieIcons.Undo, "退出", onClick = { vm.back() })
-                ToolButton(YiJieIcons.Hint, "提示", onClick = { scope.launch { c.hint(engine) } }, enabled = c.phase == DrillPhase.AWAIT_USER)
-                ToolButton(YiJieIcons.Restart, "重练", onClick = { vm.retry() })
-                ToolButton(YiJieIcons.Decisive, "分析", onClick = { live = !live }, selected = live, enabled = c.finished)
+        },
+        footer = {
+            // ---------------------------------------------------------------- 底部操作栏
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 4.dp else 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
+                    ToolButton(YiJieIcons.Undo, "退出", onClick = { vm.back() })
+                    ToolButton(YiJieIcons.Hint, "提示", onClick = { scope.launch { c.hint(engine) } }, enabled = c.phase == DrillPhase.AWAIT_USER)
+                    ToolButton(YiJieIcons.Restart, "重练", onClick = { vm.retry() })
+                    ToolButton(YiJieIcons.Decisive, "分析", onClick = { live = !live }, selected = live, enabled = c.finished)
+                }
+                val last = session.index + 1 >= session.tasks.size
+                PrimaryAction(
+                    if (c.finished) (if (last) "总结" else "下一题") else "跳过",
+                    YiJieIcons.Next,
+                    onClick = { vm.next() },
+                    color = if (c.finished) scheme.primary else scheme.outline,
+                )
             }
-            val last = session.index + 1 >= session.tasks.size
-            PrimaryAction(
-                if (c.finished) (if (last) "总结" else "下一题") else "跳过",
-                YiJieIcons.Next,
-                onClick = { vm.next() },
-                color = if (c.finished) scheme.primary else scheme.outline,
-            )
-        }
-    }
+        },
+        singlePaneBoardReserve = 140.dp,
+    )
 }
 
 @Composable
@@ -369,35 +406,37 @@ private fun ResultPanel(vm: TrapLabViewModel, session: DrillSession, c: DrillCon
 private fun SessionSummary(vm: TrapLabViewModel, session: DrillSession, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val crimson = cinnabar()
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(28.dp))
-            Text("本轮完成", fontFamily = BrandKaiFamily, fontSize = 30.sp, color = scheme.primary)
-            Text(session.title, fontSize = 13.sp, color = scheme.onSurfaceVariant)
-            Spacer(Modifier.height(18.dp))
-            SectionCard("战绩") {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    StatBlock("得分", "${session.score}")
-                    StatBlock("正确率", "${(session.accuracy * 100).toInt()}%", color = if (session.accuracy >= 0.8f) scheme.tertiary else crimson)
-                    StatBlock("最佳连击", "${session.bestStreak}")
-                    StatBlock("尝试 / 通过", "${session.attempts}/${session.solved}")
+    AdaptiveCenteredBox(modifier.fillMaxSize(), maxWidth = 760.dp) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(28.dp))
+                Text("本轮完成", fontFamily = BrandKaiFamily, fontSize = 30.sp, color = scheme.primary)
+                Text(session.title, fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.height(18.dp))
+                SectionCard("战绩") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        StatBlock("得分", "${session.score}")
+                        StatBlock("正确率", "${(session.accuracy * 100).toInt()}%", color = if (session.accuracy >= 0.8f) scheme.tertiary else crimson)
+                        StatBlock("最佳连击", "${session.bestStreak}")
+                        StatBlock("尝试 / 通过", "${session.attempts}/${session.solved}")
+                    }
                 }
-            }
-            SectionCard("题目") {
-                session.tasks.forEach { t ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SideDot(t.role.userSide(t.trap))
-                        Spacer(Modifier.width(8.dp))
-                        Text(cleanTrapTitle(t.trap.name), fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
-                        val rec = (t.trap.id to t.role) in session.submitted
-                        Text(if (rec) "已记入复习" else t.role.tag, fontSize = 12.sp, color = if (rec) scheme.tertiary else scheme.onSurfaceVariant)
+                SectionCard("题目") {
+                    session.tasks.forEach { t ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SideDot(t.role.userSide(t.trap))
+                            Spacer(Modifier.width(8.dp))
+                            Text(cleanTrapTitle(t.trap.name), fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
+                            val rec = (t.trap.id to t.role) in session.submitted
+                            Text(if (rec) "已记入复习" else t.role.tag, fontSize = 12.sp, color = if (rec) scheme.tertiary else scheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryAction("返回飞刀库", YiJieIcons.Traps, onClick = { vm.back() }, modifier = Modifier.weight(1f))
-            PrimaryAction("再练一轮", YiJieIcons.Restart, onClick = { vm.restartSession() }, modifier = Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryAction("返回飞刀库", YiJieIcons.Traps, onClick = { vm.back() }, modifier = Modifier.weight(1f))
+                PrimaryAction("再练一轮", YiJieIcons.Restart, onClick = { vm.restartSession() }, modifier = Modifier.weight(1f))
+            }
         }
     }
 }

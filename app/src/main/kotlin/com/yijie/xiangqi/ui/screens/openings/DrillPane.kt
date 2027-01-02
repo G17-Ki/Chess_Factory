@@ -46,11 +46,14 @@ import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
 import com.yijie.xiangqi.training.fsrs.Rating
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -308,185 +311,214 @@ internal fun DrillPane(model: OpeningsModel, page: OpeningsPage.Drill, onBack: (
         is DrillScope.Entity -> s.entity.name
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val boardMax = maxHeight * 0.47f
-        Column(Modifier.fillMaxSize()) {
-            val dailyLimit = model.settings.dailyNewCardLimit
-            val learnedNew = model.learnedNewOpeningToday
-            val quotaReached = page.scope is DrillScope.Due && learnedNew >= dailyLimit && model.openingNew() > 0
-            PaneHeader(
-                title,
-                when (phase) {
-                    DrillPhase.LOADING -> "正在排队…"
-                    DrillPhase.EMPTY -> if (page.scope is DrillScope.Due) "今日新卡 $learnedNew/$dailyLimit" else "暂无卡片"
-                    DrillPhase.SUMMARY -> if (page.scope is DrillScope.Due) "本组完成 · 今日新卡 $learnedNew/$dailyLimit" else "本组完成"
-                    else -> "第 ${index + 1}/${queue.size} 张 · ${item?.card?.title.orEmpty()}" + if (item?.flipped == true || item?.card?.mirrored == true) " · 镜像" else ""
-                },
-                onBack,
-            ) {
-                if (reflex && phase == DrillPhase.ANSWER) {
-                    CountdownRing(remainingMs.toFloat() / limitMs, "${(remainingMs + 999) / 1000}")
-                } else if (item != null && phase != DrillPhase.SUMMARY) {
-                    StatusPill(if (userSide == Side.RED) "执红" else "执黑", color = sideAccent(userSide))
-                }
-            }
+    val adaptive = LocalAdaptiveLayout.current
+    val dailyLimit = model.settings.dailyNewCardLimit
+    val learnedNew = model.learnedNewOpeningToday
+    val quotaReached = page.scope is DrillScope.Due && learnedNew >= dailyLimit && model.openingNew() > 0
+
+    val headerBlock: @Composable () -> Unit = {
+        PaneHeader(
+            title,
             when (phase) {
-                DrillPhase.LOADING -> LoadingBox("正在从 FSRS 取卡…", Modifier.weight(1f))
-                DrillPhase.EMPTY -> Column(Modifier.weight(1f).fillMaxWidth().padding(top = 24.dp)) {
-                    val batch = lastBatch
-                    if (page.scope is DrillScope.Due && batch != null && batch.newQuotaExhausted) {
-                        NoteBlock(
-                            "今日新卡配额已达 ${batch.learnedNewToday}/${batch.dailyNewLimit}，避免过载",
-                            "今日到期复习已清空！为防止明天复习爆仓，系统已暂缓其余 ${batch.totalNewAvailable} 张未学新卡的释放。精力充沛时可手动加练。",
-                            accent = OpeningColors.Pine,
-                        )
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            SmallAction(
-                                "手动加练 5 张新卡",
-                                onClick = {
-                                    practice = false
-                                    extraNewRequest = 5
-                                    round++
-                                },
-                                icon = YiJieIcons.Play,
-                                color = OpeningColors.Ochre,
-                                filled = true,
-                            )
-                            SmallAction(
-                                "调整每日上限",
-                                onClick = { nav.open(NavRequest.Mastery(MasterySection.SETTINGS, settingsTab = "TRAINING")) },
-                                color = OpeningColors.Indigo,
-                            )
-                        }
-                    } else {
-                        NoteBlock(
-                            "今日无到期开局卡",
-                            if (page.scope is DrillScope.Entity) "这条线没有可背的卡（可能已剪枝，或你执的一方在此线无应着）。"
-                            else "所有开局卡都还没到复习时间。可以去「课程」或「骨架速背」学新变化，或在「武器库」启用业5~业9 推荐套餐。",
-                            accent = OpeningColors.Pine,
-                        )
-                    }
-                }
-                DrillPhase.SUMMARY -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    SummaryView(stats, wrongItems, practice)
-                    if (!practice && quotaReached && model.openingDue() == 0) {
-                        NoteBlock(
-                            "今日新卡配额已达 $learnedNew/$dailyLimit，避免过载",
-                            "到期复习已清空，另有 ${model.openingNew()} 张未学新卡待后续按天消化。",
-                            accent = OpeningColors.Pine,
-                        )
-                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                            SmallAction(
-                                "手动加练 5 张新卡",
-                                onClick = {
-                                    practice = false
-                                    extraNewRequest = 5
-                                    round++
-                                },
-                                icon = YiJieIcons.Play,
-                                color = OpeningColors.Ochre,
-                                filled = true,
-                            )
-                        }
-                    }
-                }
-                else -> if (item != null && pos != null) {
-                    val ref = refutation
-                    val wrongMove = ref?.wrong?.takeIf { phase == DrillPhase.WRONG && pos.isLegal(it) }
-                    val showWrongBoard = wrongMove != null
-                    val shownPos = if (wrongMove != null) pos.copy().also { it.makeMove(wrongMove) } else pos
-                    val expected = item.expectedMove
-                    val arrows = buildList {
-                        if (phase == DrillPhase.WRONG) {
-                            ref?.reply?.let { add(BoardArrow(it, ArrowKind.THREAT)) }
-                            add(BoardArrow(expected, ArrowKind.PRIMARY))
-                        } else if (hint && (phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY)) {
-                            add(BoardArrow(expected, ArrowKind.PRIMARY))
-                        }
-                    }
-                    val badges = if (phase == DrillPhase.CORRECT) lastCorrectMove?.let { listOf(BoardBadge(it.to, MoveBadge.GOOD)) }.orEmpty() else emptyList()
-                    BoardWithSidebar(maxBoardHeight = boardMax) { m ->
-                        XiangqiBoard(
-                            position = if (phase == DrillPhase.CORRECT && lastCorrectMove != null) pos.copy().also { it.makeMove(lastCorrectMove!!) } else shownPos,
-                            modifier = m,
-                            orientation = userSide,
-                            lastMove = when {
-                                phase == DrillPhase.CORRECT -> lastCorrectMove
-                                showWrongBoard -> wrongMove
-                                else -> null
-                            },
-                            arrows = arrows,
-                            badges = badges,
-                            selectableSide = userSide,
-                            interactive = phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY,
-                            blind = blind && phase != DrillPhase.WRONG,
-                            state = rememberBoardState(),
-                            onIllegalMove = { feedback.error() },
-                            onMove = { onBoardMove(it) },
-                        )
-                    }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        val quotaHint = if (page.scope is DrillScope.Due && !practice) "今日新卡 $learnedNew/$dailyLimit" else null
-                        DrillNotes(phase, item, pos, ref, timedOutNow, hint, lastRating, practice, quotaHint)
-                    }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
+                DrillPhase.LOADING -> "正在排队…"
+                DrillPhase.EMPTY -> if (page.scope is DrillScope.Due) "今日新卡 $learnedNew/$dailyLimit" else "暂无卡片"
+                DrillPhase.SUMMARY -> if (page.scope is DrillScope.Due) "本组完成 · 今日新卡 $learnedNew/$dailyLimit" else "本组完成"
+                else -> "第 ${index + 1}/${queue.size} 张 · ${item?.card?.title.orEmpty()}" + if (item?.flipped == true || item?.card?.mirrored == true) " · 镜像" else ""
+            },
+            onBack,
+        ) {
+            if (reflex && phase == DrillPhase.ANSWER) {
+                CountdownRing(remainingMs.toFloat() / limitMs, "${(remainingMs + 999) / 1000}")
+            } else if (item != null && phase != DrillPhase.SUMMARY) {
+                StatusPill(if (userSide == Side.RED) "执红" else "执黑", color = sideAccent(userSide))
             }
-            ToolBar(Modifier.padding(bottom = 6.dp)) {
-                when (phase) {
-                    DrillPhase.WRONG -> {
-                        ToolButton(YiJieIcons.Restart, "错步重练", onClick = { hint = false; readyAt = System.currentTimeMillis(); phase = DrillPhase.RETRY }, selected = true)
-                        ToolButton(OpeningIcons.Tree, "星图查看", onClick = {
-                            item?.let { onOpenTree(OpeningsPage.Tree(it.fen, emptyList(), preferMirror = true, orientation = userSide)) }
-                        })
-                        ToolButton(YiJieIcons.Next, "跳过", onClick = { advance() })
+        }
+    }
+
+    val footerBlock: @Composable () -> Unit = {
+        ToolBar(Modifier.padding(bottom = 6.dp)) {
+            when (phase) {
+                DrillPhase.WRONG -> {
+                    ToolButton(YiJieIcons.Restart, "错步重练", onClick = { hint = false; readyAt = System.currentTimeMillis(); phase = DrillPhase.RETRY }, selected = true)
+                    ToolButton(OpeningIcons.Tree, "星图查看", onClick = {
+                        item?.let { onOpenTree(OpeningsPage.Tree(it.fen, emptyList(), preferMirror = true, orientation = userSide)) }
+                    })
+                    ToolButton(YiJieIcons.Next, "跳过", onClick = { advance() })
+                }
+                DrillPhase.SUMMARY, DrillPhase.EMPTY -> {
+                    if (quotaReached && model.openingDue() == 0) {
+                        ToolButton(YiJieIcons.Play, "加练5新卡", onClick = { practice = false; extraNewRequest = 5; round++ })
+                    } else {
+                        ToolButton(YiJieIcons.Restart, "再来一组", onClick = { practice = false; round++ }, enabled = phase == DrillPhase.SUMMARY || page.scope is DrillScope.Due)
                     }
-                    DrillPhase.SUMMARY, DrillPhase.EMPTY -> {
-                        if (quotaReached && model.openingDue() == 0) {
-                            ToolButton(YiJieIcons.Play, "加练5新卡", onClick = { practice = false; extraNewRequest = 5; round++ })
-                        } else {
-                            ToolButton(YiJieIcons.Restart, "再来一组", onClick = { practice = false; round++ }, enabled = phase == DrillPhase.SUMMARY || page.scope is DrillScope.Due)
+                    ToolButton(YiJieIcons.Undo, "错题重练", onClick = {
+                        val again = wrongItems.toList()
+                        practice = true
+                        queue.clear()
+                        queue.addAll(again)
+                        wrongItems.clear()
+                        stats = DrillStats()
+                        index = 0
+                        round++
+                        phase = DrillPhase.ANSWER
+                    }, enabled = wrongItems.isNotEmpty())
+                    ToolButton(YiJieIcons.Check, "返回", onClick = onBack)
+                }
+                else -> {
+                    ToolButton(YiJieIcons.Hint, "提示", onClick = { hint = true; usedHint = true }, enabled = phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY)
+                    ToolButton(YiJieIcons.Blind, "盲棋", onClick = { blind = !blind }, selected = blind)
+                    ToolButton(YiJieIcons.Mirror, "镜像", onClick = {
+                        mirrorOn = !mirrorOn
+                        // 重新随机后续卡片的左右朝向
+                        for (i in (index + 1) until queue.size) {
+                            val c = queue[i].card
+                            queue[i] = flipItem(c, mirrorOn && Random.nextBoolean(), queue[i].priority)
                         }
-                        ToolButton(YiJieIcons.Undo, "错题重练", onClick = {
-                            val again = wrongItems.toList()
-                            practice = true
-                            queue.clear()
-                            queue.addAll(again)
-                            wrongItems.clear()
-                            stats = DrillStats()
-                            index = 0
-                            round++
-                            phase = DrillPhase.ANSWER
-                        }, enabled = wrongItems.isNotEmpty())
-                        ToolButton(YiJieIcons.Check, "返回", onClick = onBack)
-                    }
-                    else -> {
-                        ToolButton(YiJieIcons.Hint, "提示", onClick = { hint = true; usedHint = true }, enabled = phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY)
-                        ToolButton(YiJieIcons.Blind, "盲棋", onClick = { blind = !blind }, selected = blind)
-                        ToolButton(YiJieIcons.Mirror, "镜像", onClick = {
-                            mirrorOn = !mirrorOn
-                            // 重新随机后续卡片的左右朝向
-                            for (i in (index + 1) until queue.size) {
-                                val c = queue[i].card
-                                queue[i] = flipItem(c, mirrorOn && Random.nextBoolean(), queue[i].priority)
-                            }
-                            model.toast(if (mirrorOn) "随机左右镜像：开（从下一张起）" else "随机左右镜像：关")
-                        }, selected = mirrorOn)
-                        ToolButton(OpeningIcons.Timer, "限时", onClick = {
-                            reflex = !reflex
-                            if (reflex) {
-                                readyAt = System.currentTimeMillis()
-                                remainingMs = limitMs
-                            }
-                        }, selected = reflex)
-                    }
+                        model.toast(if (mirrorOn) "随机左右镜像：开（从下一张起）" else "随机左右镜像：关")
+                    }, selected = mirrorOn)
+                    ToolButton(OpeningIcons.Timer, "限时", onClick = {
+                        reflex = !reflex
+                        if (reflex) {
+                            readyAt = System.currentTimeMillis()
+                            remainingMs = limitMs
+                        }
+                    }, selected = reflex)
                 }
             }
         }
+    }
+
+    if (phase == DrillPhase.LOADING || phase == DrillPhase.EMPTY || phase == DrillPhase.SUMMARY || item == null || pos == null) {
+        Column(Modifier.fillMaxSize()) {
+            headerBlock()
+            when (phase) {
+                DrillPhase.LOADING -> LoadingBox("正在从 FSRS 取卡…", Modifier.weight(1f))
+                DrillPhase.EMPTY -> AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 760.dp) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 24.dp)) {
+                        val batch = lastBatch
+                        if (page.scope is DrillScope.Due && batch != null && batch.newQuotaExhausted) {
+                            NoteBlock(
+                                "今日新卡配额已达 ${batch.learnedNewToday}/${batch.dailyNewLimit}，避免过载",
+                                "今日到期复习已清空！为防止明天复习爆仓，系统已暂缓其余 ${batch.totalNewAvailable} 张未学新卡的释放。精力充沛时可手动加练。",
+                                accent = OpeningColors.Pine,
+                            )
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SmallAction(
+                                    "手动加练 5 张新卡",
+                                    onClick = {
+                                        practice = false
+                                        extraNewRequest = 5
+                                        round++
+                                    },
+                                    icon = YiJieIcons.Play,
+                                    color = OpeningColors.Ochre,
+                                    filled = true,
+                                )
+                                SmallAction(
+                                    "调整每日上限",
+                                    onClick = { nav.open(NavRequest.Mastery(MasterySection.SETTINGS, settingsTab = "TRAINING")) },
+                                    color = OpeningColors.Indigo,
+                                )
+                            }
+                        } else {
+                            NoteBlock(
+                                "今日无到期开局卡",
+                                if (page.scope is DrillScope.Entity) "这条线没有可背的卡（可能已剪枝，或你执的一方在此线无应着）。"
+                                else "所有开局卡都还没到复习时间。可以去「课程」或「骨架速背」学新变化，或在「武器库」启用业5~业9 推荐套餐。",
+                                accent = OpeningColors.Pine,
+                            )
+                        }
+                    }
+                }
+                DrillPhase.SUMMARY -> AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 760.dp) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        SummaryView(stats, wrongItems, practice)
+                        if (!practice && quotaReached && model.openingDue() == 0) {
+                            NoteBlock(
+                                "今日新卡配额已达 $learnedNew/$dailyLimit，避免过载",
+                                "到期复习已清空，另有 ${model.openingNew()} 张未学新卡待后续按天消化。",
+                                accent = OpeningColors.Pine,
+                            )
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                SmallAction(
+                                    "手动加练 5 张新卡",
+                                    onClick = {
+                                        practice = false
+                                        extraNewRequest = 5
+                                        round++
+                                    },
+                                    icon = YiJieIcons.Play,
+                                    color = OpeningColors.Ochre,
+                                    filled = true,
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> Spacer(Modifier.weight(1f))
+            }
+            footerBlock()
+        }
+    } else {
+        val ref = refutation
+        val wrongMove = ref?.wrong?.takeIf { phase == DrillPhase.WRONG && pos.isLegal(it) }
+        val showWrongBoard = wrongMove != null
+        val shownPos = if (wrongMove != null) pos.copy().also { it.makeMove(wrongMove) } else pos
+        val expected = item.expectedMove
+        val arrows = buildList {
+            if (phase == DrillPhase.WRONG) {
+                ref?.reply?.let { add(BoardArrow(it, ArrowKind.THREAT)) }
+                add(BoardArrow(expected, ArrowKind.PRIMARY))
+            } else if (hint && (phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY)) {
+                add(BoardArrow(expected, ArrowKind.PRIMARY))
+            }
+        }
+        val badges = if (phase == DrillPhase.CORRECT) lastCorrectMove?.let { listOf(BoardBadge(it.to, MoveBadge.GOOD)) }.orEmpty() else emptyList()
+
+        AdaptiveBoardScaffold(
+            header = headerBlock,
+            board = { maxBoard ->
+                BoardWithSidebar(maxBoardHeight = maxBoard) { m ->
+                    XiangqiBoard(
+                        position = if (phase == DrillPhase.CORRECT && lastCorrectMove != null) pos.copy().also { it.makeMove(lastCorrectMove!!) } else shownPos,
+                        modifier = m,
+                        orientation = userSide,
+                        lastMove = when {
+                            phase == DrillPhase.CORRECT -> lastCorrectMove
+                            showWrongBoard -> wrongMove
+                            else -> null
+                        },
+                        arrows = arrows,
+                        badges = badges,
+                        selectableSide = userSide,
+                        interactive = phase == DrillPhase.ANSWER || phase == DrillPhase.RETRY,
+                        blind = blind && phase != DrillPhase.WRONG,
+                        state = rememberBoardState(),
+                        onIllegalMove = { feedback.error() },
+                        onMove = { onBoardMove(it) },
+                    )
+                }
+            },
+            body = {
+                val quotaHint = if (page.scope is DrillScope.Due && !practice) "今日新卡 $learnedNew/$dailyLimit" else null
+                if (adaptive.useTwoPaneBoard) {
+                    DrillNotes(phase, item, pos, ref, timedOutNow, hint, lastRating, practice, quotaHint)
+                } else {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        DrillNotes(phase, item, pos, ref, timedOutNow, hint, lastRating, practice, quotaHint)
+                    }
+                }
+            },
+            footer = footerBlock,
+            singlePaneBoardHeightProvider = { viewportH ->
+                adaptive.singlePaneStudyBoardBudgetDp(viewportH.value, 0.54f, 220f, 410f).dp
+            },
+            scrollableSinglePane = false,
+            scrollableTwoPaneBody = true,
+        )
     }
 }
 

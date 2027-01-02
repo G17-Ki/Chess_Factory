@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +53,7 @@ import com.yijie.xiangqi.data.knowledge.CoursePositionHit
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.engine.SearchLimit
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.GameRecord
@@ -58,6 +61,7 @@ import com.yijie.xiangqi.ui.board.MoveListStrip
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.components.ToolBar
@@ -298,14 +302,17 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
     }
     val usedPath = path.take(cursor)
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val boardMax = maxHeight * 0.43f
-        Column(Modifier.fillMaxSize()) {
+    val adaptive = LocalAdaptiveLayout.current
+    AdaptiveBoardScaffold(
+        hasSidebar = true,
+        header = {
             PaneHeader(title, subtitle, onBack) {
                 HeatDot(current?.heat ?: MasteryHeat.UNSEEN, size = 12.dp)
             }
+        },
+        board = { maxBoard ->
             BoardWithSidebar(
-                maxBoardHeight = boardMax,
+                maxBoardHeight = maxBoard,
                 sidebar = { m ->
                     val w = current?.wdl
                     val sums = bookMoves.fold(IntArray(3)) { acc, c -> acc[0] += c.red; acc[1] += c.draw; acc[2] += c.black; acc }
@@ -329,6 +336,8 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                     onMove = { play(it) },
                 )
             }
+        },
+        body = {
             MoveListStrip(labels = record.notation, currentPly = cursor, onSelectPly = { cursor = it.coerceIn(0, path.size) })
             ChipRow(Modifier.padding(vertical = 2.dp)) {
                 StatusPill("评估 ${OpeningLogic.evalText(current?.evalRed)}", color = OpeningColors.Indigo)
@@ -424,6 +433,8 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                 }
                 item { Spacer(Modifier.height(8.dp)) }
             }
+        },
+        footer = {
             ToolBar(Modifier.padding(bottom = 6.dp)) {
                 ToolButton(OpeningIcons.Up, "回退", onClick = { cursor = (cursor - 1).coerceAtLeast(0) }, enabled = cursor > 0)
                 ToolButton(YiJieIcons.Next, "前进", onClick = { cursor = (cursor + 1).coerceAtMost(path.size) }, enabled = cursor < path.size)
@@ -444,8 +455,13 @@ internal fun OpeningTreePane(model: OpeningsModel, page: OpeningsPage.Tree, onBa
                     )
                 })
             }
-        }
-    }
+        },
+        singlePaneBoardHeightProvider = { viewportH ->
+            adaptive.singlePaneStudyBoardBudgetDp(viewportH.value, 0.50f, 220f, 380f).dp
+        },
+        scrollableSinglePane = false,
+        scrollableTwoPaneBody = false,
+    )
 
     if (showCollect && cursor > 0) {
         CollectDialog(
@@ -651,7 +667,7 @@ private fun CollectDialog(
         onDismissRequest = onDismiss,
         title = { Text("收录到武器库") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("名称 / 批注") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("我执", modifier = Modifier.padding(end = 8.dp))

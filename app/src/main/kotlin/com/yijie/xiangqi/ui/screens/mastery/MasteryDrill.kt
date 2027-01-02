@@ -43,9 +43,13 @@ import com.yijie.xiangqi.data.user.DrillBatch
 import com.yijie.xiangqi.data.user.ReviewItem
 import com.yijie.xiangqi.training.explain.MotifExplainer
 import com.yijie.xiangqi.training.fsrs.CardKind
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.XiangqiBoard
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
+import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.ToolBar
 import com.yijie.xiangqi.ui.components.ToolButton
 import com.yijie.xiangqi.ui.icons.YiJieIcons
@@ -167,11 +171,14 @@ internal fun DrillSession(
     val quotaTag = liveBatch?.takeIf { it.dailyNewLimit > 0 && (it.totalNewAvailable > 0 || it.learnedNewToday > 0) }
         ?.let { "今日新卡 ${it.learnedNewToday}/${it.dailyNewLimit}" }
 
-    Column(Modifier.fillMaxSize()) {
-        // 抬头：标题 + 进度
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val adaptive = LocalAdaptiveLayout.current
+    val headerBlock: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (adaptive.isShortHeight) 4.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                Text(title, style = if (adaptive.isShortHeight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
                 val sub = when {
                     list == null -> "加载中…"
                     list.isEmpty() -> quotaTag ?: "暂无到期题目"
@@ -190,55 +197,65 @@ internal fun DrillSession(
         if (list != null && list.isNotEmpty() && index < list.size) {
             ThinProgress(index.toFloat() / list.size, Modifier.fillMaxWidth().padding(horizontal = 18.dp), height = 4.dp)
         }
+    }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                error != null || list.isEmpty() || index >= list.size -> DrillSummary(
-                    error = error,
-                    empty = list.isEmpty(),
-                    quotaBatch = liveBatch?.takeIf { it.newQuotaExhausted },
-                    correct = correct,
-                    answered = answered,
-                    canReload = reload != null && list.isNotEmpty(),
-                    onReload = { round += 1 },
-                    onAddExtraNew = if (loadBatch != null) ({ extraNewRequest = 5; round += 1 }) else null,
-                    onExit = onExit,
-                )
-                item != null && pos != null -> {
-                    val userSide = pos.sideToMove
-                    val shown = if (phase == DrillPhase.CORRECT && played != null) pos.copy().apply { makeMove(played!!) } else pos
-                    val arrows = when (phase) {
-                        DrillPhase.WRONG -> listOfNotNull(played?.let { BoardArrow(it, ArrowKind.THREAT) }, BoardArrow(item.expectedMove, ArrowKind.PRIMARY))
-                        else -> emptyList()
-                    }
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        Spacer(Modifier.height(6.dp))
-                        XiangqiBoard(
-                            position = shown,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                            orientation = userSide,
-                            lastMove = if (phase == DrillPhase.CORRECT) played else null,
-                            arrows = arrows,
-                            hints = if (hinted && phase == DrillPhase.ANSWER) setOf(item.expectedMove.from) else emptySet(),
-                            selectableSide = if (phase == DrillPhase.ANSWER) userSide else null,
-                            interactive = phase == DrillPhase.ANSWER,
-                            onIllegalMove = { feedback.error() },
-                            onMove = { answer(it) },
-                        )
-                        DrillVerdict(phase, userSide, note, hinted)
-                    }
-                }
-                else -> DrillSummary("局面无法解析", false, null, correct, answered, false, {}, null, onExit)
-            }
+    if (list != null && error == null && index < list.size && item != null && pos != null) {
+        val userSide = pos.sideToMove
+        val shown = if (phase == DrillPhase.CORRECT && played != null) pos.copy().apply { makeMove(played!!) } else pos
+        val arrows = when (phase) {
+            DrillPhase.WRONG -> listOfNotNull(played?.let { BoardArrow(it, ArrowKind.THREAT) }, BoardArrow(item.expectedMove, ArrowKind.PRIMARY))
+            else -> emptyList()
         }
-
-        // 底部操作条（单手可达）
-        if (list != null && item != null && index < list.size) {
-            ToolBar(Modifier.padding(bottom = 6.dp)) {
-                ToolButton(YiJieIcons.Hint, "提示", onClick = { hinted = true }, enabled = phase == DrillPhase.ANSWER && !hinted, selected = hinted)
-                ToolButton(YiJieIcons.Next, if (phase == DrillPhase.ANSWER) "跳过" else "下一题", onClick = { next() }, selected = phase != DrillPhase.ANSWER)
-                ToolButton(YiJieIcons.Undo, "结束", onClick = onExit)
+        AdaptiveBoardScaffold(
+            header = headerBlock,
+            board = { maxBoard ->
+                Spacer(Modifier.height(4.dp))
+                BoardWithSidebar(maxBoardHeight = maxBoard) { m ->
+                    XiangqiBoard(
+                        position = shown,
+                        modifier = m,
+                        orientation = userSide,
+                        lastMove = if (phase == DrillPhase.CORRECT) played else null,
+                        arrows = arrows,
+                        hints = if (hinted && phase == DrillPhase.ANSWER) setOf(item.expectedMove.from) else emptySet(),
+                        selectableSide = if (phase == DrillPhase.ANSWER) userSide else null,
+                        interactive = phase == DrillPhase.ANSWER,
+                        onIllegalMove = { feedback.error() },
+                        onMove = { answer(it) },
+                    )
+                }
+            },
+            body = {
+                DrillVerdict(phase, userSide, note, hinted)
+            },
+            footer = {
+                ToolBar(Modifier.padding(bottom = 6.dp)) {
+                    ToolButton(YiJieIcons.Hint, "提示", onClick = { hinted = true }, enabled = phase == DrillPhase.ANSWER && !hinted, selected = hinted)
+                    ToolButton(YiJieIcons.Next, if (phase == DrillPhase.ANSWER) "跳过" else "下一题", onClick = { next() }, selected = phase != DrillPhase.ANSWER)
+                    ToolButton(YiJieIcons.Undo, "结束", onClick = onExit)
+                }
+            },
+            singlePaneBoardReserve = 160.dp,
+        )
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            headerBlock()
+            AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 720.dp) {
+                when {
+                    list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    error != null || list.isEmpty() || index >= list.size -> DrillSummary(
+                        error = error,
+                        empty = list.isEmpty(),
+                        quotaBatch = liveBatch?.takeIf { it.newQuotaExhausted },
+                        correct = correct,
+                        answered = answered,
+                        canReload = reload != null && list.isNotEmpty(),
+                        onReload = { round += 1 },
+                        onAddExtraNew = if (loadBatch != null) ({ extraNewRequest = 5; round += 1 }) else null,
+                        onExit = onExit,
+                    )
+                    else -> DrillSummary("局面无法解析", false, null, correct, answered, false, {}, null, onExit)
+                }
             }
         }
     }

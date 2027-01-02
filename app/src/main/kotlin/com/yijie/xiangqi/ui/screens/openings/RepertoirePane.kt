@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -67,6 +69,8 @@ import com.yijie.xiangqi.data.user.RepertoireGapScanner
 import com.yijie.xiangqi.data.user.WeaponEntity
 import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
@@ -265,7 +269,8 @@ internal fun RepertoirePane(
                 SmallAction("导入谱", onClick = { picker.launch(arrayOf("*/*")) }, icon = OpeningIcons.Import, color = redSideAccent())
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 880.dp) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState) {
             // 常驻索引 0 槽位 + 非零高度容器：确保异步扫描完成展开时稳居视口最顶，绝不被 LazyColumn 锚点顶出屏幕外
             item(key = "gap-scanner-slot") {
                 Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) {
@@ -420,6 +425,7 @@ internal fun RepertoirePane(
             }
             item { Spacer(Modifier.height(14.dp)) }
         }
+        }
     }
 
     pendingCoursePack?.let { (label, list, side) ->
@@ -428,10 +434,12 @@ internal fun RepertoirePane(
             onDismissRequest = { pendingCoursePack = null },
             title = { Text("确认收录「$label」${list.size} 条深谱？") },
             text = {
-                Text(
-                    "将以执${sideText}身份把该章 ${list.size} 条课程变化加入武器库并建卡。\n\n" +
-                        "受每日新卡上限（当前 ${model.settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放。",
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "将以执${sideText}身份把该章 ${list.size} 条课程变化加入武器库并建卡。\n\n" +
+                            "受每日新卡上限（当前 ${model.settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放。",
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -759,11 +767,13 @@ private fun NotesDialog(entity: RepertoireEntity, onDismiss: () -> Unit, onSave:
         onDismissRequest = onDismiss,
         title = { Text("批注 · ${entity.name}") },
         text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it.take(500) },
-                label = { Text("思路、对手习惯、注意点…") }, minLines = 3, maxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(500) },
+                    label = { Text("思路、对手习惯、注意点…") }, minLines = 3, maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
         confirmButton = { TextButton(onClick = { onSave(text.trim()) }) { Text("保存") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
@@ -780,6 +790,8 @@ private fun ImportGamesDialog(
     var side by remember(p) { mutableStateOf(Side.RED) }
     var mirror by remember(p) { mutableStateOf(false) }
     var saveGames by remember(p) { mutableStateOf(true) }
+    val adaptive = LocalAdaptiveLayout.current
+    val listMaxH = (adaptive.windowHeightDp * 0.34f).coerceIn(100f, 280f).dp
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("导入「${p.fileName}」") },
@@ -798,7 +810,7 @@ private fun ImportGamesDialog(
                         if (selected.size == p.candidates.size) selected.clear() else { selected.clear(); selected.addAll(p.candidates.indices) }
                     }) { Text(if (selected.size == p.candidates.size) "全不选" else "全选") }
                 }
-                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                LazyColumn(Modifier.heightIn(max = listMaxH)) {
                     items(p.candidates.indices.toList()) { i ->
                         val c = p.candidates[i]
                         Row(
@@ -843,7 +855,7 @@ private fun ImportBookDialog(p: PendingBook, onDismiss: () -> Unit, onConfirm: (
         onDismissRequest = onDismiss,
         title = { Text("导入开局库（OBK）") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "${p.book.positions} 个局面 · ${p.book.edges.size} 条着法 · 可展开 ${p.book.lines.size} 条主要变化" +
                         if (p.book.illegal > 0) "（${p.book.illegal} 条不合法记录已丢弃）" else "",

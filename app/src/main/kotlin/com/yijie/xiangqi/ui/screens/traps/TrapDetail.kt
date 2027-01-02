@@ -1,5 +1,6 @@
 package com.yijie.xiangqi.ui.screens.traps
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +35,7 @@ import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.analysis.MoveBadge
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
@@ -45,7 +48,7 @@ import com.yijie.xiangqi.ui.board.VolumeKeyStepper
 import com.yijie.xiangqi.ui.board.WdlBar
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardScrollColumn
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.InfoLine
 import com.yijie.xiangqi.ui.components.ScreenHeader
@@ -123,24 +126,44 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
     val lastMove = record.lastMoveAt(ply)
     val boardBadges = listOfNotNull(lastMove?.let { m -> listBadges[ply]?.let { BoardBadge(m.to, it) } })
 
+    val adaptive = LocalAdaptiveLayout.current
     val cleanName = remember(trap.name) { cleanTrapTitle(trap.name) }
-    Column(modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = cleanName,
-            subtitle = "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}",
-            onBack = { vm.back() },
+    val chipStrip: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusPill(starsText(trap.stars), color = crimson)
+            TrapChip("飞刀主线", !safeTab, { vm.detailSafeTab = false; vm.detailPly = b; playing = false }, accent = crimson)
+            TrapChip("不上当预案", safeTab, { vm.detailSafeTab = true; vm.detailPly = b; playing = false }, enabled = hasSafe, accent = scheme.tertiary)
+            TrapChip("设伏视角", vm.detailRole == TrapRole.ACTIVE, { vm.detailRole = TrapRole.ACTIVE })
+            TrapChip("排雷视角", vm.detailRole == TrapRole.COUNTER, { vm.detailRole = TrapRole.COUNTER }, enabled = TrapRole.COUNTER.supports(trap))
         }
-        BoardScrollColumn(Modifier.weight(1f), reserve = 186.dp) { maxBoard ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TrapChip("飞刀主线", !safeTab, { vm.detailSafeTab = false; vm.detailPly = b; playing = false }, accent = crimson)
-                TrapChip("不上当预案", safeTab, { vm.detailSafeTab = true; vm.detailPly = b; playing = false }, enabled = hasSafe, accent = scheme.tertiary)
-                Spacer(Modifier.weight(1f))
-                TrapChip("设伏视角", vm.detailRole == TrapRole.ACTIVE, { vm.detailRole = TrapRole.ACTIVE })
-                TrapChip("排雷视角", vm.detailRole == TrapRole.COUNTER, { vm.detailRole = TrapRole.COUNTER }, enabled = TrapRole.COUNTER.supports(trap))
+    }
+
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = live,
+        header = {
+            ScreenHeader(
+                title = cleanName,
+                subtitle = "${vm.systemName(trap.systemId)} · ${if (trap.isClassic) "名家经典" else "实战挖掘${trap.minedGames?.let { "（$it 局）" } ?: ""}"}",
+                onBack = { vm.back() },
+            ) {
+                StatusPill(starsText(trap.stars), color = crimson)
             }
-            Spacer(Modifier.height(4.dp))
+            if (adaptive.useTwoPaneBoard) {
+                chipStrip()
+            }
+        },
+        board = { maxBoard ->
+            if (!adaptive.useTwoPaneBoard) {
+                chipStrip()
+                Spacer(Modifier.height(4.dp))
+            }
             BoardWithSidebar(maxBoardHeight = maxBoard, sidebar = if (live) ({ m -> WdlBar(analysis?.redWdl, m, orientation) }) else null) { m ->
                 XiangqiBoard(
                     position = position,
@@ -154,6 +177,8 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                     onSwipe = { d -> goto(ply + d) },
                 )
             }
+        },
+        body = {
             Spacer(Modifier.height(4.dp))
             MoveListStrip(
                 labels = (1..record.size).map { record.label(it) },
@@ -239,37 +264,40 @@ internal fun TrapDetail(vm: TrapLabViewModel, trap: Trap, modifier: Modifier = M
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        // 底部操作栏：返回键已上移至页头，底栏仅放 4 键 + 主操作键，确保「分析」完整可点
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
-                ToolButton(YiJieIcons.Check, "复习", onClick = { vm.addToReview(trap) })
-                ToolButton(YiJieIcons.Spar, "开打", onClick = {
-                    val m = if (safeTab) lines.safe else lines.safe.take(b)
-                    nav.open(
-                        NavRequest.Spar(
-                            startFen = lines.startFen,
-                            moves = m.map { it.uci },
-                            title = "飞刀实战 · $cleanName",
-                            source = "飞刀 · $cleanName",
-                            referenceLine = (if (hasSafe) lines.safe else lines.main).map { it.uci },
-                            userSide = vm.detailRole.userSide(trap),
-                        ),
-                    )
-                })
-                ToolButton(YiJieIcons.Study, "打谱", onClick = {
-                    nav.open(NavRequest.Study(startFen = lines.startFen, moves = record.moves.map { it.uci }, title = "$cleanName${if (safeTab) " · 不上当预案" else ""}", startPly = ply))
-                })
-                ToolButton(YiJieIcons.Hint, "分析", onClick = { live = !live }, selected = live)
+        },
+        footer = {
+            // 底部操作栏：返回键已上移至页头，底栏仅放 4 键 + 主操作键，确保「分析」完整可点
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 4.dp else 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ToolBar(Modifier.weight(1f), horizontalPadding = 0.dp) {
+                    ToolButton(YiJieIcons.Check, "复习", onClick = { vm.addToReview(trap) })
+                    ToolButton(YiJieIcons.Spar, "开打", onClick = {
+                        val m = if (safeTab) lines.safe else lines.safe.take(b)
+                        nav.open(
+                            NavRequest.Spar(
+                                startFen = lines.startFen,
+                                moves = m.map { it.uci },
+                                title = "飞刀实战 · $cleanName",
+                                source = "飞刀 · $cleanName",
+                                referenceLine = (if (hasSafe) lines.safe else lines.main).map { it.uci },
+                                userSide = vm.detailRole.userSide(trap),
+                            ),
+                        )
+                    })
+                    ToolButton(YiJieIcons.Study, "打谱", onClick = {
+                        nav.open(NavRequest.Study(startFen = lines.startFen, moves = record.moves.map { it.uci }, title = "$cleanName${if (safeTab) " · 不上当预案" else ""}", startPly = ply))
+                    })
+                    ToolButton(YiJieIcons.Hint, "分析", onClick = { live = !live }, selected = live)
+                }
+                PrimaryAction(
+                    if (vm.detailRole == TrapRole.ACTIVE) "设伏" else "排雷",
+                    YiJieIcons.Decisive,
+                    onClick = { vm.drillSingle(trap, vm.detailRole) },
+                    color = if (vm.detailRole == TrapRole.ACTIVE) crimson else scheme.tertiary,
+                )
             }
-            PrimaryAction(
-                if (vm.detailRole == TrapRole.ACTIVE) "设伏" else "排雷",
-                YiJieIcons.Decisive,
-                onClick = { vm.drillSingle(trap, vm.detailRole) },
-                color = if (vm.detailRole == TrapRole.ACTIVE) crimson else scheme.tertiary,
-            )
-        }
-    }
+        },
+        singlePaneBoardReserve = 186.dp,
+    )
 }
 
 @Composable

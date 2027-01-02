@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -1101,7 +1102,7 @@ internal fun GuessSidePicker(onPick: (GuessSides) -> Unit, onDismiss: () -> Unit
         onDismissRequest = onDismiss,
         title = { Text("猜招打谱") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("隐藏大师的下一着，由你来走；引擎实时比对“你 vs 大师 vs 引擎一选”，给出吻合度与分差点评。", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 GuessSides.entries.forEach { s ->

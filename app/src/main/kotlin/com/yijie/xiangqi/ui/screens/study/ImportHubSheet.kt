@@ -54,6 +54,7 @@ import com.yijie.xiangqi.core.game.GameTree
 import com.yijie.xiangqi.data.importer.ImportResult
 import com.yijie.xiangqi.data.importer.ShareLinkFetcher
 import com.yijie.xiangqi.data.importer.ShareLinkResult
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
@@ -231,15 +232,18 @@ fun ImportHubSheet(
         }
     }
 
+    val adaptive = LocalAdaptiveLayout.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
         containerColor = scheme.surface,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .heightIn(max = adaptive.sheetMaxHeightDp.dp)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)

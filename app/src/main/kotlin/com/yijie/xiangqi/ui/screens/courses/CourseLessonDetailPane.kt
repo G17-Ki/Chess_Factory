@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +53,8 @@ import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.data.knowledge.CourseSeries
 import com.yijie.xiangqi.data.knowledge.CourseVariation
 import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
@@ -84,6 +89,7 @@ internal fun CourseLessonDetailPane(
     onBack: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val adaptive = LocalAdaptiveLayout.current
     val isLight = scheme.surface.luminance() > 0.5f
     val crimson = redSideAccent()
     val emerald = if (isLight) Color(0xFF1B7A57) else Color(0xFF4CD4A0)
@@ -139,207 +145,239 @@ internal fun CourseLessonDetailPane(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 20.dp),
-        ) {
-            // 顶部单讲总览卡
-            item("overview") {
-                val shape = RoundedCornerShape(20.dp)
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                        .clip(shape)
-                        .background(scheme.surfaceContainer.copy(alpha = 0.95f))
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    // 进度条 + 视频状态
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                if (progress.isCompleted) {
-                                    "本讲全部 ${progress.total} 条变招已通关"
-                                } else {
-                                    "单讲通关进度：已学 ${progress.learned}/${progress.total} 变"
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (progress.isCompleted) emerald else scheme.onSurface,
-                            )
-                            LinearProgressIndicator(
-                                progress = { progress.fraction },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
-                                color = emerald,
-                                trackColor = scheme.onSurface.copy(alpha = 0.10f),
-                                drawStopIndicator = {},
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        if (hasVideo) {
-                            StatusPill(
-                                "▶ 视频就绪",
-                                color = emerald,
-                                modifier = Modifier.clickable { onOpenStudy(nextUnlearned?.second ?: vars.first(), true, true) },
-                            )
-                        } else {
-                            StatusPill(
-                                "关联视频",
-                                color = scheme.primary,
-                                modifier = Modifier.clickable(onClick = onPickVideoFolder),
-                            )
-                        }
-                    }
-
-                    // 讲义要点预览（可展开全文）
-                    if (blocks.isNotEmpty()) {
-                        val preview = if (notesExpanded) blocks else blocks.take(3)
+        val cols = adaptive.listColumns.coerceAtLeast(1)
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 1080.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 20.dp),
+            ) {
+                // 顶部单讲总览卡
+                item("overview") {
+                    AdaptiveCenteredBox(maxWidth = 880.dp) {
+                        val shape = RoundedCornerShape(20.dp)
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(scheme.surfaceVariant.copy(alpha = 0.35f))
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                                .clip(shape)
+                                .background(scheme.surfaceContainer.copy(alpha = 0.95f))
+                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            preview.forEach { NoteBlockView(it) }
-                            if (blocks.size > 3) {
-                                Text(
-                                    if (notesExpanded) "收起讲义 ▲" else "展开本讲完整讲义（共 ${blocks.size} 段）▾",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = crimson,
-                                    modifier = Modifier
-                                        .padding(top = 4.dp)
-                                        .clickable { notesExpanded = !notesExpanded },
+                            // 进度条 + 视频状态
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        if (progress.isCompleted) {
+                                            "本讲全部 ${progress.total} 条变招已通关"
+                                        } else {
+                                            "单讲通关进度：已学 ${progress.learned}/${progress.total} 变"
+                                        },
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (progress.isCompleted) emerald else scheme.onSurface,
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { progress.fraction },
+                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                                        color = emerald,
+                                        trackColor = scheme.onSurface.copy(alpha = 0.10f),
+                                        drawStopIndicator = {},
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                if (hasVideo) {
+                                    StatusPill(
+                                        "▶ 视频就绪",
+                                        color = emerald,
+                                        modifier = Modifier.clickable { onOpenStudy(nextUnlearned?.second ?: vars.first(), true, true) },
+                                    )
+                                } else {
+                                    StatusPill(
+                                        "关联视频",
+                                        color = scheme.primary,
+                                        modifier = Modifier.clickable(onClick = onPickVideoFolder),
+                                    )
+                                }
+                            }
+
+                            // 讲义要点预览（可展开全文）
+                            if (blocks.isNotEmpty()) {
+                                val preview = if (notesExpanded) blocks else blocks.take(3)
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(scheme.surfaceVariant.copy(alpha = 0.35f))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                ) {
+                                    preview.forEach { NoteBlockView(it) }
+                                    if (blocks.size > 3) {
+                                        Text(
+                                            if (notesExpanded) "收起讲义 ▲" else "展开本讲完整讲义（共 ${blocks.size} 段）▾",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = crimson,
+                                            modifier = Modifier
+                                                .padding(top = 4.dp)
+                                                .clickable { notesExpanded = !notesExpanded },
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 主 CTA：一键连学 / 续学下一未学变招 / 全讲通关重刷
+                            val (ctaText, ctaTarget, ctaColor) = when {
+                                progress.learned == 0 -> Triple(
+                                    "一键连学本讲全部 ${vars.size} 条变招 →",
+                                    vars.first(),
+                                    crimson,
+                                )
+                                nextUnlearned != null -> Triple(
+                                    "续学下一未学变招（第 ${nextUnlearned.first + 1}/${vars.size} 变）→",
+                                    nextUnlearned.second,
+                                    crimson,
+                                )
+                                else -> Triple(
+                                    "🎉 全讲 ${vars.size} 变已通关 · 重新连刷",
+                                    vars.first(),
+                                    emerald,
                                 )
                             }
-                        }
-                    }
-
-                    // 主 CTA：一键连学 / 续学下一未学变招 / 全讲通关重刷
-                    val (ctaText, ctaTarget, ctaColor) = when {
-                        progress.learned == 0 -> Triple(
-                            "一键连学本讲全部 ${vars.size} 条变招 →",
-                            vars.first(),
-                            crimson,
-                        )
-                        nextUnlearned != null -> Triple(
-                            "续学下一未学变招（第 ${nextUnlearned.first + 1}/${vars.size} 变）→",
-                            nextUnlearned.second,
-                            crimson,
-                        )
-                        else -> Triple(
-                            "🎉 全讲 ${vars.size} 变已通关 · 重新连刷",
-                            vars.first(),
-                            emerald,
-                        )
-                    }
-                    val activeBtnFg = if (ctaColor.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
-                    Button(
-                        onClick = { onOpenStudy(ctaTarget, false, false) },
-                        colors = ButtonDefaults.buttonColors(containerColor = ctaColor, contentColor = activeBtnFg),
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(YiJieIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(ctaText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-
-                    // Cycle 4B 核心主入口：全讲变招树全局默写（DEC-015）
-                    Button(
-                        onClick = {
-                            selectedQuizMode = TreeQuizMode.ALL
-                            showTreeQuizSideDialog = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(YiJieIcons.Blind, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "全讲全局默写 · 全 ${vars.size} 变",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    // 辅助行：全讲收录盲背 + 下一讲直达
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(
-                            onClick = { showCollectSideDialog = true },
-                            enabled = !vm.collecting,
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                if (vm.collecting) "正在收录…" else "全讲收录盲背 (${vars.size})",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                        }
-                        if (nextLesson != null) {
-                            OutlinedButton(
-                                onClick = { onOpenNextLesson(nextLesson) },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier.weight(1f),
+                            val activeBtnFg = if (ctaColor.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
+                            Button(
+                                onClick = { onOpenStudy(ctaTarget, false, false) },
+                                colors = ButtonDefaults.buttonColors(containerColor = ctaColor, contentColor = activeBtnFg),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
+                                Icon(YiJieIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(ctaText, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+
+                            // Cycle 4B 核心主入口：全讲变招树全局默写（DEC-015）
+                            Button(
+                                onClick = {
+                                    selectedQuizMode = TreeQuizMode.ALL
+                                    showTreeQuizSideDialog = true
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = indigo, contentColor = Color.White),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(YiJieIcons.Blind, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "下一讲：第${nextLesson.number}讲 ›",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    "全讲全局默写 · 全 ${vars.size} 变",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+
+                            // 辅助行：全讲收录盲背 + 下一讲直达
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showCollectSideDialog = true },
+                                    enabled = !vm.collecting,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        if (vm.collecting) "正在收录…" else "全讲收录盲背 (${vars.size})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (nextLesson != null) {
+                                    OutlinedButton(
+                                        onClick = { onOpenNextLesson(nextLesson) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(
+                                            "下一讲：第${nextLesson.number}讲 ›",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            item("vars-header") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "本讲全部变招（${vars.size} 条 · 原课顺序）",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("点任意行进棋盘", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                item("vars-header") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "本讲全部变招（${vars.size} 条 · 原课顺序）",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("点任意行进棋盘", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                    }
                 }
-            }
 
-            // 严守 DEC-014：100% 展示全部变招，绝不做步数或段位隐藏
-            itemsIndexed(vars, key = { _, v -> v.id }) { idx, v ->
-                val learned = v.id in settings.learnedCourseVars
-                val isLast = v.id == settings.lastCourseVarId
-                LessonVariationCard(
-                    index = idx,
-                    variation = v,
-                    learned = learned,
-                    isLast = isLast,
-                    onClick = { onOpenStudy(v, false, false) },
-                )
+                // 严守 DEC-014：100% 展示全部变招，绝不做步数或段位隐藏
+                if (cols <= 1) {
+                    itemsIndexed(vars, key = { _, v -> v.id }) { idx, v ->
+                        val learned = v.id in settings.learnedCourseVars
+                        val isLast = v.id == settings.lastCourseVarId
+                        LessonVariationCard(
+                            index = idx,
+                            variation = v,
+                            learned = learned,
+                            isLast = isLast,
+                            onClick = { onOpenStudy(v, false, false) },
+                        )
+                    }
+                } else {
+                    val indexed = vars.mapIndexed { idx, v -> idx to v }
+                    items(indexed.chunked(cols), key = { row -> "vrow-${row.first().second.id}" }) { row ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            row.forEach { (idx, v) ->
+                                val learned = v.id in settings.learnedCourseVars
+                                val isLast = v.id == settings.lastCourseVarId
+                                LessonVariationCard(
+                                    index = idx,
+                                    variation = v,
+                                    learned = learned,
+                                    isLast = isLast,
+                                    onClick = { onOpenStudy(v, false, false) },
+                                    modifier = Modifier.weight(1f),
+                                    outerPadding = false,
+                                )
+                            }
+                            repeat(cols - row.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -352,7 +390,7 @@ internal fun CourseLessonDetailPane(
             onDismissRequest = { showTreeQuizSideDialog = false },
             title = { Text("全讲全局默写 · 第${lesson.number}讲") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Cycle 4C 模式切换胶囊：默认「全讲全量（含反例）」，可选「只考我方正着」
                     val pillIndigo = if (isLight) Color(0xFF215B91) else Color(0xFF6AB0F3)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -427,9 +465,11 @@ internal fun CourseLessonDetailPane(
             onDismissRequest = { showCollectSideDialog = false },
             title = { Text("全讲收录盲背 · 第${lesson.number}讲") },
             text = {
-                Text(
-                    "选择你想作为哪一方进行 FSRS 抗遗忘盲背（共 ${vars.size} 条变招；受每日新卡上限 ${settings.dailyNewCardLimit} 张保护，不会爆仓）。",
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "选择你想作为哪一方进行 FSRS 抗遗忘盲背（共 ${vars.size} 条变招；受每日新卡上限 ${settings.dailyNewCardLimit} 张保护，不会爆仓）。",
+                    )
+                }
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -457,10 +497,12 @@ internal fun CourseLessonDetailPane(
             onDismissRequest = { pendingConfirmSide = null },
             title = { Text("确认批量收录 ${vars.size} 条变化？") },
             text = {
-                Text(
-                    "将把「第${lesson.number}讲 · ${lesson.title}」的全部 ${vars.size} 条变化（执$sideText）加入武器库并生成复习卡。\n\n" +
-                        "受每日新卡上限（当前 ${settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放，不会一次爆仓。",
-                )
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "将把「第${lesson.number}讲 · ${lesson.title}」的全部 ${vars.size} 条变化（执$sideText）加入武器库并生成复习卡。\n\n" +
+                            "受每日新卡上限（当前 ${settings.dailyNewCardLimit} 张/天）保护，新卡会按天分批释放，不会一次爆仓。",
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -506,8 +548,9 @@ private fun PrincipleLessonDetail(
                 color = if (watched) emerald else scheme.tertiary,
             )
         }
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 840.dp) {
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -608,6 +651,7 @@ private fun PrincipleLessonDetail(
             }
             item("tail") { Spacer(Modifier.height(14.dp)) }
         }
+        }
     }
 }
 
@@ -618,6 +662,8 @@ private fun LessonVariationCard(
     learned: Boolean,
     isLast: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    outerPadding: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val crimson = redSideAccent()
@@ -637,9 +683,9 @@ private fun LessonVariationCard(
     val shape = RoundedCornerShape(16.dp)
 
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .then(if (outerPadding) Modifier.padding(horizontal = 12.dp, vertical = 3.dp) else Modifier)
             .clip(shape)
             .background(
                 when {
@@ -790,7 +836,10 @@ private fun QuizSideChoiceCard(
                 color = scheme.onSurfaceVariant,
             )
         }
-        Text("›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (enabled) accent else scheme.onSurfaceVariant)
+        // Cycle 5 (4C-P3-2): 0 正着禁用卡片彻底隐藏右侧「›」箭头，视觉上无误导性可点暗示
+        if (enabled) {
+            Text("›", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = accent)
+        }
     }
 }
 

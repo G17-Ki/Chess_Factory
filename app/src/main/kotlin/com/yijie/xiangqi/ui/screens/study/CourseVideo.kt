@@ -3,21 +3,17 @@ package com.yijie.xiangqi.ui.screens.study
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.view.Gravity
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.VideoView
-import android.graphics.drawable.ColorDrawable
-import android.view.ViewGroup
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -26,19 +22,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -53,14 +53,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import kotlinx.coroutines.delay
+
+/**
+ * 全屏视频方向决策纯逻辑（Cycle 5 · `SPEC-CYCLE5-ADAPTIVE §1`）：
+ * - 仅当进入全屏前窗口并非横屏（`width <= height`）时，临时请求 `SCREEN_ORIENTATION_SENSOR_LANDSCAPE`；
+ * - 若已在横屏（平板横屏或手机横屏），返回 `null` 不覆盖系统方向；
+ * - 退出全屏时统一恢复 `SCREEN_ORIENTATION_UNSPECIFIED`，绝不强锁回竖屏。
+ */
+object CourseVideoOrientationPolicy {
+    const val ORIENTATION_UNSPECIFIED: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    const val ORIENTATION_SENSOR_LANDSCAPE: Int = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+
+    fun orientationOnEnterFullscreen(windowWidthDp: Int, windowHeightDp: Int): Int? =
+        if (windowWidthDp <= windowHeightDp) ORIENTATION_SENSOR_LANDSCAPE else null
+
+    fun orientationOnExitFullscreen(): Int = ORIENTATION_UNSPECIFIED
+}
 
 /** 通过 SAF 文件夹树扫描课程视频（最多下探两层子文件夹），按文件名编号匹配。 */
 object CourseVideoLocator {
@@ -129,15 +151,16 @@ fun rememberCourseFolderPicker(onPicked: (Uri) -> Unit): () -> Unit {
     }
 }
 
-/** 视频播放状态（跨“收起/展开/全屏”保留进度）。 */
+/** 视频播放状态（跨“收起/展开/全屏/横竖屏切换”保留进度与全屏态）。 */
 class CourseVideoController(val uri: Uri) {
     var positionMs by mutableLongStateOf(0L); private set
     var durationMs by mutableLongStateOf(0L); private set
     var playing by mutableStateOf(false); private set
+    var fullscreen by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     private var view: VideoView? = null
     private var wantPlay = false
-    /** 内嵌 ⇄ 全屏切换中：旧视图释放时不清除“继续播放”意图。 */
+    /** 内嵌 ⇄ 全屏或横竖屏重排切换中：旧视图释放时不清除“继续播放”意图。 */
     private var swapping = false
     var onCompleted: () -> Unit = {}
 
@@ -178,6 +201,16 @@ class CourseVideoController(val uri: Uri) {
 
     fun prepareSwap() { swapping = true; if (playing) wantPlay = true }
 
+    fun enterFullscreen() {
+        prepareSwap()
+        fullscreen = true
+    }
+
+    fun exitFullscreen() {
+        prepareSwap()
+        fullscreen = false
+    }
+
     fun play() { wantPlay = true; view?.start(); playing = view?.isPlaying ?: false }
     fun pause() { wantPlay = false; view?.pause(); playing = false }
     fun toggle() = if (playing) pause() else play()
@@ -205,64 +238,111 @@ private fun VideoSurface(controller: CourseVideoController, modifier: Modifier) 
     )
 }
 
-/** 内嵌播放器：16:9 画面（限高）+ 播放/进度/全屏。 */
+/**
+ * 内嵌播放器：16:9 画面（限高）+ 播放/进度/全屏。
+ * 全屏状态托管于 [CourseVideoController.fullscreen]，请在外层稳定槽位调用 [CourseVideoFullscreenHost]
+ * 以避免竖屏切横屏重排时卸载旧播放器导致全屏闪退。
+ */
 @Composable
-fun CourseVideoPlayer(controller: CourseVideoController, maxHeight: Dp, modifier: Modifier = Modifier) {
-    var fullscreen by remember { mutableStateOf(false) }
+fun CourseVideoPlayer(
+    controller: CourseVideoController,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+    hostFullscreenLocally: Boolean = false,
+) {
     LaunchedEffect(controller) {
         while (true) { controller.tick(); delay(400) }
     }
     Column(modifier.fillMaxWidth().background(Color.Black)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val h = (maxWidth * 9f / 16f).coerceAtMost(maxHeight)
-            if (!fullscreen) VideoSurface(controller, Modifier.fillMaxWidth().height(h))
+            if (!controller.fullscreen) VideoSurface(controller, Modifier.fillMaxWidth().height(h))
             else Box(Modifier.fillMaxWidth().height(h), contentAlignment = Alignment.Center) { Text("全屏播放中", color = Color.White) }
             controller.error?.let {
                 Text(it, color = Color(0xFFFFB4A9), fontSize = 12.sp, modifier = Modifier.align(Alignment.Center))
             }
         }
-        VideoControls(controller, onFullscreen = { controller.prepareSwap(); fullscreen = true })
+        VideoControls(controller, onFullscreen = { controller.enterFullscreen() })
     }
-    if (fullscreen) {
-        val context = LocalContext.current
-        DisposableEffect(Unit) {
-            val activity = context.findActivity()
-            val before = activity?.requestedOrientation
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            onDispose { if (activity != null && before != null) activity.requestedOrientation = before }
+    if (hostFullscreenLocally) {
+        CourseVideoFullscreenHost(controller)
+    }
+}
+
+/**
+ * 顶层稳定全屏视频宿主：必须挂载在 `CourseStudyPane` / `StudyScreen` 的布局分支之外，
+ * 避免竖屏进入全屏触发横屏重排时销毁重建导致瞬间闪退回竖屏。
+ */
+@Composable
+fun CourseVideoFullscreenHost(controller: CourseVideoController?) {
+    if (controller == null || !controller.fullscreen) return
+    val context = LocalContext.current
+    val adaptive = LocalAdaptiveLayout.current
+    val targetEnterOrientation = remember(controller) {
+        CourseVideoOrientationPolicy.orientationOnEnterFullscreen(adaptive.windowWidthDp, adaptive.windowHeightDp)
+    }
+
+    LaunchedEffect(controller) {
+        while (true) { controller.tick(); delay(400) }
+    }
+
+    DisposableEffect(controller) {
+        val activity = context.findActivity()
+        if (activity != null && targetEnterOrientation != null) {
+            activity.requestedOrientation = targetEnterOrientation
         }
-        Dialog(
-            onDismissRequest = { controller.prepareSwap(); fullscreen = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            // 对话框窗口按打开时（竖屏）尺寸布局：横屏后需重新铺满并隐藏系统栏
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            val config = LocalConfiguration.current
-            LaunchedEffect(window, config.orientation, config.screenWidthDp, config.screenHeightDp) {
-                window ?: return@LaunchedEffect
-                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            activity?.requestedOrientation = CourseVideoOrientationPolicy.orientationOnExitFullscreen()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = { controller.exitFullscreen() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        // 对话框窗口随横竖屏变化重新铺满，开启刘海短边延伸并隐藏系统栏
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(window, adaptive.windowWidthDp, adaptive.windowHeightDp) {
+            window ?: return@LaunchedEffect
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
             }
-            Column(Modifier.fillMaxSize().background(Color.Black)) {
-                VideoSurface(controller, Modifier.fillMaxWidth().weight(1f))
-                VideoControls(controller, onFullscreen = { controller.prepareSwap(); fullscreen = false }, exit = true)
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
             }
+        }
+        Column(Modifier.fillMaxSize().background(Color.Black)) {
+            VideoSurface(controller, Modifier.fillMaxWidth().weight(1f))
+            VideoControls(
+                controller = controller,
+                onFullscreen = { controller.exitFullscreen() },
+                exit = true,
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                ),
+            )
         }
     }
 }
 
 @Composable
-private fun VideoControls(controller: CourseVideoController, onFullscreen: () -> Unit, exit: Boolean = false) {
+private fun VideoControls(
+    controller: CourseVideoController,
+    onFullscreen: () -> Unit,
+    exit: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val dur = controller.durationMs.coerceAtLeast(1)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides if (exit) 48.dp else Dp.Unspecified) {
         Row(
-            Modifier.fillMaxWidth().height(if (exit) 44.dp else 28.dp).padding(horizontal = 6.dp),
+            modifier.fillMaxWidth().height(if (exit) 44.dp else 28.dp).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(

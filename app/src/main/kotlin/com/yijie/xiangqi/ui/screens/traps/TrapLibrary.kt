@@ -41,6 +41,8 @@ import com.yijie.xiangqi.training.Rank
 import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.LocalReplayOnboarding
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.ProModePill
 import com.yijie.xiangqi.ui.components.ScreenHeader
@@ -54,6 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val adaptive = LocalAdaptiveLayout.current
     val graph = LocalDataGraph.current
     val scope = rememberCoroutineScope()
     val proMode = LocalAppPreferences.current.proMode
@@ -72,85 +75,114 @@ internal fun TrapLibrary(vm: TrapLabViewModel, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(5.dp))
             MasteryProfileChip()
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            item("role") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SegmentCard(
-                        TrapRole.ACTIVE.title, TrapRole.ACTIVE.tag,
-                        "你执设陷方：布下诱饵、贪吃即痛击；不上当则按预案衔接",
-                        vm.role == TrapRole.ACTIVE, crimson,
-                    ) { vm.updateRole(TrapRole.ACTIVE) }
-                    SegmentCard(
-                        TrapRole.COUNTER.title, TrapRole.COUNTER.tag,
-                        "你执被设陷方：看破诱饵，不吃并走出正着与后续",
-                        vm.role == TrapRole.COUNTER, scheme.tertiary,
-                    ) { vm.updateRole(TrapRole.COUNTER) }
+        val cols = adaptive.catalogColumns.coerceIn(1, 3)
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 1040.dp) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                item("role") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SegmentCard(
+                            TrapRole.ACTIVE.title, TrapRole.ACTIVE.tag,
+                            "你执设陷方：布下诱饵、贪吃即痛击；不上当则按预案衔接",
+                            vm.role == TrapRole.ACTIVE, crimson,
+                        ) { vm.updateRole(TrapRole.ACTIVE) }
+                        SegmentCard(
+                            TrapRole.COUNTER.title, TrapRole.COUNTER.tag,
+                            "你执被设陷方：看破诱饵，不吃并走出正着与后续",
+                            vm.role == TrapRole.COUNTER, scheme.tertiary,
+                        ) { vm.updateRole(TrapRole.COUNTER) }
+                    }
                 }
-            }
-            item("filters") {
-                if (proMode) {
-                    Filters(vm)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
+                item("filters") {
+                    if (proMode) {
+                        Filters(vm)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
+                        }
+                    } else {
+                        val activeFilterCount = listOfNotNull(
+                            vm.userSide,
+                            vm.systemId,
+                            vm.minStars.takeIf { it > 1 },
+                        ).size
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TrapChip(
+                                if (showFilters) "收起筛选" else if (activeFilterCount > 0) "筛选（$activeFilterCount）" else "筛选条件",
+                                selected = showFilters || activeFilterCount > 0,
+                                onClick = { showFilters = !showFilters },
+                            )
+                            TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
+                        }
+                        if (showFilters) Filters(vm)
                     }
-                } else {
-                    val activeFilterCount = listOfNotNull(
-                        vm.userSide,
-                        vm.systemId,
-                        vm.minStars.takeIf { it > 1 },
-                    ).size
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TrapChip(
-                            if (showFilters) "收起筛选" else if (activeFilterCount > 0) "筛选（$activeFilterCount）" else "筛选条件",
-                            selected = showFilters || activeFilterCount > 0,
-                            onClick = { showFilters = !showFilters },
-                        )
-                        TrapChip("30 秒破冰体验 ›", false, onClick = replayOnboarding, accent = crimson)
-                    }
-                    if (showFilters) Filters(vm)
                 }
-            }
-            when {
-                vm.error != null -> item("err") { EmptyNote(vm.error!!) }
-                vm.loading && vm.classic.isEmpty() && vm.mined.isEmpty() -> item("loading") {
-                    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                }
-                vm.classic.isEmpty() && vm.mined.isEmpty() -> item("empty") { EmptyNote("当前筛选下没有飞刀，放宽星级或开局体系试试") }
-                else -> {
-                    if (vm.classic.isNotEmpty()) {
-                        item("h-classic") { SectionTitle("名家经典陷阱", "${vm.classic.size} 把") }
-                        items(vm.classic, key = { "c${it.id}" }) { t -> TrapCard(vm, t) }
+                when {
+                    vm.error != null -> item("err") { EmptyNote(vm.error!!) }
+                    vm.loading && vm.classic.isEmpty() && vm.mined.isEmpty() -> item("loading") {
+                        Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     }
-                    if (vm.mined.isNotEmpty()) {
-                        item("h-mined") { SectionTitle("实战挖掘高杀伤", "${vm.mined.size} 把 · ${if (vm.sortByFrequency) "按${vm.rank.label}遭遇率" else "按杀伤"}") }
-                        items(vm.mined, key = { "m${it.id}" }) { t -> TrapCard(vm, t) }
+                    vm.classic.isEmpty() && vm.mined.isEmpty() -> item("empty") { EmptyNote("当前筛选下没有飞刀，放宽星级或开局体系试试") }
+                    else -> {
+                        if (vm.classic.isNotEmpty()) {
+                            item("h-classic") { SectionTitle("名家经典陷阱", "${vm.classic.size} 把") }
+                            if (cols <= 1) {
+                                items(vm.classic, key = { "c${it.id}" }) { t -> TrapCard(vm, t) }
+                            } else {
+                                items(vm.classic.chunked(cols), key = { row -> "crow-${row.first().id}" }) { row ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        row.forEach { t -> TrapCard(vm, t, Modifier.weight(1f), outerPadding = false) }
+                                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                        }
+                        if (vm.mined.isNotEmpty()) {
+                            item("h-mined") { SectionTitle("实战挖掘高杀伤", "${vm.mined.size} 把 · ${if (vm.sortByFrequency) "按${vm.rank.label}遭遇率" else "按杀伤"}") }
+                            if (cols <= 1) {
+                                items(vm.mined, key = { "m${it.id}" }) { t -> TrapCard(vm, t) }
+                            } else {
+                                items(vm.mined.chunked(cols), key = { row -> "mrow-${row.first().id}" }) { row ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        row.forEach { t -> TrapCard(vm, t, Modifier.weight(1f), outerPadding = false) }
+                                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                        }
+                        item("tail") { Spacer(Modifier.height(12.dp)) }
                     }
-                    item("tail") { Spacer(Modifier.height(12.dp)) }
                 }
             }
         }
-        // 底部操作栏：单手可达
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SecondaryAction(if (due > 0) "今日复习 $due" else "今日复习", YiJieIcons.Mastery, onClick = { vm.drillDue() }, modifier = Modifier.weight(1f))
-            PrimaryAction(
-                "${if (vm.role == TrapRole.ACTIVE) "设伏" else "排雷"}实战",
-                YiJieIcons.Decisive,
-                onClick = { vm.drillFiltered() },
-                modifier = Modifier.weight(1f),
-                enabled = vm.classic.isNotEmpty() || vm.mined.isNotEmpty(),
-                color = if (vm.role == TrapRole.ACTIVE) crimson else scheme.tertiary,
-            )
+        // 底部操作栏：单手可达，宽屏适度居中限宽
+        AdaptiveCenteredBox(maxWidth = if (adaptive.windowWidthDp >= 600) 720.dp else null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (adaptive.isShortHeight) 4.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SecondaryAction(if (due > 0) "今日复习 $due" else "今日复习", YiJieIcons.Mastery, onClick = { vm.drillDue() }, modifier = Modifier.weight(1f))
+                PrimaryAction(
+                    "${if (vm.role == TrapRole.ACTIVE) "设伏" else "排雷"}实战",
+                    YiJieIcons.Decisive,
+                    onClick = { vm.drillFiltered() },
+                    modifier = Modifier.weight(1f),
+                    enabled = vm.classic.isNotEmpty() || vm.mined.isNotEmpty(),
+                    color = if (vm.role == TrapRole.ACTIVE) crimson else scheme.tertiary,
+                )
+            }
         }
     }
 }
@@ -183,7 +215,12 @@ private fun Filters(vm: TrapLabViewModel) {
 }
 
 @Composable
-private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
+private fun TrapCard(
+    vm: TrapLabViewModel,
+    t: Trap,
+    modifier: Modifier = Modifier,
+    outerPadding: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val crimson = cinnabar()
     val proMode = LocalAppPreferences.current.proMode
@@ -192,9 +229,9 @@ private fun TrapCard(vm: TrapLabViewModel, t: Trap) {
     val shape = RoundedCornerShape(18.dp)
     val userSide = vm.role.userSide(t)
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .then(if (outerPadding) Modifier.padding(horizontal = 12.dp, vertical = 5.dp) else Modifier)
             .clip(shape)
             .background(scheme.surfaceContainer.copy(alpha = 0.88f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)

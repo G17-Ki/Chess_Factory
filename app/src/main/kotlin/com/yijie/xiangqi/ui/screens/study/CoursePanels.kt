@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.core.Side
 import com.yijie.xiangqi.data.knowledge.CourseLesson
 import com.yijie.xiangqi.training.explain.CourseTranscriptSanitizer
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
@@ -101,19 +102,23 @@ internal fun CourseBar(
     onPickFolder: () -> Unit,
     onOpenBranchTree: () -> Unit,
     videoMaxHeight: Dp,
+    embedVideo: Boolean = true,
+    compactVideoTabOn: Boolean? = null,
+    onToggleCompactVideoTab: (() -> Unit)? = null,
 ) {
     val l = vm.lesson ?: return
     val scheme = MaterialTheme.colorScheme
+    val compact = LocalAdaptiveLayout.current.isShortHeight
     val videoExpanded = controller != null && showVideo
     Column(Modifier.fillMaxWidth()) {
-        if (videoExpanded) key(controller!!.uri) { CourseVideoPlayer(controller, videoMaxHeight) }
+        if (videoExpanded && embedVideo) key(controller!!.uri) { CourseVideoPlayer(controller, videoMaxHeight) }
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(if (videoExpanded) 28.dp else 34.dp)
-                .padding(horizontal = 10.dp),
+                .height(if (videoExpanded || compact) 28.dp else 34.dp)
+                .padding(horizontal = if (compact) 8.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
         ) {
             val idx = vm.courseLessons.indexOfFirst { it.id == l.id }
             CompactBarPill(
@@ -122,6 +127,13 @@ internal fun CourseBar(
                 onClick = { vm.nextLesson(-1) },
             )
             Spacer(Modifier.weight(1f))
+            if (videoExpanded && compactVideoTabOn != null && onToggleCompactVideoTab != null) {
+                CompactBarPill(
+                    text = if (compactVideoTabOn) "切精讲" else "看视频",
+                    selected = compactVideoTabOn,
+                    onClick = onToggleCompactVideoTab,
+                )
+            }
             when {
                 controller != null -> CompactBarPill(
                     text = if (showVideo) "收起视频" else "▶ 播放视频",
@@ -153,9 +165,9 @@ internal fun CourseBar(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .padding(bottom = if (videoExpanded) 2.dp else 4.dp)
-                    .height(if (videoExpanded) 26.dp else 32.dp)
+                    .padding(horizontal = if (compact) 8.dp else 10.dp)
+                    .padding(bottom = if (videoExpanded || compact) 2.dp else 4.dp)
+                    .height(if (videoExpanded || compact) 26.dp else 32.dp)
                     .clip(shape)
                     .background(scheme.surfaceContainerHigh.copy(alpha = 0.72f))
                     .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), shape)
@@ -429,11 +441,16 @@ internal fun CourseBranchTreeSheet(
         if (currentRow > 2) listState.scrollToItem((currentRow - 2).coerceAtLeast(0))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val adaptive = LocalAdaptiveLayout.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .heightIn(max = adaptive.sheetMaxHeightDp.dp)
                 .padding(bottom = 16.dp),
         ) {
             Row(

@@ -5,19 +5,26 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,51 +76,66 @@ private fun difficultyDots(d: Int): String = "●".repeat(d.coerceIn(0, 5)) + "�
 private fun EndgameList(vm: SparViewModel, modifier: Modifier) {
     val em = vm.endgames
     val scheme = MaterialTheme.colorScheme
+    val adaptive = LocalAdaptiveLayout.current
     val counts = remember(em.all) { em.familyCounts() }
     val list = em.filtered()
-    Column(modifier) {
-        ChoiceChips(
-            listOf<EndgameFamily?>(null) + EndgameFamily.entries.filter { (counts[it] ?: 0) > 0 },
-            em.family,
-            { f -> f?.let { "${it.label} ${counts[it] ?: 0}" } ?: "全部 ${em.all.size}" },
-            { em.family = it },
-        )
-        ChoiceChips(GoalFilter.entries, em.goal, { it.label }, { em.goal = it })
-        val passed = list.count { (em.stars[it.id] ?: 0) > 0 }
-        Text(
-            "本组 ${list.size} 关 · 已通关 $passed · 共获 ${list.sumOf { em.stars[it.id] ?: 0 }} 星",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
-        )
-        when {
-            vm.kbError != null -> Text(vm.kbError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
-            em.loadError != null -> Text(em.loadError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
-            em.loading || em.all.isEmpty() -> Text("正在读取残局库…", color = scheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            items(list, key = { it.id }) { e -> EndgameRow(e, em.stars[e.id] ?: 0) { em.open(e) } }
-        }
-        val next = list.firstOrNull { (em.stars[it.id] ?: 0) == 0 }
-        SealRow {
-            SealButton(
-                next?.let { "闯下一关：${it.title}" } ?: if (list.isEmpty()) "暂无关卡" else "本组已全部通关",
-                { next?.let { em.open(it) } },
-                Modifier.weight(1f),
-                enabled = next != null,
+    AdaptiveCenteredBox(modifier, maxWidth = 880.dp) {
+        Column(Modifier.fillMaxSize()) {
+            ChoiceChips(
+                listOf<EndgameFamily?>(null) + EndgameFamily.entries.filter { (counts[it] ?: 0) > 0 },
+                em.family,
+                { f -> f?.let { "${it.label} ${counts[it] ?: 0}" } ?: "全部 ${em.all.size}" },
+                { em.family = it },
             )
+            ChoiceChips(GoalFilter.entries, em.goal, { it.label }, { em.goal = it })
+            val passed = list.count { (em.stars[it.id] ?: 0) > 0 }
+            Text(
+                "本组 ${list.size} 关 · 已通关 $passed · 共获 ${list.sumOf { em.stars[it.id] ?: 0 }} 星",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+            )
+            when {
+                vm.kbError != null -> Text(vm.kbError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
+                em.loadError != null -> Text(em.loadError!!, color = scheme.error, modifier = Modifier.padding(18.dp))
+                em.loading || em.all.isEmpty() -> Text("正在读取残局库…", color = scheme.onSurfaceVariant, modifier = Modifier.padding(18.dp))
+            }
+            if (adaptive.listColumns > 1) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(adaptive.listColumns),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    gridItems(list, key = { it.id }) { e -> EndgameRow(e, em.stars[e.id] ?: 0, compactMargin = true) { em.open(e) } }
+                }
+            } else {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                    items(list, key = { it.id }) { e -> EndgameRow(e, em.stars[e.id] ?: 0) { em.open(e) } }
+                }
+            }
+            val next = list.firstOrNull { (em.stars[it.id] ?: 0) == 0 }
+            SealRow {
+                SealButton(
+                    next?.let { "闯下一关：${it.title}" } ?: if (list.isEmpty()) "暂无关卡" else "本组已全部通关",
+                    { next?.let { em.open(it) } },
+                    Modifier.weight(1f),
+                    enabled = next != null,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun EndgameRow(e: Endgame, stars: Int, onClick: () -> Unit) {
+private fun EndgameRow(e: Endgame, stars: Int, compactMargin: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .padding(horizontal = if (compactMargin) 0.dp else 14.dp, vertical = if (compactMargin) 0.dp else 4.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(scheme.surfaceContainer.copy(alpha = 0.9f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
@@ -166,22 +188,29 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
 
     val status = em.verdict.status
     val scroll = rememberScrollState()
+    val adaptive = LocalAdaptiveLayout.current
     // 闯关结束后把判定与得星滚入视野
     LaunchedEffect(em.seq, status) {
         if (status != EndgameStatus.ONGOING) { delay(200); scroll.animateScrollTo(scroll.maxValue) } else scroll.scrollTo(0)
     }
-    Column(modifier) {
-        BoardScrollColumn(Modifier.weight(1f), reserve = 140.dp, scroll = scroll) { maxBoard ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(e.title, fontFamily = BrandKaiFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = false,
+        singlePaneBoardReserve = 140.dp,
+        scrollState = scroll,
+        header = {
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (adaptive.isShortHeight) 10.dp else 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(e.title, fontFamily = BrandKaiFamily, fontSize = if (adaptive.isShortHeight) 16.sp else 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StatusPill(if (e.isWinGoal) "例胜 · 限${em.limit}步" else "例和 · 守${em.limit}回合", color = if (e.isWinGoal) ink else scheme.primary)
                 StatusPill("执" + if (em.userSide == Side.RED) "红" else "黑", color = scheme.tertiary)
             }
             Text(
                 "${e.category} · 难度 ${difficultyDots(e.difficulty)}" + (e.mate?.let { " · 引擎测得 $it 步杀" } ?: "") + " · 对手：Pikafish 满强度",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 10.dp else 18.dp, vertical = 2.dp),
             )
+        },
+        board = { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 XiangqiBoard(
                     position = em.position,
@@ -200,6 +229,8 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                     },
                 )
             }
+        },
+        body = {
             if (em.record.size > 0) {
                 MoveListStrip(labels = (1..em.record.size).map { em.record.label(it) }, currentPly = em.record.size, onSelectPly = {})
             }
@@ -210,7 +241,7 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                 },
                 fontFamily = BrandKaiFamily, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                 color = when (status) { EndgameStatus.PASSED -> ink; EndgameStatus.FAILED -> scheme.error; else -> scheme.onSurface },
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 4.dp),
             )
             em.engineError?.let { Text(it, color = scheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 18.dp)) }
             Text(
@@ -221,7 +252,7 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = if (adaptive.isShortHeight) 12.dp else 18.dp, vertical = 2.dp),
             )
             var sharePayload by remember { mutableStateOf<SharePosterPayload?>(null) }
             if (status == EndgameStatus.PASSED) {
@@ -256,13 +287,15 @@ private fun EndgamePlay(vm: SparViewModel, store: SparProgressStore, modifier: M
                 SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
             }
             Spacer(Modifier.height(8.dp))
-        }
-        ToolBar(Modifier.padding(bottom = 6.dp)) {
-            ToolButton(SparIcons.List, "选关", onClick = { em.close() })
-            ToolButton(YiJieIcons.Undo, "悔棋", onClick = { em.undo() }, enabled = em.ongoing && !em.thinking && em.userMoves > 0)
-            ToolButton(YiJieIcons.Hint, "提示", onClick = { scope.launch { em.hint(graph) } }, enabled = em.userToMove)
-            ToolButton(YiJieIcons.Restart, "重来", onClick = { em.restart() })
-            ToolButton(SparIcons.Skip, "下一关", onClick = { em.nextLevel()?.let { em.open(it) } }, enabled = status != EndgameStatus.ONGOING)
-        }
-    }
+        },
+        footer = {
+            ToolBar(Modifier.padding(bottom = if (adaptive.isShortHeight) 2.dp else 6.dp)) {
+                ToolButton(SparIcons.List, "选关", onClick = { em.close() })
+                ToolButton(YiJieIcons.Undo, "悔棋", onClick = { em.undo() }, enabled = em.ongoing && !em.thinking && em.userMoves > 0)
+                ToolButton(YiJieIcons.Hint, "提示", onClick = { scope.launch { em.hint(graph) } }, enabled = em.userToMove)
+                ToolButton(YiJieIcons.Restart, "重来", onClick = { em.restart() })
+                ToolButton(SparIcons.Skip, "下一关", onClick = { em.nextLevel()?.let { em.open(it) } }, enabled = status != EndgameStatus.ONGOING)
+            }
+        },
+    )
 }

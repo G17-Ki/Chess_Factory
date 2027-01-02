@@ -13,14 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,11 +54,13 @@ import com.yijie.xiangqi.audio.LocalGameFeedback
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.core.Side
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.BoardBadge
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.HighlightSealOverlay
 import com.yijie.xiangqi.ui.components.SealEvent
@@ -216,336 +219,347 @@ fun OnboardingOverlay(
         }
     }
 
-    Column(
-        Modifier
+    val adaptive = LocalAdaptiveLayout.current
+    AdaptiveBoardScaffold(
+        modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(theme.backdrop))
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-    ) {
-        // 顶部轻栏：品牌印记 + 随时跳过
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (isReplay) "弈阶 · 破冰" else "弈阶",
-                fontFamily = BrandKaiFamily,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Spacer(Modifier.width(8.dp))
-            StatusPill(
-                when (step) {
-                    OnboardingStep.PICK_RANK -> "3 秒开局"
-                    OnboardingStep.DEMO_LURE -> "演示中"
-                    OnboardingStep.USER_PLAY -> {
-                        val done = curScript?.userMovesDone(ply) ?: 0
-                        val total = curScript?.userMovesTotal ?: 2
-                        "破局 ${(done + 1).coerceAtMost(total)}/$total"
-                    }
-                    OnboardingStep.COMPLETE -> "初战告捷"
-                },
-                color = crimson,
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { skipAndEnter() },
-                enabled = !finishing,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        header = {
+            // 顶部轻栏：品牌印记 + 随时跳过
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = if (adaptive.isShortHeight) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    when {
-                        isReplay -> "关闭 ›"
-                        step == OnboardingStep.PICK_RANK -> "跳过，直接进首页 ›"
-                        else -> "跳过 ›"
-                    },
-                    fontSize = 13.sp,
-                    color = scheme.onSurfaceVariant,
+                    if (isReplay) "弈阶 · 破冰" else "弈阶",
+                    fontFamily = BrandKaiFamily,
+                    fontSize = if (adaptive.isShortHeight) 18.sp else 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
                     maxLines = 1,
                     softWrap = false,
                 )
-            }
-        }
-
-        // 上半屏：首屏即见真木棋盘（零问卷墙）
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val boardHeight = when (step) {
-                OnboardingStep.PICK_RANK -> 260.dp
-                OnboardingStep.COMPLETE -> 250.dp
-                else -> 380.dp
-            }
-            BoardWithSidebar(maxBoardHeight = boardHeight) { m ->
-                Box(m) {
-                    XiangqiBoard(
-                        position = boardPos,
-                        modifier = Modifier.fillMaxSize(),
-                        orientation = orientation,
-                        lastMove = lastMove,
-                        arrows = arrows,
-                        badges = badges,
-                        selectableSide = if (step == OnboardingStep.USER_PLAY && !waitingOpponent) orientation else null,
-                        interactive = step == OnboardingStep.USER_PLAY && !waitingOpponent && curScript != null && boardPos.sideToMove == orientation,
-                        state = boardState,
-                        onIllegalMove = { feedback.error() },
-                        onMove = { mv ->
-                            val sc = curScript ?: return@XiangqiBoard
-                            when (val res = sc.evaluateMove(ply, mv)) {
-                                is OnboardingMoveOutcome.Correct -> {
-                                    hintMove = null
-                                    feedback.move(boardPos, mv)
-                                    ply = res.nextPly
-                                    if (res.finished) {
-                                        coachMsg = sc.tier.winLine
-                                        sealCounter++
-                                        sealEvent = SealEvent(sealCounter, "飞刀命中 ⚡", "初战告捷")
-                                        feedback.strike()
-                                        scope.launch {
-                                            delay(950)
-                                            step = OnboardingStep.COMPLETE
-                                        }
-                                    } else {
-                                        coachMsg = "好棋「${res.playedCn}」！对手被迫应招，继续乘胜追击！"
-                                    }
-                                }
-                                is OnboardingMoveOutcome.GentleRetry -> {
-                                    feedback.error()
-                                    hintMove = res.expected
-                                    coachMsg = res.tip
-                                }
-                            }
+                Spacer(Modifier.width(8.dp))
+                StatusPill(
+                    when (step) {
+                        OnboardingStep.PICK_RANK -> "3 秒开局"
+                        OnboardingStep.DEMO_LURE -> "演示中"
+                        OnboardingStep.USER_PLAY -> {
+                            val done = curScript?.userMovesDone(ply) ?: 0
+                            val total = curScript?.userMovesTotal ?: 2
+                            "破局 ${(done + 1).coerceAtMost(total)}/$total"
+                        }
+                        OnboardingStep.COMPLETE -> "初战告捷"
+                    },
+                    color = crimson,
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = { skipAndEnter() },
+                    enabled = !finishing,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        when {
+                            isReplay -> "关闭 ›"
+                            step == OnboardingStep.PICK_RANK -> "跳过，直接进首页 ›"
+                            else -> "跳过 ›"
                         },
-                    )
-                    HighlightSealOverlay(
-                        event = sealEvent,
-                        modifier = Modifier.fillMaxSize(),
-                        avoidSquare = lastMove?.to,
-                        orientation = orientation,
+                        fontSize = 13.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
-        }
+        },
+        board = { maxBoard ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BoardWithSidebar(maxBoardHeight = maxBoard) { m ->
+                    Box(m) {
+                        XiangqiBoard(
+                            position = boardPos,
+                            modifier = Modifier.fillMaxSize(),
+                            orientation = orientation,
+                            lastMove = lastMove,
+                            arrows = arrows,
+                            badges = badges,
+                            selectableSide = if (step == OnboardingStep.USER_PLAY && !waitingOpponent) orientation else null,
+                            interactive = step == OnboardingStep.USER_PLAY && !waitingOpponent && curScript != null && boardPos.sideToMove == orientation,
+                            state = boardState,
+                            onIllegalMove = { feedback.error() },
+                            onMove = { mv ->
+                                val sc = curScript ?: return@XiangqiBoard
+                                when (val res = sc.evaluateMove(ply, mv)) {
+                                    is OnboardingMoveOutcome.Correct -> {
+                                        hintMove = null
+                                        feedback.move(boardPos, mv)
+                                        ply = res.nextPly
+                                        if (res.finished) {
+                                            coachMsg = sc.tier.winLine
+                                            sealCounter++
+                                            sealEvent = SealEvent(sealCounter, "飞刀命中 ⚡", "初战告捷")
+                                            feedback.strike()
+                                            scope.launch {
+                                                delay(950)
+                                                step = OnboardingStep.COMPLETE
+                                            }
+                                        } else {
+                                            coachMsg = "好棋「${res.playedCn}」！对手被迫应招，继续乘胜追击！"
+                                        }
+                                    }
+                                    is OnboardingMoveOutcome.GentleRetry -> {
+                                        feedback.error()
+                                        hintMove = res.expected
+                                        coachMsg = res.tip
+                                    }
+                                }
+                            },
+                        )
+                        HighlightSealOverlay(
+                            event = sealEvent,
+                            modifier = Modifier.fillMaxSize(),
+                            avoidSquare = lastMove?.to,
+                            orientation = orientation,
+                        )
+                    }
+                }
+            }
+        },
+        body = {
+            // 下半屏 / 右栏：动态互动区
+            AnimatedContent(
+                targetState = step,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "onboardingStep",
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) { current ->
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (current) {
+                        OnboardingStep.PICK_RANK -> {
+                            Text(
+                                "选一个接近你现在棋力的印章，3 秒破掉第一把实战飞刀",
+                                fontFamily = BrandKaiFamily,
+                                fontSize = 19.sp,
+                                lineHeight = 26.sp,
+                                color = scheme.onSurface,
+                            )
+                            Text(
+                                "无需填问卷：点选后直接开打，破冰完成即为你校准陪练与入门开局。",
+                                fontSize = 13.sp,
+                                color = scheme.onSurfaceVariant,
+                            )
+                            OnboardingRankTier.entries.forEach { tier ->
+                                val busy = loadingTier == tier
+                                val shape = RoundedCornerShape(16.dp)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(scheme.surfaceContainer.copy(alpha = 0.94f))
+                                        .border(1.2.dp, crimson.copy(alpha = 0.42f), shape)
+                                        .clickable(enabled = loadingTier == null) { selectTier(tier) }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            tier.title,
+                                            fontFamily = BrandKaiFamily,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = crimson,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            tier.subtitle,
+                                            fontSize = 13.sp,
+                                            color = scheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (busy) {
+                                        CircularProgressIndicator(Modifier.width(20.dp).height(20.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        StatusPill("立即破局 ›", color = crimson)
+                                    }
+                                }
+                            }
+                        }
 
-        // 下半屏：动态互动区
-        AnimatedContent(
-            targetState = step,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "onboardingStep",
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) { current ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                when (current) {
-                    OnboardingStep.PICK_RANK -> {
-                        Text(
-                            "选一个接近你现在棋力的印章，3 秒破掉第一把实战飞刀",
-                            fontFamily = BrandKaiFamily,
-                            fontSize = 19.sp,
-                            lineHeight = 26.sp,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            "无需填问卷：点选后直接开打，破冰完成即为你校准陪练与入门开局。",
-                            fontSize = 13.sp,
-                            color = scheme.onSurfaceVariant,
-                        )
-                        OnboardingRankTier.entries.forEach { tier ->
-                            val busy = loadingTier == tier
+                        OnboardingStep.DEMO_LURE, OnboardingStep.USER_PLAY -> {
+                            val sc = curScript
                             val shape = RoundedCornerShape(16.dp)
-                            Row(
+                            Column(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(shape)
-                                    .background(scheme.surfaceContainer.copy(alpha = 0.94f))
-                                    .border(1.2.dp, crimson.copy(alpha = 0.42f), shape)
-                                    .clickable(enabled = loadingTier == null) { selectTier(tier) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .background(crimson.copy(alpha = 0.09f))
+                                    .border(1.dp, crimson.copy(alpha = 0.42f), shape)
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        tier.title,
-                                        fontFamily = BrandKaiFamily,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = crimson,
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        tier.subtitle,
-                                        fontSize = 13.sp,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (busy) {
-                                    CircularProgressIndicator(Modifier.width(20.dp).height(20.dp), strokeWidth = 2.dp)
-                                } else {
-                                    StatusPill("立即破局 ›", color = crimson)
-                                }
-                            }
-                        }
-                    }
-
-                    OnboardingStep.DEMO_LURE, OnboardingStep.USER_PLAY -> {
-                        val sc = curScript
-                        val shape = RoundedCornerShape(16.dp)
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .background(crimson.copy(alpha = 0.09f))
-                                .border(1.dp, crimson.copy(alpha = 0.42f), shape)
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                if (current == OnboardingStep.DEMO_LURE) "对手正贪吃落套…" else "轮到你痛击！（你执${if (orientation == Side.RED) "红" else "黑"}）",
-                                fontFamily = BrandKaiFamily,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = crimson,
-                            )
-                            Text(
-                                coachMsg ?: sc?.tier?.hook.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                lineHeight = 22.sp,
-                                color = scheme.onSurface,
-                            )
-                        }
-                        if (current == OnboardingStep.USER_PLAY && sc != null) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val exp = sc.expectedMoveAt(ply)
-                                        if (exp != null && boardPos.isLegal(exp)) {
-                                            hintMove = exp
-                                            coachMsg = "提示：试试绿金箭头指的「${com.yijie.xiangqi.core.Notation.toChinese(boardPos, exp)}」！"
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("给我指路")
-                                }
-                                OutlinedButton(
-                                    onClick = { step = OnboardingStep.PICK_RANK; script = null; hintMove = null },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("换个档位")
-                                }
-                            }
-                        }
-                    }
-
-                    OnboardingStep.COMPLETE -> {
-                        val sc = curScript
-                        val tier = sc?.tier ?: OnboardingRankTier.L3_4
-                        val shape = RoundedCornerShape(18.dp)
-                        val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(shape)
-                                .background(scheme.surfaceContainer.copy(alpha = 0.95f))
-                                .border(1.2.dp, crimson.copy(alpha = 0.45f), shape)
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                "漂亮！你已破掉第一把实战飞刀",
-                                fontFamily = BrandKaiFamily,
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = crimson,
-                            )
-                            Text(
-                                tier.winLine,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = scheme.onSurface,
-                            )
-                            if (isReplay) {
                                 Text(
-                                    "当前为「重温破冰体验」模式，退出后不会改动你的现有段位、武器库与学习进度。",
-                                    fontSize = 12.sp,
-                                    color = scheme.onSurfaceVariant,
+                                    if (current == OnboardingStep.DEMO_LURE) "对手正贪吃落套…" else "轮到你痛击！（你执${if (orientation == Side.RED) "红" else "黑"}）",
+                                    fontFamily = BrandKaiFamily,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = crimson,
                                 )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("✓ 已将这把飞刀加入抗遗忘复习队列", fontSize = 13.sp, color = scheme.tertiary)
-                                    Text("✓ 陪练与训练已按「${tier.rank.label}」自动校准", fontSize = 13.sp, color = scheme.tertiary)
-                                    Text("✓ 已为你精选 3 条高频骨架开局（随时可增删）", fontSize = 13.sp, color = scheme.tertiary)
-                                }
-                                if (tier.offerProMode) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(scheme.surfaceVariant.copy(alpha = 0.55f))
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                Text(
+                                    coachMsg ?: sc?.tier?.hook.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    lineHeight = 22.sp,
+                                    color = scheme.onSurface,
+                                )
+                            }
+                            if (current == OnboardingStep.USER_PLAY && sc != null) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val exp = sc.expectedMoveAt(ply)
+                                            if (exp != null && boardPos.isLegal(exp)) {
+                                                hintMove = exp
+                                                coachMsg = "提示：试试绿金箭头指的「${com.yijie.xiangqi.core.Notation.toChinese(boardPos, exp)}」！"
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("开启专业棋手模式（Pro Mode）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                                            Text("直出引擎多变、精确 cp/ACPL 与全部高阶筛选（随时可在设置切回）", fontSize = 11.sp, color = scheme.onSurfaceVariant)
-                                        }
-                                        Switch(checked = enableProOnFinish, onCheckedChange = { enableProOnFinish = it })
+                                        Text("给我指路")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { step = OnboardingStep.PICK_RANK; script = null; hintMove = null },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("换个档位")
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = {
-                                    val before = if (sc != null && ply > 0) sc.record.positionAt(ply - 1) else null
-                                    sharePayload = SharePosterPayload.fromStrike(
-                                        title = sc?.trap?.name ?: "初战破飞刀",
-                                        subtitle = "弈阶破冰挑战 · ${tier.title}",
-                                        sealTitle = "飞刀命中",
-                                        sealSubtitle = "初战告捷",
-                                        position = boardPos,
-                                        orientation = orientation,
-                                        fatalMove = lastMove,
-                                        badge = MoveBadge.STRIKE,
-                                        tags = listOf(tier.title, "${sc?.userMovesTotal ?: 2} 步破局", "首战告捷"),
-                                        coachQuote = tier.winLine,
-                                        beforePosition = before,
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                            ) {
-                                Text("分享首胜战报图", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Button(
-                                onClick = { completeAndEnter() },
-                                enabled = !finishing,
-                                colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        }
+
+                        OnboardingStep.COMPLETE -> {
+                            val sc = curScript
+                            val tier = sc?.tier ?: OnboardingRankTier.L3_4
+                            val shape = RoundedCornerShape(18.dp)
+                            val ctaFg = if (crimson.luminance() > 0.45f) Color(0xFF1F120E) else Color.White
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(scheme.surfaceContainer.copy(alpha = 0.95f))
+                                    .border(1.2.dp, crimson.copy(alpha = 0.45f), shape)
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    if (finishing) "正在准备首页…" else if (isReplay) "完成体验，返回页面" else "进入弈阶首页",
-                                    fontSize = 15.sp,
+                                    "漂亮！你已破掉第一把实战飞刀",
+                                    fontFamily = BrandKaiFamily,
+                                    fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold,
+                                    color = crimson,
                                 )
+                                Text(
+                                    tier.winLine,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurface,
+                                )
+                                if (isReplay) {
+                                    Text(
+                                        "当前为「重温破冰体验」模式，退出后不会改动你的现有段位、武器库与学习进度。",
+                                        fontSize = 12.sp,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("✓ 已将这把飞刀加入抗遗忘复习队列", fontSize = 13.sp, color = scheme.tertiary)
+                                        Text("✓ 陪练与训练已按「${tier.rank.label}」自动校准", fontSize = 13.sp, color = scheme.tertiary)
+                                        Text("✓ 已为你精选 3 条高频骨架开局（随时可增删）", fontSize = 13.sp, color = scheme.tertiary)
+                                    }
+                                    if (tier.offerProMode) {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(scheme.surfaceVariant.copy(alpha = 0.55f))
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("开启专业棋手模式（Pro Mode）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                                                Text("直出引擎多变、精确 cp/ACPL 与全部高阶筛选（随时可在设置切回）", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                                            }
+                                            Switch(checked = enableProOnFinish, onCheckedChange = { enableProOnFinish = it })
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                OutlinedButton(
+                                    onClick = {
+                                        val before = if (sc != null && ply > 0) sc.record.positionAt(ply - 1) else null
+                                        sharePayload = SharePosterPayload.fromStrike(
+                                            title = sc?.trap?.name ?: "初战破飞刀",
+                                            subtitle = "弈阶破冰挑战 · ${tier.title}",
+                                            sealTitle = "飞刀命中",
+                                            sealSubtitle = "初战告捷",
+                                            position = boardPos,
+                                            orientation = orientation,
+                                            fatalMove = lastMove,
+                                            badge = MoveBadge.STRIKE,
+                                            tags = listOf(tier.title, "${sc?.userMovesTotal ?: 2} 步破局", "首战告捷"),
+                                            coachQuote = tier.winLine,
+                                            beforePosition = before,
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                ) {
+                                    Text("分享首胜战报图", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Button(
+                                    onClick = { completeAndEnter() },
+                                    enabled = !finishing,
+                                    colors = ButtonDefaults.buttonColors(containerColor = crimson, contentColor = ctaFg),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text(
+                                        if (finishing) "正在准备首页…" else if (isReplay) "完成体验，返回页面" else "进入弈阶首页",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+        singlePaneBoardHeightProvider = { viewportH ->
+            val compactH = when (step) {
+                OnboardingStep.PICK_RANK -> 260f
+                OnboardingStep.COMPLETE -> 250f
+                else -> 380f
+            }
+            if (adaptive.isSinglePaneWide) {
+                adaptive.singlePaneStudyBoardBudgetDp(viewportH.value, 0.50f, compactH, 600f).dp
+            } else {
+                compactH.dp
+            }
+        },
+        scrollableSinglePane = false,
+        scrollableTwoPaneBody = false,
+    )
     sharePayload?.let { payload ->
         SharePosterSheet(payload = payload, onDismiss = { sharePayload = null })
     }

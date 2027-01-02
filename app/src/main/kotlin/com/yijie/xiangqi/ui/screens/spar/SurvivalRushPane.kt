@@ -65,12 +65,14 @@ import com.yijie.xiangqi.data.knowledge.Puzzle
 import com.yijie.xiangqi.data.knowledge.Trap
 import com.yijie.xiangqi.data.user.MistakeOrigins
 import com.yijie.xiangqi.ui.LocalAppPreferences
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.board.ArrowKind
 import com.yijie.xiangqi.ui.board.BoardArrow
 import com.yijie.xiangqi.ui.board.GameRecord
 import com.yijie.xiangqi.ui.board.XiangqiBoard
 import com.yijie.xiangqi.ui.board.rememberBoardState
-import com.yijie.xiangqi.ui.components.BoardScrollColumn
+import com.yijie.xiangqi.ui.components.AdaptiveBoardScaffold
 import com.yijie.xiangqi.ui.components.BoardWithSidebar
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
@@ -257,6 +259,7 @@ fun SurvivalRushPane(
     vm: SparViewModel,
     store: SparProgressStore,
     modifier: Modifier = Modifier,
+    twoPaneTopHeader: (@Composable () -> Unit)? = null,
 ) {
     val model = vm.survival
     val kb = vm.kb
@@ -264,6 +267,7 @@ fun SurvivalRushPane(
     val feedback = LocalGameFeedback.current
     val scope = rememberCoroutineScope()
     val state = model.state
+    val adaptive = LocalAdaptiveLayout.current
 
     var pendingSwitch by remember { mutableStateOf<Pair<SurvivalPreset, SurvivalTheme>?>(null) }
 
@@ -316,14 +320,21 @@ fun SurvivalRushPane(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        // 顶栏 1 行轻胶囊：节奏档位 + 题池主题（零菜单层级）
+    val configBar: @Composable () -> Unit = {
         SurvivalConfigBar(
             preset = state.preset,
             theme = state.theme,
             onPreset = { requestSwitch(it, state.theme) },
             onTheme = { requestSwitch(state.preset, it) },
         )
+    }
+    val activeTwoPane = adaptive.useTwoPaneBoard && state.phase != SurvivalPhase.FINISHED && !model.loading && state.phase != SurvivalPhase.IDLE && vm.kbError == null && model.loadError == null
+
+    Column(modifier.fillMaxSize()) {
+        if (!activeTwoPane) {
+            if (adaptive.useTwoPaneBoard) twoPaneTopHeader?.invoke()
+            configBar()
+        }
 
         when {
             vm.kbError != null -> Text(vm.kbError!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(18.dp))
@@ -334,21 +345,29 @@ fun SurvivalRushPane(
                 }
             }
             state.phase == SurvivalPhase.FINISHED -> {
-                SurvivalSummaryView(
-                    state = state,
-                    bestForCurrent = model.bestForCurrent,
-                    collected = model.collectedMistakes,
-                    collecting = model.collecting,
-                    collectedNote = model.collectedNote,
-                    onCollectAll = { scope.launch { model.collectAllMisses(graph) } },
-                    onRestart = { model.startRun(state.preset, state.theme, store) },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                )
+                AdaptiveCenteredBox(Modifier.weight(1f).fillMaxWidth(), maxWidth = 760.dp) {
+                    SurvivalSummaryView(
+                        state = state,
+                        bestForCurrent = model.bestForCurrent,
+                        collected = model.collectedMistakes,
+                        collecting = model.collecting,
+                        collectedNote = model.collectedNote,
+                        onCollectAll = { scope.launch { model.collectAllMisses(graph) } },
+                        onRestart = { model.startRun(state.preset, state.theme, store) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
             else -> {
                 SurvivalActiveView(
                     state = state,
                     bestForCurrent = model.bestForCurrent,
+                    twoPaneHeader = if (activeTwoPane) {
+                        {
+                            twoPaneTopHeader?.invoke()
+                            configBar()
+                        }
+                    } else null,
                     onMove = { mv ->
                         val res = model.submitMove(mv) ?: return@SurvivalActiveView
                         val (before, fb) = res
@@ -379,7 +398,11 @@ fun SurvivalRushPane(
         AlertDialog(
             onDismissRequest = { pendingSwitch = null },
             title = { Text("切换排雷赛制") },
-            text = { Text("当前本局已连杀 ${state.solvedCount} 题，切换至「${nextPreset.label} · ${nextTheme.label}」将重新开局，确定切换吗？") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("当前本局已连杀 ${state.solvedCount} 题，切换至「${nextPreset.label} · ${nextTheme.label}」将重新开局，确定切换吗？")
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingSwitch = null
@@ -456,6 +479,7 @@ private fun CompactPill(label: String, selected: Boolean, accent: Color, onClick
 private fun SurvivalActiveView(
     state: SurvivalRushState,
     bestForCurrent: Int,
+    twoPaneHeader: (@Composable () -> Unit)? = null,
     onMove: (Move) -> Unit,
     onRestart: () -> Unit,
     onQuit: () -> Unit,
@@ -490,20 +514,24 @@ private fun SurvivalActiveView(
         } else emptyList()
     }
 
-    Column(modifier) {
-        // 实时仪表盘：3 条命 + 连杀题数 + 连击徽标 + 倒计时（含停表标与暖金加时飘字）
-        SurvivalHudCard(
-            state = state,
-            bestForCurrent = bestForCurrent,
-            showTimeDelta = showTimeDelta,
-        )
-
-        BoardScrollColumn(Modifier.weight(1f), reserve = 104.dp, scroll = scroll) { maxBoard ->
+    AdaptiveBoardScaffold(
+        modifier = modifier,
+        hasSidebar = false,
+        singlePaneBoardReserve = 104.dp,
+        scrollState = scroll,
+        header = {
+            twoPaneHeader?.invoke()
+            // 实时仪表盘：3 条命 + 连杀题数 + 连击徽标 + 倒计时（含停表标与暖金加时飘字）
+            SurvivalHudCard(
+                state = state,
+                bestForCurrent = bestForCurrent,
+                showTimeDelta = showTimeDelta,
+            )
             // 单行题头胶囊
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -523,7 +551,8 @@ private fun SurvivalActiveView(
                     modifier = Modifier.weight(1f),
                 )
             }
-
+        },
+        board = { maxBoard ->
             BoardWithSidebar(maxBoardHeight = maxBoard) { bm ->
                 XiangqiBoard(
                     position = position,
@@ -539,7 +568,8 @@ private fun SurvivalActiveView(
                     onMove = onMove,
                 )
             }
-
+        },
+        body = {
             // 底部极简提示行 + 重开/提前结算
             val statusLine = when (state.phase) {
                 SurvivalPhase.WAITING_FIRST_MOVE ->
@@ -580,7 +610,7 @@ private fun SurvivalActiveView(
                         SurvivalPhase.SOLVED_TRANSITION -> JadeGreen
                         else -> scheme.onSurfaceVariant
                     },
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -593,8 +623,8 @@ private fun SurvivalActiveView(
                     Text("重开", fontSize = 12.sp)
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -977,15 +1007,17 @@ private fun StumblingBlockItem(
                         BoardArrow(miss.expectedMove, ArrowKind.PRIMARY),
                     )
                 } else emptyList()
-                XiangqiBoard(
-                    position = pos,
-                    modifier = Modifier.fillMaxWidth(),
-                    orientation = miss.item.solverSide,
-                    lastMove = record.lastMoveAt(ply),
-                    arrows = arrows,
-                    selectableSide = null,
-                    interactive = false,
-                )
+                BoardWithSidebar(maxBoardHeight = 360.dp) { bm ->
+                    XiangqiBoard(
+                        position = pos,
+                        modifier = bm,
+                        orientation = miss.item.solverSide,
+                        lastMove = record.lastMoveAt(ply),
+                        arrows = arrows,
+                        selectableSide = null,
+                        interactive = false,
+                    )
+                }
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

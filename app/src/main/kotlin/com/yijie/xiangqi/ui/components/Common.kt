@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.icons.YiJieIcons
 import com.yijie.xiangqi.ui.nav.LocalAppNavigator
 import com.yijie.xiangqi.ui.nav.LocalMasteryBadge
@@ -44,53 +45,81 @@ import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import com.yijie.xiangqi.ui.theme.LocalBoardPalette
 import com.yijie.xiangqi.ui.theme.redSideAccent
 
-/** 页面抬头：宋体标题 + 朱砂短竖 + 副标题，左侧可选返回箭头，右侧可放状态胶囊。 */
+/** 页面抬头：宋体标题 + 朱砂短竖 + 副标题，左侧可选返回箭头，右侧可放状态胶囊；矮屏横态自动紧凑。 */
 @Composable
 fun ScreenHeader(
     title: String,
     subtitle: String?,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    compactTitle: Boolean = false,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
+    val compactBar = LocalAdaptiveLayout.current.isShortHeight
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = if (onBack != null) 8.dp else 18.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
+            .padding(
+                start = when {
+                    compactBar && onBack != null -> 4.dp
+                    compactBar -> 10.dp
+                    onBack != null -> 8.dp
+                    else -> 18.dp
+                },
+                end = if (compactBar) 8.dp else 14.dp,
+                top = if (compactBar) 4.dp else 10.dp,
+                bottom = if (compactBar) 3.dp else 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(if (compactBar) 32.dp else 40.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(YiJieIcons.Back, contentDescription = "返回", tint = scheme.onSurface)
+                Icon(
+                    YiJieIcons.Back,
+                    contentDescription = "返回",
+                    tint = scheme.onSurface,
+                    modifier = if (compactBar) Modifier.size(18.dp) else Modifier,
+                )
             }
             Spacer(Modifier.width(2.dp))
         }
         Box(
             Modifier
-                .width(4.dp)
-                .height(30.dp)
+                .width(if (compactBar) 3.dp else 4.dp)
+                .height(if (compactBar) 20.dp else 30.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(LocalBoardPalette.current.redInk),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (compactBar) 7.dp else 10.dp))
+        val titleStyle = when {
+            compactBar -> MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.sp)
+            compactTitle -> MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 23.sp)
+            else -> MaterialTheme.typography.titleLarge
+        }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = scheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = titleStyle, color = scheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    subtitle,
+                    style = if (compactBar) MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp) else MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         trailing()
     }
 }
 
-/** 图标 + 文字的竖排工具按钮（用于棋盘下方的操作条）。 */
+/** 图标 + 文字的竖排工具按钮（用于棋盘下方的操作条；极矮横屏自动启用紧凑尺寸）。 */
 @Composable
 fun ToolButton(
     icon: ImageVector,
@@ -101,23 +130,31 @@ fun ToolButton(
     enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val compact = LocalAdaptiveLayout.current.isShortHeight
     val tint = when {
         selected -> scheme.primary
         else -> scheme.onSurface
     }
     Column(
         modifier
-            .widthIn(min = 56.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .widthIn(min = if (compact) 44.dp else 56.dp)
+            .clip(RoundedCornerShape(if (compact) 11.dp else 14.dp))
             .background(if (selected) scheme.primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp)
             .alpha(if (enabled) 1f else 0.38f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 11.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(if (compact) 20.dp else 24.dp))
+        Spacer(Modifier.height(if (compact) 1.dp else 2.dp))
+        Text(
+            label,
+            fontSize = if (compact) 10.sp else 11.sp,
+            color = tint,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -139,14 +176,17 @@ fun ToolBar(
         }
     }
     val scheme = MaterialTheme.colorScheme
+    val compact = LocalAdaptiveLayout.current.isShortHeight
+    val effPad = if (compact && horizontalPadding == 12.dp) 6.dp else horizontalPadding
+    val radius = if (compact) 16.dp else 20.dp
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = horizontalPadding)
-            .clip(RoundedCornerShape(20.dp))
+            .padding(horizontal = effPad)
+            .clip(RoundedCornerShape(radius))
             .background(scheme.surfaceContainer.copy(alpha = 0.85f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-            .padding(vertical = 4.dp),
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(radius))
+            .padding(vertical = if (compact) 2.dp else 4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -155,15 +195,21 @@ fun ToolBar(
 
 /** 小型状态胶囊。 */
 @Composable
-fun StatusPill(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
+fun StatusPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    horizontalPadding: Dp = 10.dp,
+    verticalPadding: Dp = 4.dp,
+) {
     Box(
         modifier
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
             .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
     ) {
-        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
     }
 }
 
@@ -200,6 +246,8 @@ fun ProModePill(
  */
 @Composable
 fun MasteryProfileChip(modifier: Modifier = Modifier) {
+    // 侧边 NavigationRail 形态顶部已内嵌「段位·我的」印章，主 Tab 顶栏自动隐身避免双入口重复
+    if (LocalAdaptiveLayout.current.useNavigationRail) return
     val nav = LocalAppNavigator.current
     val badge = LocalMasteryBadge.current
     val scheme = MaterialTheme.colorScheme

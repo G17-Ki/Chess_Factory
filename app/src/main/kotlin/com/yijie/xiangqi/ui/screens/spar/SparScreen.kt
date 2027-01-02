@@ -2,12 +2,14 @@ package com.yijie.xiangqi.ui.screens.spar
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,6 +29,8 @@ import com.yijie.xiangqi.core.Fen
 import com.yijie.xiangqi.core.Move
 import com.yijie.xiangqi.core.Position
 import com.yijie.xiangqi.data.knowledge.KnowledgeBase
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
@@ -32,6 +38,7 @@ import com.yijie.xiangqi.ui.nav.AppTab
 import com.yijie.xiangqi.ui.nav.ConsumeNavRequests
 import com.yijie.xiangqi.ui.nav.LocalDataGraph
 import com.yijie.xiangqi.ui.nav.NavRequest
+import com.yijie.xiangqi.ui.theme.BrandKaiFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -130,6 +137,7 @@ fun SparScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    val adaptive = LocalAdaptiveLayout.current
     Column(modifier.fillMaxSize()) {
         val sp = vm.sparring
         val (subtitle, pill) = when (vm.section) {
@@ -142,13 +150,38 @@ fun SparScreen(modifier: Modifier = Modifier) {
             }
             else -> "业9 必会实用残局 · 引擎防守通关" to "已通关 ${vm.endgames.stars.size}"
         }
-        ScreenHeader("进阶实战", subtitle) {
-            StatusPill(pill, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(5.dp))
-            MasteryProfileChip()
+        if (adaptive.isShortHeight) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "实战",
+                    fontFamily = BrandKaiFamily,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    SegmentedTabs(listOf("实战陪练", "战术专题", "残局通关"), vm.section, onSelect = { vm.section = it })
+                }
+                Spacer(Modifier.width(6.dp))
+                StatusPill(pill, color = MaterialTheme.colorScheme.primary, horizontalPadding = 8.dp, verticalPadding = 3.dp)
+            }
+        } else {
+            ScreenHeader("进阶实战", subtitle) {
+                StatusPill(pill, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(5.dp))
+                MasteryProfileChip()
+            }
+            AdaptiveCenteredBox(maxWidth = if (adaptive.windowWidthDp >= 600) 720.dp else null) {
+                SegmentedTabs(listOf("实战陪练", "战术专题", "残局通关"), vm.section, onSelect = { vm.section = it })
+            }
         }
-        SegmentedTabs(listOf("实战陪练", "战术专题", "残局通关"), vm.section, onSelect = { vm.section = it })
-        Box(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = if (adaptive.isShortHeight) 2.dp else 6.dp)) {
             when (vm.section) {
                 0 -> SparringPane(vm, Modifier.fillMaxSize())
                 1 -> PuzzlePane(vm, store, Modifier.fillMaxSize())

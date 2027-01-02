@@ -56,6 +56,8 @@ import com.yijie.xiangqi.training.explain.CoachNarrator
 import com.yijie.xiangqi.ui.LocalAppPreferences
 import com.yijie.xiangqi.ui.LocalOpenBoardEditor
 import com.yijie.xiangqi.ui.LocalOpenImportHub
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.StatusPill
 import com.yijie.xiangqi.ui.screens.editor.BoardEditorSeed
@@ -225,6 +227,7 @@ fun OpeningsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val adaptive = LocalAdaptiveLayout.current
     val nav = LocalAppNavigator.current
     val due = model.openingDue()
     val totalNew = model.openingNew()
@@ -284,7 +287,9 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
             Spacer(Modifier.width(5.dp))
             MasteryProfileChip()
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        val cols = adaptive.listColumns.coerceAtLeast(1)
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 880.dp) {
+        LazyColumn(Modifier.fillMaxSize()) {
             item {
                 DailyDuelCard(
                     revengeMistake = topRevenge,
@@ -456,7 +461,7 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                     NoteBlock("谱库载入失败", model.loadError ?: "", accent = crimson)
                 }
                 model.systems.isEmpty() -> item { LoadingBox("正在载入开局谱库…", Modifier.height(160.dp)) }
-                else -> items(model.systems, key = { it.system.id }) { s ->
+                cols <= 1 -> items(model.systems, key = { it.system.id }) { s ->
                     SystemRow(
                         summary = s,
                         mastered = s.skeletons.count { l -> skeletonMastered(model, l.id) },
@@ -471,8 +476,36 @@ private fun OpeningsHome(model: OpeningsModel, onOpen: (OpeningsPage) -> Unit) {
                         onTree = { onOpen(OpeningsPage.Tree(s.startFen, s.trunk, preferMirror = true)) },
                     )
                 }
+                else -> items(model.systems.chunked(cols), key = { row -> "sys-${row.first().system.id}" }) { row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        row.forEach { s ->
+                            SystemRow(
+                                summary = s,
+                                mastered = s.skeletons.count { l -> skeletonMastered(model, l.id) },
+                                onLearn = {
+                                    onOpen(
+                                        OpeningsPage.Learn(
+                                            systemId = s.system.id,
+                                            side = rankSide,
+                                        ),
+                                    )
+                                },
+                                onTree = { onOpen(OpeningsPage.Tree(s.startFen, s.trunk, preferMirror = true)) },
+                                modifier = Modifier.weight(1f),
+                                outerPadding = false,
+                            )
+                        }
+                        repeat(cols - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
             }
             item { Spacer(Modifier.height(14.dp)) }
+        }
         }
     }
     shareDailyPoster?.let { payload ->
@@ -555,14 +588,21 @@ private fun CompactUtilityCard(
 }
 
 @Composable
-private fun SystemRow(summary: SystemSummary, mastered: Int, onLearn: () -> Unit, onTree: () -> Unit) {
+private fun SystemRow(
+    summary: SystemSummary,
+    mastered: Int,
+    onLearn: () -> Unit,
+    onTree: () -> Unit,
+    modifier: Modifier = Modifier,
+    outerPadding: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
     val total = summary.skeletons.size
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .then(if (outerPadding) Modifier.padding(horizontal = 14.dp, vertical = 4.dp) else Modifier)
             .clip(shape)
             .background(scheme.surfaceContainer.copy(alpha = 0.9f))
             .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), shape)

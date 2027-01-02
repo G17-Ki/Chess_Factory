@@ -6,18 +6,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.yijie.xiangqi.data.knowledge.CourseSeries
 import com.yijie.xiangqi.data.knowledge.CourseSeriesCatalog
 import com.yijie.xiangqi.data.settings.Settings
+import com.yijie.xiangqi.ui.adaptive.AdaptiveCenteredBox
+import com.yijie.xiangqi.ui.adaptive.LocalAdaptiveLayout
 import com.yijie.xiangqi.ui.components.MasteryProfileChip
 import com.yijie.xiangqi.ui.components.ScreenHeader
 import com.yijie.xiangqi.ui.components.StatusPill
@@ -78,75 +85,131 @@ internal fun CourseHubPane(
 ) {
     val scheme = MaterialTheme.colorScheme
     val nav = LocalAppNavigator.current
+    val adaptive = LocalAdaptiveLayout.current
     var previewSeries by remember { mutableStateOf<CourseSeries?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("课程书院", "名师体系精讲 · 全变招完整开放") {
             MasteryProfileChip()
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (vm.loadError != null) {
-                item("err") {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(scheme.errorContainer.copy(alpha = 0.6f))
-                            .padding(14.dp),
-                    ) {
-                        Text("课程数据载入失败：${vm.loadError}", color = scheme.error, fontSize = 13.sp)
+        AdaptiveCenteredBox(Modifier.weight(1f), maxWidth = 1080.dp) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (vm.loadError != null) {
+                    item("err") {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(scheme.errorContainer.copy(alpha = 0.6f))
+                                .padding(14.dp),
+                        ) {
+                            Text("课程数据载入失败：${vm.loadError}", color = scheme.error, fontSize = 13.sp)
+                        }
                     }
                 }
-            }
-            items(CourseSeriesCatalog.all, key = { it.id }) { series ->
-                val lessons = vm.lessonsFor(series.id)
-                val vars = vm.varsForSeries(series.id)
-                val stats = remember(lessons, vars, settings.learnedCourseVars, settings.watchedLessons) {
-                    CourseProgressLogic.computeSeriesStats(lessons, vars, settings.learnedCourseVars, settings.watchedLessons)
-                }
-                val resumeTarget = remember(lessons, vars, settings.lastLessonId, settings.lastCourseVarId, settings.learnedCourseVars, settings.watchedLessons) {
-                    CourseProgressLogic.resolveResumeTarget(lessons, vars, settings)
-                }
-                LecturerSeriesCard(
-                    series = series,
-                    stats = stats,
-                    loading = vm.loading && series.isAvailable && lessons.isEmpty(),
-                    resumeTarget = resumeTarget,
-                    onClickCard = {
-                        if (series.isAvailable) onOpenCatalog(series) else previewSeries = series
-                    },
-                    onPrimaryAction = {
-                        if (series.isAvailable) {
-                            if (resumeTarget != null) onResume(series, resumeTarget) else onOpenCatalog(series)
-                        } else {
-                            previewSeries = series
+                val cols = adaptive.hubColumns.coerceAtLeast(1)
+                if (cols >= 2) {
+                    items(CourseSeriesCatalog.all.chunked(cols), key = { row -> row.joinToString("-") { it.id } }) { rowSeries ->
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowSeries.forEach { series ->
+                                val lessons = vm.lessonsFor(series.id)
+                                val vars = vm.varsForSeries(series.id)
+                                val stats = remember(lessons, vars, settings.learnedCourseVars, settings.watchedLessons) {
+                                    CourseProgressLogic.computeSeriesStats(lessons, vars, settings.learnedCourseVars, settings.watchedLessons)
+                                }
+                                val resumeTarget = remember(lessons, vars, settings.lastLessonId, settings.lastCourseVarId, settings.learnedCourseVars, settings.watchedLessons) {
+                                    CourseProgressLogic.resolveResumeTarget(lessons, vars, settings)
+                                }
+                                LecturerSeriesCard(
+                                    series = series,
+                                    stats = stats,
+                                    loading = vm.loading && series.isAvailable && lessons.isEmpty(),
+                                    resumeTarget = resumeTarget,
+                                    onClickCard = {
+                                        if (series.isAvailable) onOpenCatalog(series) else previewSeries = series
+                                    },
+                                    onPrimaryAction = {
+                                        if (series.isAvailable) {
+                                            if (resumeTarget != null) onResume(series, resumeTarget) else onOpenCatalog(series)
+                                        } else {
+                                            previewSeries = series
+                                        }
+                                    },
+                                    onOpenCatalog = { onOpenCatalog(series) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    alignBottom = true,
+                                )
+                            }
+                            repeat(cols - rowSeries.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
-                    },
-                    onOpenCatalog = { onOpenCatalog(series) },
-                )
-            }
-            if (openMistakeCount > 0 || !dailyTrapSolvedToday) {
-                item("daily-shortcut") {
-                    DailyShortcutBar(
-                        openMistakeCount = openMistakeCount,
-                        dailyTrapSolvedToday = dailyTrapSolvedToday,
-                        onGoOpenings = { nav.select(AppTab.OPENINGS) },
-                    )
+                    }
+                } else {
+                    items(CourseSeriesCatalog.all, key = { it.id }) { series ->
+                        val lessons = vm.lessonsFor(series.id)
+                        val vars = vm.varsForSeries(series.id)
+                        val stats = remember(lessons, vars, settings.learnedCourseVars, settings.watchedLessons) {
+                            CourseProgressLogic.computeSeriesStats(lessons, vars, settings.learnedCourseVars, settings.watchedLessons)
+                        }
+                        val resumeTarget = remember(lessons, vars, settings.lastLessonId, settings.lastCourseVarId, settings.learnedCourseVars, settings.watchedLessons) {
+                            CourseProgressLogic.resolveResumeTarget(lessons, vars, settings)
+                        }
+                        LecturerSeriesCard(
+                            series = series,
+                            stats = stats,
+                            loading = vm.loading && series.isAvailable && lessons.isEmpty(),
+                            resumeTarget = resumeTarget,
+                            onClickCard = {
+                                if (series.isAvailable) onOpenCatalog(series) else previewSeries = series
+                            },
+                            onPrimaryAction = {
+                                if (series.isAvailable) {
+                                    if (resumeTarget != null) onResume(series, resumeTarget) else onOpenCatalog(series)
+                                } else {
+                                    previewSeries = series
+                                }
+                            },
+                            onOpenCatalog = { onOpenCatalog(series) },
+                        )
+                    }
                 }
+                if (openMistakeCount > 0 || !dailyTrapSolvedToday) {
+                    item("daily-shortcut") {
+                        AdaptiveCenteredBox(maxWidth = 840.dp) {
+                            DailyShortcutBar(
+                                openMistakeCount = openMistakeCount,
+                                dailyTrapSolvedToday = dailyTrapSolvedToday,
+                                onGoOpenings = { nav.select(AppTab.OPENINGS) },
+                            )
+                        }
+                    }
+                }
+                item("tail") { Spacer(Modifier.height(8.dp)) }
             }
-            item("tail") { Spacer(Modifier.height(8.dp)) }
         }
     }
 
     val upcoming = previewSeries
     if (upcoming != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { previewSeries = null }, sheetState = sheetState) {
-            UpcomingCourseSheet(series = upcoming, onDismiss = { previewSeries = null })
+        ModalBottomSheet(
+            onDismissRequest = { previewSeries = null },
+            sheetState = sheetState,
+            sheetMaxWidth = adaptive.sheetMaxWidthDp.dp,
+        ) {
+            UpcomingCourseSheet(
+                series = upcoming,
+                maxHeightDp = adaptive.sheetMaxHeightDp,
+                onDismiss = { previewSeries = null },
+            )
         }
     }
 }
@@ -160,6 +223,8 @@ private fun LecturerSeriesCard(
     onClickCard: () -> Unit,
     onPrimaryAction: () -> Unit,
     onOpenCatalog: () -> Unit,
+    modifier: Modifier = Modifier,
+    alignBottom: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val ink = LocalBoardPalette.current.redInk
@@ -171,7 +236,7 @@ private fun LecturerSeriesCard(
     val btnFg = if (crimson.luminance() > 0.52f) Color(0xFF1F120E) else Color.White
 
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(shape)
             .background(scheme.surfaceContainer.copy(alpha = 0.95f))
@@ -306,6 +371,7 @@ private fun LecturerSeriesCard(
             overflow = TextOverflow.Ellipsis,
         )
 
+        if (alignBottom) Spacer(Modifier.weight(1f))
         if (series.isAvailable && !loading) {
             // 变例级实时进度条
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -427,6 +493,7 @@ private fun DailyShortcutBar(
 @Composable
 private fun UpcomingCourseSheet(
     series: CourseSeries,
+    maxHeightDp: Int,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -434,6 +501,8 @@ private fun UpcomingCourseSheet(
     Column(
         Modifier
             .fillMaxWidth()
+            .heightIn(max = maxHeightDp.dp)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 6.dp)
             .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
